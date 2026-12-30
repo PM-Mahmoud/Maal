@@ -44,6 +44,21 @@ Pure helpers: `lib/market-watch.js` (ASX status + holidays, sector bars, USD→A
 - The HEL-147 Figma file holds the same Market watch screens as HEL-146 (no holding detail screen), so the holding page follows the Market watch card system.
 - Watchlist drawer "Returns" column is labelled "Today" because it shows the day's change, not the user's return.
 
+## ASX and US cover (December 2026)
+`lib/listings.js` says which market a symbol is on (`CBA.AX` is ASX in AUD, `AAPL` is US in USD) and holds a directory of large ASX listings.
+
+| Part | ASX | US |
+|---|---|---|
+| Search | Yes, taking turns with US results | Yes |
+| News | Market brief headlines and company pages, by web search | Market brief headlines by web search, company pages from Finnhub |
+| Market hours | Yes | Yes |
+| Research and Radar | News; US figures are never used for an ASX ticker | Yes |
+| Prices, charts, key stats, live value | Needs a data plan | Yes, in AUD for holdings picked as US listings |
+| Sectors, reporting dates | Needs a data plan | Yes |
+| Index moves | US-listed ETF proxy (EWA) | US-listed ETF proxies (SPY, QQQ) |
+
+ASX prices appear by themselves once `FINNHUB_API_KEY` is on a plan that quotes `.AX` symbols: suggestions add BHP and CBA on the ASX, and holding pages show the price and stats. Charts, sectors and reporting dates would still need their own source.
+
 ## Open questions
-- ASX-listed quotes (e.g. `BHP.AX`) need a paid data tier; until then suggestions use US-listed names and ASX tickers show "Price unavailable".
-- ASX early closes (Christmas Eve, New Year's Eve 2:10pm) are not modelled.
+- Which licensed source to use for ASX prices.
+- Early closes (ASX: Christmas Eve and New Year's Eve; US: the day after Thanksgiving and others) are not modelled.

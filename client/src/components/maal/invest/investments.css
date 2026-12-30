@@ -62,7 +62,8 @@
 
 /* Holding logos: components/maal/AssetLogo.tsx + asset-logo.css (HEL-320). */
 
-/* ASX status pill. */
+/* Market status pills: ASX, then US. */
+.iv-markets { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .iv-market {
   display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 8px; border-radius: var(--mh-radius-control);
   background: var(--mh-chip); color: var(--mh-muted); font-size: 13px; line-height: 1; white-space: nowrap;

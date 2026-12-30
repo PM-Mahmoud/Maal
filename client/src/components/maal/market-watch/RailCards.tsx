@@ -5,7 +5,7 @@ import { Bitcoin, ChartBarBig, Star } from "lucide-react";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { PctPill } from "@/components/maal/invest/ui";
 import { displaySymbol } from "@/components/maal/invest/format";
-import { audPrice, getCrypto, getSectors, isCoin, mwKeys, pct, price, type QuoteRow } from "./api";
+import { audPrice, getCrypto, getSectors, isCoin, marketTag, mwKeys, pct, price, type QuoteRow } from "./api";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { Skel, StarButton } from "./parts";
 import { useWatchlist } from "./useWatchlist";
@@ -31,8 +31,8 @@ export function WatchlistCard({ onAdd }: { onAdd: () => void }) {
               {rows.map((r) => (
                 <li key={r.symbol} className="mw-row">
                   <Link to="/app/invest/holding/$symbol" params={{ symbol: r.symbol }} className="mw-row-link">
-                    <AssetLogo symbol={displaySymbol(r.symbol)} kind={isCoin(r.symbol) ? "crypto" : "stock"} size={30} />
-                    <span className="mw-row-text"><b>{displaySymbol(r.symbol)}</b><span>{r.name}</span></span>
+                    <AssetLogo symbol={isCoin(r.symbol) ? displaySymbol(r.symbol) : r.symbol} kind={isCoin(r.symbol) ? "crypto" : "stock"} size={30} />
+                    <span className="mw-row-text"><b>{displaySymbol(r.symbol)}</b><span>{[marketTag(r.symbol), r.name].filter(Boolean).join(" · ")}</span></span>
                   </Link>
                   <span className="mw-row-fig">
                     <span className="mw-row-price">{price(r.price, r.currency)}</span>

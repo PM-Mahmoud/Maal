@@ -59,6 +59,7 @@ export type Overview = {
   as_of: string;
   range: Range;
   market: { exchange: string; open: boolean; label: string };
+  us_market?: { exchange: string; open: boolean; label: string };
   connected: boolean;
   accounts: Account[];
   total: number;

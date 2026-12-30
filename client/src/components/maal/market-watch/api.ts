@@ -1,7 +1,7 @@
 // Client for the Market watch API (routes/market-watch.js → /api/v1/market-watch).
 // Market recap + Markets at a glance reuse the daily market brief (briefs/api).
 
-export type MarketStatus = { exchange: string; open: boolean; label: string; date: string; reason: string | null; timezone: string };
+export type MarketStatus = { exchange: string; open: boolean; label: string; date: string; reason: string | null; timezone: string; us?: { exchange: string; open: boolean; label: string } };
 
 export type Sector = { code?: string; name: string; symbol: string; changePercent: number | null; barPct: number; direction: "up" | "down" | "flat" | "none" };
 export type SectorsResponse = { available: boolean; source?: string; sectors: Sector[] };
@@ -91,6 +91,9 @@ const audSmall = new Intl.NumberFormat("en-AU", { style: "currency", currency: "
 
 /** A coin's page and watchlist entry, 'CRYPTO:BTC' (lib/market-watch.js coinSymbol). */
 export const isCoin = (symbol: string) => symbol.startsWith("CRYPTO:");
+
+/** 'ASX' or 'US' for a share or fund, matching lib/listings.js marketOf; null for a coin. */
+export const marketTag = (symbol: string) => (symbol.includes(":") ? null : /\.AX$/i.test(symbol) ? "ASX" : /\.(?![AB]$)/i.test(symbol) ? null : "US");
 
 /** What goes in front of an amount: "$" for AUD, "US$" for USD, "NZ$", "£", or the code ("CHF ") when there is no symbol. */
 export function currencyPrefix(currency: string) {

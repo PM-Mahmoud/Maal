@@ -31,6 +31,9 @@ function buildSlides(b: MarketBrief): StorySlide[] {
     ...(b.aud ? [{ key: "AUDUSD", label: "Australian dollar", trendLabel: "Australian dollar recent trend", sub: `US${(b.aud.rate * 100).toFixed(2)}c`, change: b.aud.changePercent, series: b.aud.series }] : []),
   ];
   const ahead = b.lookingAhead || [];
+  const news = ([["AU", "Australia"], ["US", "United States"]] as const)
+    .map(([market, title]) => ({ title, items: b.sources.filter((s) => s.market === market && s.url && s.title).slice(0, 5) }))
+    .filter((g) => g.items.length);
 
   const slides: StorySlide[] = [
     {
@@ -67,7 +70,7 @@ function buildSlides(b: MarketBrief): StorySlide[] {
           {b.story.slice(1).map((p, i) => <p className="mb-text" key={i}>{p}</p>)}
           {b.outlook ? <p className="mb-text">{b.outlook}</p> : null}
           <FeedbackButtons brief="market_brief" slide="story" period={b.date} />
-          {b.sources.length ? (
+          {b.sources.length && !news.length ? (
             <p className="mb-sources">
               Sources:{" "}
               {b.sources.slice(0, 5).map((s, i) => (
@@ -82,6 +85,30 @@ function buildSlides(b: MarketBrief): StorySlide[] {
       ),
     },
   ];
+
+  if (news.length) {
+    slides.push({
+      key: "news",
+      content: (
+        <>
+          <div className="mb-meta"><span>News</span><span>{updated}</span></div>
+          {news.map((g) => (
+            <section className="mb-news" key={g.title}>
+              <h3>{g.title}</h3>
+              <ul>
+                {g.items.map((n) => (
+                  <li key={n.url}>
+                    <a href={n.url} target="_blank" rel="noopener noreferrer">{n.title}</a>
+                    {n.source ? <span>{n.source}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </>
+      ),
+    });
+  }
 
   if (ahead.length) {
     slides.push({

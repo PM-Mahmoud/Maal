@@ -7,6 +7,8 @@
 
 const marketdata = require('./marketdata');
 const { listingCurrency, searchFallbackSymbols, normaliseSymbol } = require('../lib/invest-holdings');
+const { marketOf, searchAsx, mixMarkets } = require('../lib/listings');
+const { usdToAud } = require('../lib/market-watch');
 
 const BASE = 'https://finnhub.io/api/v1';
 const cache = new Map();
@@ -45,15 +47,30 @@ function quotable(symbol, kind) {
   return !!symbol && (kind !== 'crypto' || symbol.includes(':'));
 }
 
-/** { SYMBOL: { price, percent, change, currency } } for the given holdings. */
+/** US dollars per A$1 (daily reference rate), cached an hour; null when unavailable. */
+function audUsdRate() {
+  const { getAudUsd } = require('./market-brief');
+  return cached('audusd', 60 * 60 * 1000, async () => {
+    const fx = await getAudUsd().catch(() => null);
+    // A failure is kept for a minute, so a slow source isn't asked again by every request.
+    if (!fx) cache.get('audusd').exp = Date.now() + 60 * 1000;
+    return fx ? fx.rate : null;
+  });
+}
+
+/** { SYMBOL: { price, percent, change, currency, price_aud } } for the given holdings. */
 async function getQuotesFor(items) {
   const out = {};
   if (!marketdata.hasMarketData()) return out;
   const wanted = [...new Map((items || []).filter((i) => quotable(i.symbol, i.kind)).map((i) => [i.symbol, i])).keys()].slice(0, 40);
+  const rate = wanted.some((s) => listingCurrency(s) === 'USD') ? await audUsdRate() : null;
   for (const sym of wanted) {
     try {
       const q = await marketdata.getQuote(sym);
-      if (q) out[sym] = { price: q.price, percent: q.percent, change: q.change, currency: listingCurrency(sym) };
+      if (!q) continue;
+      const currency = listingCurrency(sym);
+      const priceAud = currency === 'AUD' ? q.price : usdToAud(q.price, rate);
+      out[sym] = { price: q.price, percent: q.percent, change: q.change, currency, price_aud: priceAud };
     } catch (_) { /* skip one */ }
   }
   return out;
@@ -96,14 +113,14 @@ async function searchSymbols(query) {
           symbol: normaliseSymbol(x.symbol),
           name: x.description || x.symbol,
           kind: /ETF|ETP/i.test(x.type || '') ? 'etf' : /Common Stock|ADR|REIT/i.test(x.type || '') ? 'stock' : 'other',
-          exchange: String(x.symbol || '').toUpperCase().endsWith('.AX') ? 'ASX' : (x.displaySymbol && x.displaySymbol.includes('.') ? '' : 'US'),
+          exchange: marketOf(x.symbol) || '',
         }))
-        .filter((x) => x.symbol)
-        .sort((a, b) => (b.exchange === 'ASX') - (a.exchange === 'ASX'))
-        .slice(0, 10);
+        .filter((x) => x.symbol);
       // The provider's search lists no coins, only funds that share a ticker with one.
       const coins = searchFallbackSymbols(q).filter((x) => x.kind === 'crypto');
-      if (mapped.length || coins.length) return [...coins, ...mapped].slice(0, 10);
+      const known = searchAsx(q).map((l) => ({ symbol: l.symbol, name: l.name, kind: l.kind, exchange: 'ASX' }));
+      const listings = mixMarkets([...known, ...mapped], q, 10);
+      if (listings.length || coins.length) return [...coins, ...listings].slice(0, 10);
     } catch (_) { /* fall back */ }
   }
   return searchFallbackSymbols(q);
