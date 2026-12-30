@@ -147,7 +147,7 @@
 /* Bars */
 .sv-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: 16px; height: 178px; margin: 16px 0 0; padding: 0; list-style: none; }
 .sv-bars li { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.sv-bars i { display: block; width: min(14px, 100%); border-radius: 4px 4px 0 0; background: var(--mh-chart); }
+.sv-bars i { display: block; width: min(72%, 64px); border-radius: 12px; background: var(--mh-chart); }
 .sv-split { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .sv-split strong { font-size: 15px; line-height: 22px; font-weight: 600; color: var(--mh-ink); font-variant-numeric: tabular-nums; }
 

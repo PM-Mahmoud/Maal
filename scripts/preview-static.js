@@ -18,6 +18,9 @@ const app = express();
 const port = Number(process.env.PORT || 4173);
 const host = process.env.MAAL_PREVIEW_HOST;
 
+// As in server.js: an empty request still gets a req.body object.
+app.use(require('../lib/empty-body').emptyBody);
+
 // Same static mounts as server.js (lib/static-assets.js): /assets/* for the
 // React build and plain 404s for missing files.
 require('../lib/static-assets').mountStatic(app, path.join(__dirname, '..', 'public'));
@@ -130,7 +133,7 @@ app.get('/score', (req, res, next) => {
   }).then(html => res.send(html)).catch(next);
 });
 for (const file of ['score-formula.js', 'quick-score.js']) {
-  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file)));
+  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(file, { root: path.join(__dirname, '..', 'lib') }));
 }
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {
@@ -281,7 +284,7 @@ app.get('/api/v1/snapshots', (req, res) => {
 // HEL-38 preview-only account history for Home's account filter.
 app.post('/api/v1/snapshots/accounts', express.json(), (req, res) => {
   const sample = {
-    'cash:c1': 18600, 'cash:c2': 2400, 'investment:inv1': 12400, 'investment:inv2': 8200,
+    'cash:c1': 18600, 'cash:c2': 2400, 'cash:c4': 5200, 'investment:inv1': 12400, 'investment:inv2': 8200,
     'super:s1': 68500, 'debt:d1': -23400, 'debt:d2': -11200,
   };
   const keys = (req.body?.account_keys || []).filter((key) => Object.hasOwn(sample, key));
@@ -915,6 +918,8 @@ const PREVIEW_TABLES = {
   cash_accounts: [
     { id: 'c1', name: 'ING Savings Maximiser', balance: 18600 },
     { id: 'c2', name: 'Everyday account', balance: 2400 },
+    // Partner's own account: shows Yours / Both on Home. ?solo=1 on the page leaves it out.
+    { id: 'c4', name: 'Sam’s savings', balance: 5200, owner: 'partner' },
     // HEL-313: a closed account (out of net worth, listed under Closed accounts).
     { id: 3, label: 'Old online saver', institution: 'ING', account_type: 'savings', balance: 0, source: 'manual', include_in_net_worth: false },
   ],
@@ -934,7 +939,9 @@ require('./preview-mocks')(app);
 app.get('/api/v1/:table', (req, res, next) => {
   const rows = PREVIEW_TABLES[req.params.table];
   if (!rows) return next();
-  res.json(req.query.single ? (rows[0] ?? null) : rows);
+  const solo = /[?&]solo=1/.test(req.headers.referer || '');
+  const list = solo ? rows.filter((r) => r.owner !== 'partner') : rows;
+  res.json(req.query.single ? (list[0] ?? null) : list);
 });
 
 // Mutations + advisor: canned successes so preview clicks never error
@@ -959,7 +966,7 @@ app.use((err, _req, res, _next) => {
 // dashboard), with the same 404 rules as server.js (lib/app-routes.js).
 const reactIndex = path.join(__dirname, '..', 'public', 'app', 'index.html');
 const fs = require('fs');
-app.use('*', (req, res, next) => {
+app.use('/{*splat}', (req, res, next) => {
   const kind = appRoutes.classifyRequest(routeManifest, req.originalUrl);
   if (kind === 'asset') return res.status(404).type('text/plain').send('Not found');
   if (kind === 'public-404') {
@@ -977,6 +984,7 @@ app.use('*', (req, res, next) => {
   }
 });
 
-const server = app.listen(port, host, () => {
+const server = app.listen(port, host, (err) => {
+  if (err) throw err;
   console.log(`Preview on http://${host || 'localhost'}:${server.address().port}`);
 });

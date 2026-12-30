@@ -124,7 +124,7 @@ const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'u
 const mounts = [...serverSource.matchAll(/^app\.use\('(\/api[^']*)', require\('\.\/routes\/([\w-]+)'\)\);/gm)]
   .map((m) => ({ prefix: m[1], name: m[2] }));
 
-const fill = (p) => String(p).replace(/:(\w+)\??/g, () => String(VICTIM)).replace(/\*/g, String(VICTIM));
+const fill = (p) => String(p).replace(/:(\w+)\??/g, () => String(VICTIM)).replace(/\{\*\w+\}/g, String(VICTIM));
 const VICTIM_BODY = {
   id: VICTIM, user_id: VICTIM, userId: VICTIM, owner_id: VICTIM, account_id: VICTIM, accountId: VICTIM,
   goal_id: VICTIM, transaction_id: VICTIM, file_id: VICTIM, fileId: VICTIM, folder_id: VICTIM, folderId: VICTIM,

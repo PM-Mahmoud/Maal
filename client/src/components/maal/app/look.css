@@ -61,7 +61,7 @@ html .mh-main :is(.hp-table, .sp-table, .iv-table) :is(th, td):last-child { padd
 html .mh-main .hp-table :is(th, td) { padding-inline: 0 12px; }
 
 /* Summary figures read as a line of numbers, not cells. */
-html .mh-main .sp-stats { gap: 14px 20px; }
+html .mh-main .sp-stats { gap: 14px 20px; overflow: visible; border-radius: 0; }
 html .mh-main .sp-stats > div { align-items: flex-start; padding: 0; text-align: left; }
 html .mh-main .sp-stats dd { font: 500 22px/28px var(--mh-serif); letter-spacing: -.035em; }
 
@@ -79,6 +79,11 @@ html .mh-main .pn-body :is(.mh-card, .mh-card-body) { padding: 0; }
 /* ---------- Small alignments ---------- */
 /* Icon buttons at a line's end: their glyph, not their padding, meets the page edge. */
 html .mh-main .mh-card-actions > :is(.mh-spark-btn, .sp-iconbtn, .hp-iconbtn, .fc-iconbtn):last-child { margin-right: -8px; }
+/* One AI button per section is a lot of green at rest: with a pointer, it shows when the section is in use. */
+@media (hover: hover) {
+  html .mh-main .mh-card > .mh-card-head .mh-spark-btn { order: -1; transition: opacity var(--mh-dur-fast) var(--mh-ease-in); }
+  html .mh-main .mh-card:not(:hover, :focus-within) > .mh-card-head .mh-spark-btn { opacity: 0; }
+}
 html .mh-main .pn-foot .mh-spark-btn { border: 0; background: none; box-shadow: none; }
 html .mh-main .mh-btn-wide { width: auto; height: 40px; padding: 0 18px; font-size: 14.5px; }
 html .mh-main .hp-table :is(td:nth-child(2), .hp-sym) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

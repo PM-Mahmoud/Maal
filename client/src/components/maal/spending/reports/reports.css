@@ -21,8 +21,7 @@
 
 /* Tabs: four across, scroll if a phone can't fit them. */
 
-.rp-panel { padding: 20px; }
-@media (max-width: 480px) { .rp-panel { padding: 16px 14px; } }
+.rp-panel { padding: 12px 0 32px; }
 .rp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rp-range {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 4px 8px; margin: -4px -8px;
@@ -52,8 +51,6 @@
 .rp-bar { fill: var(--mh-ink); }
 .rp-bar[data-neg="true"] { fill: var(--mh-muted); }
 .rp-bar--alt { fill: var(--mh-line-strong); }
-.rp-trend { fill: none; stroke: var(--mh-faint); stroke-width: 1.5; stroke-dasharray: 4 4; }
-.rp-trend-dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: var(--mh-radius-control); background: var(--mh-ink); box-shadow: 0 0 0 2px var(--mh-card); pointer-events: none; }
 .rp-yaxis { position: absolute; top: 0; bottom: 0; right: 0; width: 56px; font-size: 12px; color: var(--mh-faint); font-variant-numeric: tabular-nums; }
 .rp-yaxis span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; }
 .rp-bars-x { position: relative; height: 18px; margin: 8px 62px 0 0; font-size: 12px; color: var(--mh-faint); }

@@ -1,0 +1,27 @@
+/* Monthly bars (MonthBars.tsx, DESIGN.md section 7). Prefix mb-. The two
+   colours are shared by every monthly bar in the app. */
+.mh, .mh-shell { --mb-rest: var(--mh-heat-2); --mb-on: var(--mh-accent); }
+.mb { margin-top: 32px; }
+.mb-plot { position: relative; display: grid; grid-template-columns: repeat(var(--mb-n), minmax(0, 1fr)); height: var(--mb-h); }
+.mb-col { position: relative; min-width: 0; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; font: inherit; }
+.mb-bar {
+  position: absolute; left: 50%; width: min(72%, 64px); min-height: 4px; transform: translateX(-50%); border-radius: 12px;
+  background: var(--mb-rest); transition: background var(--mh-dur-base) var(--mh-ease-in), top var(--mh-dur-slow, .3s) var(--mh-ease-in), height var(--mh-dur-slow, .3s) var(--mh-ease-in);
+}
+.mb-bar[data-none] { border-radius: 2px; }
+.mb-col:hover .mb-bar { background: color-mix(in srgb, var(--mb-on) 45%, var(--mb-rest)); }
+.mb-col[aria-pressed="true"] .mb-bar { background: var(--mb-on); }
+.mb-bar[data-neg] { background: color-mix(in srgb, var(--mh-bad) 26%, var(--mh-bg)); }
+.mb-col[aria-pressed="true"] .mb-bar[data-neg] { background: var(--mh-bad); }
+.mb-col:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: 12px; }
+.mb-val {
+  position: absolute; left: 50%; transform: translate(-50%, -24px); font: 500 13px/18px var(--mh-sans); font-variant-numeric: tabular-nums; color: var(--mh-ink);
+  white-space: nowrap; opacity: 0; transition: opacity var(--mh-dur-fast) var(--mh-ease-in); pointer-events: none;
+}
+.mb-col:is(:hover, :focus-visible) .mb-val { opacity: 1; }
+.mb-avg { position: absolute; left: 0; right: 0; border-top: 1.5px dashed var(--mh-muted); pointer-events: none; }
+.mb-avg span { position: absolute; right: 0; bottom: 4px; padding: 0 6px; border-radius: 6px; background: var(--mh-bg); font-size: 12px; line-height: 18px; color: var(--mh-muted); white-space: nowrap; }
+.mb-x { display: grid; grid-template-columns: repeat(var(--mb-n), minmax(0, 1fr)); margin-top: 10px; font-size: 13px; line-height: 18px; color: var(--mh-muted); text-align: center; }
+.mb-x span { white-space: nowrap; }
+.mb-x [data-on] { color: var(--mh-ink); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .mb-bar, .mb-val { transition: none; } }

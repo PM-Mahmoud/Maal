@@ -81,7 +81,7 @@ function ExerciseCard({ company, onExplain }: { company: Company; onExplain: () 
   const taxLen = total > 0 ? (e.tax / total) * c : 0;
   const hasOptions = company.grants.some((g) => g.grant_type === "option" || g.grant_type === "right");
   return (
-    <PanelSection id="equity.exercise" title="Exercising options" short="Exercise" icon={KeyRound} figure={aud(total)} open
+    <PanelSection id="equity.exercise" title="Exercising options" short="Exercise" icon={KeyRound} figure={aud(total)} figureInBody open
       actions={<button type="button" className="pn-more" onClick={onExplain}>How it’s calculated</button>}>
       <div className="mh-card-body">
         <div className="eq-ring">

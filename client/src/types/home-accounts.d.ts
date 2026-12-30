@@ -31,6 +31,8 @@ declare module "*home-accounts.mjs" {
   export function buildHomeAccounts(rows: {
     cash?: Row[]; investments?: Row[]; super?: Row[]; properties?: Row[]; debts?: Row[]; other?: Row[]; typed?: TypedAmounts | null; profileHecs?: number | string | null;
   }, opts?: { hidden?: boolean }): HomeAccount[];
+  export function hasPartnerAccounts(accounts: HomeAccount[]): boolean;
+  export function accountsFor(accounts: HomeAccount[], who?: "me" | "both"): HomeAccount[];
   export function filteredTotals(accounts: HomeAccount[], selectedIds?: string[] | null): HomeTotals;
   export function isPartialSelection(accounts: HomeAccount[], selectedIds: string[] | null): boolean;
   export function filteredSeries(
