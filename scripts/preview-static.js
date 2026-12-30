@@ -133,7 +133,7 @@ app.get('/score', (req, res, next) => {
   }).then(html => res.send(html)).catch(next);
 });
 for (const file of ['score-formula.js', 'quick-score.js']) {
-  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(path.join(__dirname, '..', 'lib', file)));
+  app.get(`/score/${file}`, (_req, res) => res.type('application/javascript').sendFile(file, { root: path.join(__dirname, '..', 'lib') }));
 }
 // Mock of POST /score/save — no email is sent and nothing is stored in preview.
 app.post('/score/save', express.json(), (req, res) => {

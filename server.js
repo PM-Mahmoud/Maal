@@ -41,6 +41,9 @@ require('./lib/security-headers').applySecurityHeaders(app, {
 // Trust the host's reverse proxy in production, so req.secure is correct (needed
 // for secure cookies), and nobody's forwarding headers elsewhere.
 app.set('trust proxy', require('./lib/origin-lock').trustProxySetting());
+// Express 5 reads nested query strings (?a[b]=1) as plain text unless told to.
+// GET /api/v1/planning takes them.
+app.set('query parser', 'extended');
 
 if (!process.env.DATABASE_URL) {
   console.error('ERROR: DATABASE_URL environment variable is required');
@@ -465,7 +468,7 @@ app.use('/{*splat}', (req, res, next) => {
 
 // ─── Global error handler ─────────────────────────────────────────────────
 // Must be registered after all routes. Catches any error passed to next(err)
-// or thrown in a synchronous route handler.
+// or thrown in a route handler, async ones included.
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
   monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON

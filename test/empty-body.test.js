@@ -2,8 +2,10 @@
 // A request with no body must never reach a handler as `req.body === undefined`
 // (HEL-401). Express 5 stopped filling it in; lib/empty-body.js does it instead.
 //
-// This mounts every router server.js mounts, signs in, and sends every POST,
-// PUT, PATCH and DELETE route a request with no body at all. A route must give
+// This mounts every routes/ file server.js mounts, signs in, and sends each of
+// their POST, PUT, PATCH and DELETE routes a request with no body at all.
+// (server.js's own /contact and the CSP report route sit behind the same
+// middleware; the first test checks the order.) A route must give
 // the answer it gives to an empty JSON object, and never a crash on
 // `req.body.x`. The last test takes the middleware away and expects crashes, so
 // the sweep is known to catch them.
@@ -124,7 +126,8 @@ test('every write route answers a request with no body as it answers {}', { time
 });
 
 test('control: without the middleware the sweep finds the crashes', { timeout: 120_000 }, async (t) => {
-  const broken = (await sweep({ withEmptyBody: false })).filter((r) => r.crashed.length || r.bare !== r.empty);
-  t.diagnostic(`${broken.length} routes break without it`);
-  assert.ok(broken.length > 0);
+  const crashed = (await sweep({ withEmptyBody: false })).filter((r) => r.crashed.length);
+  t.diagnostic(`${crashed.length} routes crash without it`);
+  const login = crashed.find((r) => r.route === 'POST /login');
+  assert.ok(login && login.bare === 500 && login.empty !== 500, 'POST /login crashes on a missing body');
 });
