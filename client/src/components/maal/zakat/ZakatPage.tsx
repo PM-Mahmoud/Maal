@@ -13,7 +13,7 @@ import {
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
-import { Explain } from "@/components/maal/MoreText";
+import { Explain, Why } from "@/components/maal/MoreText";
 import { supabaseAuth } from "@/integrations/api";
 import { zakatDraftKey } from "@/lib/advisor-drafts.mjs";
 import { ApiError, getMetalPrices, getPrefill, listRecords, saveRecord, type MetalPrices, type Prefill, type ZakatRecord } from "./api";
@@ -166,7 +166,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
               </div>
               <div className="zk-head-grid">
                 <DateField id="zk-date" label="Your zakat date" min={EARLIEST_ZAKAT_DATE} max={today} value={s.zakatDate} onChange={(v) => set("zakatDate", v)}
-                  error={dateError || undefined} hint={`Pick one date and use it every ${s.yearBasis === "lunar" ? "lunar " : ""}year.`} />
+                  error={dateError || undefined} hint={`Use the same date every ${s.yearBasis === "lunar" ? "lunar " : ""}year.`} />
                 {s.filledAt ? (
                   <div className="zk-callout">
                     <p><CircleCheck aria-hidden className="zk-callout-icon" />Filled in from your accounts {s.filledAt === todayIso() ? "today" : `on ${niceDate(s.filledAt)}`}</p>
@@ -192,7 +192,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 ))}
                 <Field label={s.cash.items.length ? "Cash at home and in e-wallets" : "Cash, bank and savings"} prefix="A$"
                   value={s.cash.extra} onChange={(v) => set("cash", { ...s.cash, extra: v })}
-                  hint={<>{s.cash.items.length ? "" : "Every bank account, e-wallet and cash at home. "}Leave out interest you earned and give that away separately.</>} />
+                  hint={<Why hint="Leave out interest you earned." label="What counts?">Every bank account, e-wallet and cash at home. Give any interest away separately.</Why>} />
               </Section>
 
               <Section id="zk-gold" icon={Gem} title="Gold" sub="Jewellery, coins and bars"
@@ -216,9 +216,9 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   </>
                 ) : (
                   <Field label="Resale value" prefix="A$" value={s.gold.value} onChange={(v) => set("gold", { ...s.gold, value: v })}
-                    hint="Ask a jeweller what they would pay for it today." />
+                    hint="What a jeweller would pay you today." />
                 )}
-                <Explain label="Jewellery you wear">Most scholars leave out jewellery you wear regularly, so you can leave it out. Hanafi scholars count it. Count jewellery you only wear on special occasions to be safe.</Explain>
+                <Why hint="Jewellery you wear often is optional.">Most scholars leave out jewellery you wear regularly, so you can leave it out. Hanafi scholars count it. Count jewellery you only wear on special occasions to be safe.</Why>
               </Section>
 
               <Section id="zk-silver" icon={CircleDollarSign} title="Silver" sub="Jewellery, coins and bars"
@@ -242,7 +242,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   </>
                 ) : (
                   <Field label="Resale value" prefix="A$" value={s.silver.value} onChange={(v) => set("silver", { ...s.silver, value: v })}
-                    hint="Ask a dealer what they would pay for it today." />
+                    hint="What a dealer would pay you today." />
                 )}
               </Section>
 
@@ -263,7 +263,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   <>
                     <RadioCards label="How much of each holding counts" value={s.shares.proxy} onChange={(v) => set("shares", { ...s.shares, proxy: v })}
                       options={[
-                        { value: "estimate", title: "Use the 25% estimate", text: "A common estimate for listed shares when you don’t know the figure." },
+                        { value: "estimate", title: "Use the 25% estimate", text: "Common for listed shares." },
                         { value: "known", title: "I know the figure", text: "From the company, the fund or your scholar." },
                       ]} />
                     {s.shares.proxy === "known" && (
@@ -284,8 +284,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 ))}
                 <Field label={s.crypto.items.length ? "Other crypto" : "Market value of your crypto"} prefix="A$"
                   value={s.crypto.extra} onChange={(v) => set("crypto", { ...s.crypto, extra: v })}
-                  hint="Use the price on your zakat date, across every exchange and wallet." />
-                <Explain label="What counts">Coins you can buy and sell on an exchange count at their full market value, however long you plan to hold them. Tokens you hold only to use a service, like utility or governance tokens, don’t count.</Explain>
+                  hint={<Why hint="Use the price on your zakat date." label="What counts?">Add up every exchange and wallet. Coins you can buy and sell on an exchange count at their full market value, however long you plan to hold them. Tokens you hold only to use a service, like utility or governance tokens, don’t count.</Why>} />
               </Section>
 
               <Section id="zk-super" icon={PiggyBank} title="Super" sub="Your super fund balance"
@@ -298,15 +297,17 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 <Field label={s.super.items.length ? "Other super" : "Super balance"} prefix="A$" value={s.super.extra} onChange={(v) => set("super", { ...s.super, extra: v })} />
                 <RadioCards label="How should we count your super?" value={s.super.method} onChange={(v) => set("super", { ...s.super, method: v })}
                   options={[
-                    { value: "estimate", title: `Count ${SUPER_ESTIMATE_PERCENT}% of the balance`, text: "For super invested in shares, like most balanced and growth options." },
+                    { value: "estimate", title: `Count ${SUPER_ESTIMATE_PERCENT}% of the balance`, text: "For most balanced and growth options." },
                     { value: "full", title: "Count the full balance", text: "For super held in cash." },
-                    { value: "withdrawable", title: "Count what I can withdraw now", text: "Zakat on what you could take out today, after tax." },
-                    { value: "leave_out", title: "Leave it out for now", text: "Until you reach preservation age and can access it." },
+                    { value: "withdrawable", title: "Count what I can withdraw now", text: "What you could take out today, after tax." },
+                    { value: "leave_out", title: "Leave it out for now", text: "Until you reach preservation age." },
                   ]} />
                 {s.super.method === "withdrawable" && (
-                  <Field label="What you could withdraw today, after tax" prefix="A$" value={s.super.withdrawable}
-                    onChange={(v) => set("super", { ...s.super, withdrawable: v })}
-                    hint="Before preservation age most people can’t withdraw super, so this is usually A$0. Your fund can tell you the figure." />
+                  <>
+                    <Field label="What you could withdraw today, after tax" prefix="A$" value={s.super.withdrawable}
+                      onChange={(v) => set("super", { ...s.super, withdrawable: v })}
+                  hint={<Why hint="Usually A$0 before preservation age.">Before preservation age most people can’t withdraw super. Your fund can tell you the figure.</Why>} />
+                  </>
                 )}
                 <Explain label="Why super counts">Super counts like a long-term share holding, even though it’s usually locked until your preservation age ({SUPER_PRESERVATION_AGE}). Property funds and defined benefit super don’t count until you receive them.</Explain>
               </Section>
@@ -315,14 +316,14 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 right={checkOr([s.business], sectionRight(line("business").cents, line("business").entered))} rightTone={tone(line("business").entered)}
                 open={!!open.business} onToggle={() => toggle("business")}>
                 <Field label="Business assets" prefix="A$" value={s.business} onChange={(v) => set("business", v)}
-                  hint="Business cash, stock at its sale price, raw materials and money customers owe you. Not buildings or equipment." />
+                  hint={<Why hint="Not buildings or equipment." label="What counts?">Business cash, stock at its sale price, raw materials and money customers owe you.</Why>} />
               </Section>
 
               <Section id="zk-owed" icon={HandCoins} title="Money owed to you" sub="Loans you expect to be repaid"
                 right={checkOr([s.owed], sectionRight(line("owed").cents, line("owed").entered))} rightTone={tone(line("owed").entered)}
                 open={!!open.owed} onToggle={() => toggle("owed")}>
                 <Field label="Money owed to you" prefix="A$" value={s.owed} onChange={(v) => set("owed", v)}
-                  hint="Only count loans you expect to get back." />
+                  hint="Only loans you expect back." />
               </Section>
             </div>
 
@@ -333,11 +334,11 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                 <ItemRow key={i.key} icon={CreditCard} item={i} onToggle={() => toggleItem("debts", i.key)} onShare={(v) => setShare("debts", i.key, v)} />
               ))}
               <Field label={s.debts.items.length ? "Other debts and bills due" : "Debts and bills due"} prefix="A$"
-                value={s.debts.extra} onChange={(v) => set("debts", { ...s.debts, extra: v })} />
+                value={s.debts.extra} onChange={(v) => set("debts", { ...s.debts, extra: v })}
+                hint={<Why hint="Bills due now, not your whole mortgage." label="What counts?">Bills and debts due now, plus up to 12 months of repayments on longer loans.</Why>} />
               {s.noRepayment.length > 0 && (
-                <Note icon={Info}>{listNames(s.noRepayment)} {s.noRepayment.length === 1 ? "isn’t" : "aren’t"} included, because there’s no monthly repayment saved. Add what’s due above.</Note>
+                <Note icon={Info}>{listNames(s.noRepayment)} left out: no monthly repayment saved. Add what’s due above.</Note>
               )}
-              <p className="zk-hint">Bills due now, plus up to 12 months of repayments on longer loans. Not your whole mortgage.</p>
             </div>
 
             {/* Nisab and rate */}
@@ -358,8 +359,8 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
                   hint={priceHint("gold", s.goldEdited, pricesState, prices, s.zakatDate, today)} />
               </div>
               <Choice label="Your zakat year" value={s.yearBasis} onChange={(v) => set("yearBasis", v)}
-                options={[{ value: "lunar", label: "Lunar (Hijri)", meta: "2.5%" }, { value: "gregorian", label: "Gregorian", meta: "2.577%" }]} />
-              <p className="zk-hint zk-hint--tight">A Gregorian year is about 11 days longer, so the rate is higher.</p>
+                options={[{ value: "lunar", label: "Lunar (Hijri)", meta: "2.5%" }, { value: "gregorian", label: "Gregorian", meta: "2.577%" }]}
+                  hint={<Why hint="A longer year has a higher rate.">A Gregorian year is about 11 days longer than a lunar year, so its rate is 2.577% instead of 2.5%.</Why>} />
             </div>
         </PanelLayout>
 
@@ -539,7 +540,7 @@ function PrefillDialog({ typed, askedForDebts, open, onClose, onApply }: { typed
   const replaced = groups.filter((g) => pick[g.k] && typed[g.k].extra.trim() && !typed[g.k].items.length && !(g.k === "debts" && askedForDebts)).map((g) => g.title.toLowerCase());
   return (
     <ZkDialog open={open} onOpenChange={(o) => { if (!o) onClose(); }} icon={Link2} title="Fill this in from your accounts?"
-      description="We can add today’s balances from your accounts in HelloMaal. You can untick any line that doesn’t count."
+      description="Untick any line that doesn’t count."
       footer={<>
         <button type="button" className="zk-btn zk-btn--ghost" onClick={onClose}>I’ll enter it myself</button>
         <button type="button" className="mh-btn-ink zk-btn zk-btn--primary" disabled={!p || !groups.some((g) => pick[g.k])} onClick={() => p && onApply(p, pick)}>Fill it in</button>
@@ -562,11 +563,11 @@ function PrefillDialog({ typed, askedForDebts, open, onClose, onApply }: { typed
           ))}
         </div>
       )}
-      {replaced.length > 0 && <p className="zk-hint">This replaces the amounts you typed for {listNames(replaced)}, so nothing counts twice.</p>}
-      {asksShare && <p className="zk-hint">Joint accounts aren’t in these totals yet. Zakat is on what you own yourself, so we’ll ask how much of each one is yours.</p>}
-      {!!p?.partner?.length && <p className="zk-hint">{listNames(p.partner)} {p.partner.length === 1 ? "belongs" : "belong"} to your partner, so {p.partner.length === 1 ? "it isn’t" : "they aren’t"} included. They work out their own zakat.</p>}
-      {!!p?.noRepayment?.length && <p className="zk-hint">{listNames(p.noRepayment)} {p.noRepayment.length === 1 ? "has" : "have"} no monthly repayment saved, so {p.noRepayment.length === 1 ? "it isn’t" : "they aren’t"} included. Add what’s due yourself.</p>}
-      <p className="zk-hint">Gold, silver, business assets and money owed to you aren’t in your accounts, so you add those yourself.{p?.left.length ? ` Property doesn’t count unless you bought it to sell, so it isn’t included.` : ""}</p>
+      {replaced.length > 0 && <p className="zk-hint">This replaces what you typed for {listNames(replaced)}.</p>}
+      {asksShare && <Why hint="Joint accounts aren’t in these totals yet.">Zakat is on what you own yourself, so we’ll ask how much of each one is yours.</Why>}
+      {!!p?.partner?.length && <p className="zk-hint">{listNames(p.partner)} {p.partner.length === 1 ? "belongs" : "belong"} to your partner, so {p.partner.length === 1 ? "it isn’t" : "they aren’t"} included.</p>}
+      {!!p?.noRepayment?.length && <p className="zk-hint">{listNames(p.noRepayment)} left out: no monthly repayment saved. Add what’s due yourself.</p>}
+      <Why hint="Some things you add yourself." label="Which?">Gold, silver, business assets and money owed to you aren’t in your accounts, so you add those yourself.{p?.left.length ? " Property doesn’t count unless you bought it to sell, so it isn’t included." : ""}</Why>
     </ZkDialog>
   );
 }
@@ -676,7 +677,7 @@ function SaveDialog({ open, onClose, r, s, live }: { open: boolean; onClose: () 
       </div>
       <label className="zk-tick">
         <span className="zk-check"><input type="checkbox" checked={paid} onChange={() => setPaid(!paid)} /><CheckIcon /></span>
-        <span><strong>I’ve paid it</strong><span className="zk-hint">Tick this once you’ve given it. You can change it later. HelloMaal doesn’t take payments.</span></span>
+        <span><strong>I’ve paid it</strong><span className="zk-hint">You can change this later. HelloMaal doesn’t take payments.</span></span>
       </label>
       <div className="zk-remind">
         <Bell aria-hidden />

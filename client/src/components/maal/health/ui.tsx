@@ -19,6 +19,10 @@ export function HealthToaster() {
   return <Notices id={FH_TOASTER} />;
 }
 
+/** The finance term for each part, shown once, on the part's own page. */
+export const PART_TERMS: Record<string, string> = {
+  savings: "liquidity", debt: "debt-to-income", super: "super adequacy", wealth: "wealth accumulation", protection: "risk protection",
+};
 export const PART_ICONS: Record<string, LucideIcon> = {
   savings: PiggyBank, debt: Scale, super: Sprout, wealth: ChartLine, protection: Umbrella,
 };

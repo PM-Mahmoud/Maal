@@ -29,7 +29,7 @@ import { DetailsDrawer } from "./details/DetailsDrawer";
 import { DetailsFlow, questions } from "./details/DetailsFlow";
 import { DetailsSection } from "./details/DetailsSection";
 import { askAboutStep, StepPanel, useStepActions, type StepActions } from "./StepPanel";
-import { FH_TOASTER, FhDialog, HealthToaster, PART_ICONS, SegBar, StepCard, maskMoney, money } from "./ui";
+import { FH_TOASTER, FhDialog, HealthToaster, PART_ICONS, PART_TERMS, SegBar, StepCard, maskMoney, money } from "./ui";
 
 export type HealthView = "overview" | "steps" | "profile";
 /** One section's edit panel, or "all" for the guided flow. */
@@ -170,8 +170,8 @@ function Locked({ onEdit }: { onEdit: (t: EditTarget) => void }) {
   return (
     <section className="mh-card fh-locked" aria-labelledby="fh-locked-h">
       <span className="fh-tile fh-tile--lg"><Landmark aria-hidden /></span>
-      <h2 id="fh-locked-h" className="fh-serif">Answer a few questions to see your financial health</h2>
-      <p className="fh-muted">Your HelloMaal Score and steps to consider come from your details and your accounts. Rough figures are fine to start, and an account you add later takes over from them.</p>
+      <h2 id="fh-locked-h" className="fh-serif">See your financial health</h2>
+      <p className="fh-muted">Answer a few questions to get your score. Rough figures are fine.</p>
       <div className="fh-row-btns">
         <button type="button" className="hp-btn" onClick={() => openAddAccount()}>Add an account</button>
         <button type="button" className="hp-btn hp-btn--ink" onClick={() => onEdit("all")}>Add my details</button>
@@ -188,7 +188,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
     <PreviousNote data={data} />
     <section className="mh-card fh-pad fh-notyet" aria-labelledby="fh-notyet-h">
       <h2 id="fh-notyet-h" className="fh-serif">A few details and your score is ready</h2>
-      <p className="fh-muted">Your HelloMaal Score needs Liquidity, Debt-to-income and at least one other part. We leave out what we don’t know instead of guessing.</p>
+      <p className="fh-muted">You need Cash buffer, Debts vs income and one more part.</p>
       <ul className="fh-parts">
         {data.parts.map((p) => {
           const Icon = PART_ICONS[p.key] ?? Gauge;
@@ -254,7 +254,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
       <>
         <ScoreHistory history={data.score.history} />
         <PanelSection id="health.profile" title="Financial profile" short="Profile" icon={CircleUserRound} figure={`${data.details.completedCount}/${data.details.total}`} privateFigure={false} open>
-          <p className="fh-muted">Everything your score uses.</p>
+          <p className="fh-muted">What your score uses.</p>
           <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
         </PanelSection>
         <HowRanked />
@@ -340,10 +340,10 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
   const low = data.parts.filter((p) => p.lift && p.key !== best?.key).sort((a, b) => (b.lift ?? 0) - (a.lift ?? 0)).slice(0, 2);
   const missing = data.parts.filter((p) => p.score === null);
   const summary = [
-    best ? `Your strongest part is ${best.label.toLowerCase()} at ${best.score}.` : "",
+    best ? `Strongest: ${best.label}, ${best.score}.` : "",
     s.capped ? `Your score is held at ${value} until you have two weeks of expenses within reach.`
-      : low.length ? `${low.map((p) => p.label).join(" and ")} ${low.length === 1 ? "has" : "have"} the most room to lift your score.` : "",
-    missing.length ? `${missing.map((p) => p.label).join(" and ")} ${missing.length === 1 ? "isn’t" : "aren’t"} included yet.` : "",
+      : low.length ? `Most room to grow: ${low.map((p) => p.label).join(" and ")}.` : "",
+    missing.length ? `Not included yet: ${missing.map((p) => p.label).join(" and ")}.` : "",
   ].filter(Boolean).join(" ");
   const why = change?.why;
   return (
@@ -361,7 +361,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
         </div>
         {change && change.delta !== 0 && why && (
           <p className="fh-fine">{why.added ? `${why.label} is now part of your score.` : why.removed ? `${why.label} is no longer included, because a detail is missing.`
-            : `Mostly ${why.label.toLowerCase()}, ${(why.delta ?? 0) > 0 ? "up" : "down"} ${Math.abs(why.delta ?? 0)}.`}</p>
+            : `Mostly ${why.label}, ${(why.delta ?? 0) > 0 ? "up" : "down"} ${Math.abs(why.delta ?? 0)}.`}</p>
         )}
         {summary && <p className="fh-muted fh-mt">{summary}</p>}
       </div>
@@ -445,7 +445,7 @@ function HowRanked() {
       <ul className="fh-ranked">
         {rows.map((r) => <li key={r.t}><span className="fh-tile fh-tile--sm"><r.icon aria-hidden /></span><div><b>{r.t}</b><small>{r.b}</small></div></li>)}
       </ul>
-      <p className="fh-fine">“Up to +N points” is how far your score would move if you reached the step’s target and nothing else changed. Marking a step done doesn’t add points. Your real figures do.</p>
+      <p className="fh-fine">Points show how far your score could move. Your real figures change it, not ticking a step.</p>
     </PanelSection>
   );
 }
@@ -453,15 +453,15 @@ function HowRanked() {
 /** How your HelloMaal Score works (Figma 337:5662), worded to match lib/score-formula.js. */
 function HowScoreWorks({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const rows = [
-    { k: "savings", t: "Liquidity: months of expenses you could cover, and how much of what comes in gets spent", w: "30%" },
-    { k: "debt", t: "Debt-to-income: your debts and all your repayments compared with your income", w: "20%" },
-    { k: "super", t: "Super adequacy: where your super is heading by 67, against the ASFA comfortable standard", w: "20%" },
-    { k: "wealth", t: "Wealth accumulation: net worth against the middle for Australians your age, and its growth", w: "15%" },
-    { k: "protection", t: "Risk protection: income protection, life cover, a signed will and power of attorney", w: "15%" },
+    { k: "savings", t: "Cash buffer: months of expenses you could cover, and how much of what comes in gets spent", w: "30%" },
+    { k: "debt", t: "Debts vs income: your debts and all your repayments compared with your income", w: "20%" },
+    { k: "super", t: "Super on track: where your super is heading by 67, against the ASFA comfortable standard", w: "20%" },
+    { k: "wealth", t: "Net worth for your age: compared with the middle for other Australians, and its growth", w: "15%" },
+    { k: "protection", t: "Safety net: income protection, life cover, a signed will and power of attorney", w: "15%" },
   ];
   return (
     <FhDialog open={open} onOpenChange={onOpenChange} title="How your HelloMaal Score works"
-      sub="Your score is out of 100. It combines five parts of your finances, each weighted by how much it matters to your financial health."
+      sub="Out of 100, from five parts of your finances."
       footer={<button type="button" className="hp-btn hp-btn--ink hp-btn--block" onClick={() => onOpenChange(false)}>Got it</button>}>
       <ul className="fh-how">
         {rows.map((r) => { const Icon = PART_ICONS[r.k]; return <li key={r.k}><Icon aria-hidden /><span>{r.t}</span><b>{r.w}</b></li>; })}
@@ -528,7 +528,7 @@ function WhereFrom({ data }: { data: HealthData }) {
   return (
     <PanelSection id="health.where" title="HelloMaal Score" note="out of 100" short="Score" icon={Gauge} figure={data.score.score ?? "–"} privateFigure={false} open>
       {data.score.score === null && <p className="fh-muted">No HelloMaal Score yet</p>}
-      {low.length === 2 && <p className="fh-muted">{low[0].label} ({low[0].score}) and {low[1].label} ({low[1].score}) have the most room to lift your score.</p>}
+      {low.length === 2 && <p className="fh-muted">Most room to grow: {low[0].label} ({low[0].score}) and {low[1].label} ({low[1].score}).</p>}
       <div className="fh-row fh-mt"><span>Steps done</span><b>{done} of {counted.length}</b></div>
       <span className="hp-bar hp-bar--6" aria-hidden><i style={{ width: `${counted.length ? (done / counted.length) * 100 : 0}%` }} /></span>
       <Link to="/app/financial-health" search={{ part: (low[0]?.key ?? "savings") as PartKey }} className="hp-link fh-mt">See score factors <ChevronRight aria-hidden /></Link>
@@ -590,7 +590,7 @@ function PartDetail({ part, steps, onHow, onOpen, actions, onEdit }: {
   return (
     <section className="mh-card fh-pad fh-detail" aria-labelledby="fh-detail-h">
       <div className="fh-card-top">
-        <h2 className="fh-h3 fh-iconhead fh-grow" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><Icon aria-hidden /></span>{part.label}</h2>
+        <h2 className="fh-h3 fh-iconhead fh-grow" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><Icon aria-hidden /></span>{part.label}{PART_TERMS[part.key] && <small className="fh-term">Also called {PART_TERMS[part.key]}</small>}</h2>
         <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={onHow}><Info aria-hidden /></button>
       </div>
       <p className="fh-big"><span className="fh-num-xl">{part.score ?? "–"}</span><span className="fh-of">{part.score === null ? "Not in your score yet" : `out of 100 · ${Math.round(part.weight * 100)}% of your score`}</span></p>

@@ -36,8 +36,8 @@ export function Field({ suffix, prefix, money = true, ...rest }: Omit<Parameters
 }
 
 /** Two side-by-side choice tiles (Weight/Value, Silver/Gold, Lunar/Gregorian). */
-export function Choice<T extends string>({ label, value, onChange, options, info }: {
-  label: string; value: T; onChange: (v: T) => void; info?: ReactNode;
+export function Choice<T extends string>({ label, value, onChange, options, info, hint }: {
+  label: string; value: T; onChange: (v: T) => void; info?: ReactNode; hint?: ReactNode;
   options: { value: T; label: string; meta?: string; badge?: string }[];
 }) {
   const lid = useId();
@@ -56,6 +56,7 @@ export function Choice<T extends string>({ label, value, onChange, options, info
           </button>
         ))}
       </div>
+      {hint && <div className="mf-hint">{hint}</div>}
     </div>
   );
 }

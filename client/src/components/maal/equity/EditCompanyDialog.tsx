@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Lightbulb, X } from "lucide-react";
 import { updateCompany, type Company, type Employment } from "./api";
+import { Why } from "../MoreText";
 import { priceText, readPrice } from "./price-input.mjs";
 
 /** "How to find this information?" callout (company info step and Edit info). */
@@ -66,7 +67,7 @@ export function EditCompanyDialog({ company, onClose, onSaved, onDelete }: { com
               <SelectField label="Employment status" value={employment} onChange={(v) => setEmployment(v as Employment)}
                 options={[{ value: "employed", label: "Employed" }, { value: "left", label: "No longer employed" }]} />
               {employment === "left" && (
-                <p className="eq-hint">Leaving can mean unvested units lapse and vested options must be exercised by a deadline. Check your plan rules.</p>
+                <Why hint="Check your plan rules for deadlines.">Leaving can mean unvested units lapse and vested options must be exercised by a deadline.</Why>
               )}
               {error && <p className="eq-error" role="alert">{error}</p>}
             </div>

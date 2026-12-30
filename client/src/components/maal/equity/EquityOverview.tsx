@@ -97,7 +97,7 @@ function ExerciseCard({ company, onExplain }: { company: Company; onExplain: () 
           <p>For <span className="mh-amount">{plural(e.units, "vested unit")}</span></p>
         </div>
         {hasOptions && n(e.incomeUsed) <= 0 && e.tax > 0 && (
-          <p className="eq-hint">Add your annual income in your profile for a closer tax estimate.</p>
+          <p className="eq-hint">Add your income for a closer tax estimate.</p>
         )}
       </div>
     </PanelSection>

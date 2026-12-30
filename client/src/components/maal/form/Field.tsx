@@ -59,7 +59,7 @@ export function Field({ label, hint, error, info, id, className, prefix, trailin
       </div>
       {numbersOnly ? <p id={note} className="mf-err" role="alert">Numbers only</p>
         : error ? <p id={note} className="mf-err" role="alert">{error}</p>
-        : hint ? <p id={note} className="mf-hint">{hint}</p> : null}
+        : hint ? typeof hint === "string" ? <p id={note} className="mf-hint">{hint}</p> : <div id={note} className="mf-hint">{hint}</div> : null}
     </div>
   );
 }
