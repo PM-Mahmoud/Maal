@@ -44,6 +44,37 @@ test('extracts follow-up questions (max 3) and strips them', () => {
   assert.ok(!p.text.includes('maal-followups'));
 });
 
+test('a heading written for the follow-up questions goes with them (HEL-417)', () => {
+  const block = '```maal-followups ["A?","B?"]```';
+  for (const heading of ['Follow-up questions:', 'Other questions you might have next:', '**Follow-up questions:**', 'Questions you might ask next:', 'FOLLOW-UP QUESTIONS:']) {
+    for (const raw of ['Check the page.\n\n' + heading + '\n' + block, 'Check the page. ' + heading + '\n\n' + block]) {
+      const p = W.parseDirectives(raw);
+      assert.strictEqual(p.text, 'Check the page.', JSON.stringify(raw));
+      assert.deepStrictEqual(p.followUps, ['A?', 'B?']);
+    }
+  }
+});
+
+test('a follow-up heading on its own line needs no colon (HEL-417)', () => {
+  for (const heading of ['Follow-up questions', '**Follow-up questions**', '## Follow-up questions', '_Follow-up questions_']) {
+    assert.strictEqual(W.parseDirectives('Check the page.\n\n' + heading + '\n```maal-followups ["A?"]```').text, 'Check the page.', heading);
+  }
+});
+
+test('text before the follow-up block that is part of the answer stays (HEL-417)', () => {
+  const block = '\n```maal-followups ["A?"]```';
+  for (const text of [
+    'A financial counsellor can answer your questions.',
+    'Ask your fund these questions:\n- What is the age limit?\n- What does it cost?',
+    'Follow-up questions:\n1. What is your income?',
+    'You asked two questions: the first is about tax.',
+    '**Take these questions to your broker**',
+    'Before you lodge, ask your agent these two questions:',
+  ]) assert.strictEqual(W.parseDirectives(text + block).text, text);
+  // No block: nothing is removed.
+  assert.strictEqual(W.parseDirectives('Done.\n\nFollow-up questions:').text, 'Done.\n\nFollow-up questions:');
+});
+
 test('malformed JSON in a directive is ignored, not thrown', () => {
   const p = W.parseDirectives('Text\n```maal-widget {not json}```');
   assert.strictEqual(p.widgetRequests.length, 0);
