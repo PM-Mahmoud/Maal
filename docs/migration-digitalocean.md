@@ -25,6 +25,8 @@ Cloudflare Pages and doesn't move. Render runs one web service.
 
 Both copies use the live database at once. That is safe: migrations, imports,
 the daily sweep, snapshots and reminders each take a lock or refuse a second copy.
+One exception: each start marks any research report still running as interrupted,
+on either host, so don't run one while the other host deploys.
 
 ### 2. Rehearse through Cloudflare
 
@@ -36,7 +38,9 @@ Prove that works before real traffic uses it.
    address, and add that hostname to the "Origin headers" Transform Rule.
 3. Check on `do-test`:
    - a page loads (a 403, 1000 or 1014 error means the two Cloudflares don't
-     work together: stop here, nothing has moved);
+     work together: stop here, nothing has moved. The next thing to try is a small
+     Cloudflare Worker on `do-test` that fetches the `*.ondigitalocean.app` address
+     and sets the same headers; meanwhile Render stays, on the Hobby plan);
    - `/auth/google` sends `redirect_uri=https://do-test.hellomaal.com/...`, which
      proves the app sees the visitor's hostname;
    - the sign-in log shows the visitor's own address. If it shows a Cloudflare
