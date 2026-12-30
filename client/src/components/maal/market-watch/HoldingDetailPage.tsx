@@ -61,7 +61,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
         {w.error && <p className="mw-err" role="alert" style={{ marginTop: 12 }}>{w.error}</p>}
 
         {h.isError ? (
-          <p className="mw-err" style={{ marginTop: 18 }}>This holding couldn’t be loaded. Try again a little later.</p>
+          <p className="mw-err" style={{ marginTop: 16 }}>This holding couldn’t be loaded. Try again a little later.</p>
         ) : (
           <PanelLayout className="iv-top" label={`Your position and about ${ticker}`} panel={(
             <>

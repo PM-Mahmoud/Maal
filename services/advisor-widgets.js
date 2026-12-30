@@ -290,12 +290,19 @@ function widgetInstructions() {
     'When they ask about their own money, open with one short sentence that answers it and puts the main figure in bold. Then at most three short points, each starting with two to four bold words. A chart appears above your words with its main figure in large type, so use the words for what is behind it, not to list the chart again. If their data above has a gap, say so once in a last short line that starts "One thing looks off:". When a chart would add nothing, do not ask for one.',
     'End every answer with 3 short follow-up questions the member is likely to ask next, on their own line:',
     '```maal-followups ["question one","question two"]```',
+    'The app shows them as buttons, so write no heading or lead-in for them.',
     'These fenced blocks are stripped from your visible reply, so never rely on them for the actual answer.',
   ].join('\n');
 }
 
 const WIDGET_RE = /```maal-widget\s*([\s\S]*?)```/g;
 const FOLLOWUPS_RE = /```maal-followups\s*([\s\S]*?)```/g;
+// The questions show as buttons, so a heading the model wrote for them ("Follow-up
+// questions:") is left with nothing under it once the block is gone (HEL-417). It
+// is its own line, or the last words of a paragraph ending in a colon. Only text
+// right before the block that names follow-up questions counts.
+const HEADING_WORDS = '[^\\n.!?:]{0,60}(?:follow[- ]?ups?\\b|questions? you (?:might|may|could)\\b|(?:next|other|more) questions\\b)[^\\n.!?:]{0,40}';
+const FOLLOWUPS_HEADING_RE = new RegExp('(?:(^|\\n)' + HEADING_WORDS + ':?[*_]{0,3}|([.!?]["”’)*]{0,3})[ \\t]+' + HEADING_WORDS + ':[*_]{0,3})\\s*(?=```maal-followups)', 'gi');
 
 // Parse the model's raw reply: pull out widget requests + follow-ups and strip
 // the fenced blocks from the visible text. Returns { text, widgetRequests, followUps }.
@@ -321,7 +328,7 @@ function parseDirectives(raw) {
       if (Array.isArray(arr)) followUps = arr.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 3);
     } catch (e) { /* ignore */ }
   }
-  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1$2').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
   return { text: clean, widgetRequests, followUps };
 }
 

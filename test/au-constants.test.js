@@ -761,6 +761,60 @@ test('reviewed rules carry the 24 Dec 2026 benchmark fixes (HEL-376)', () => {
   assert.match(later, /REVIEWED FOR THE PERIOD TO 2027-06-30/, 'the bond limit is indexed each July');
 });
 
+// 30 Dec 2026 benchmark (HEL-417): one test per wrong answer.
+const rule30 = (topic, date = '2026-12-30') => {
+  const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+  assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+  return line;
+};
+
+test('HEL-417: Parenting Payment Single stops when the youngest turns 14', () => {
+  const t = rule30('Parenting Payment when the youngest child gets older');
+  assert.match(t, /Parenting Payment Single STOPS when the youngest child turns 14; never say no payment stops[\s\S]*partner, Parenting Payment stops when the youngest turns 6[\s\S]*JobSeeker[\s\S]*pays less/);
+  assert.ok(t.includes('$1,068.20'), 'single rate with supplement');
+  assert.equal((1037.50 + 30.70).toFixed(2), '1068.20');
+  assert.match(rule30('Parenting Payment when the youngest child gets older', '2027-03-20'), /REVIEWED FOR THE PERIOD TO 2027-03-19/, 'rates change each March');
+});
+
+test('HEL-417: the work test still applies to deducting super from 67 to 74', () => {
+  const t = rule30('Claiming a tax deduction for super from age 67');
+  assert.match(t, /still applies to CLAIMING A DEDUCTION[\s\S]*from age 67 to 74[\s\S]*at least 40 hours of work in 30 days in a row[\s\S]*under \$300,000[\s\S]*can still put the money in, but cannot deduct it/);
+});
+
+test('HEL-417: a fund can keep a single adult child on family cover up to 31', () => {
+  const t = rule30('Adult children on a family health policy');
+  assert.match(t, /CAN stay on a family policy up to age 31 if the fund allows it, even when working and not studying[\s\S]*does not have to offer cover for non-students[\s\S]*must not have a partner/);
+});
+
+test('HEL-417: low family income can remove the compulsory HELP repayment', () => {
+  const t = rule30('HECS or HELP and a low family income');
+  assert.match(t, /Nothing is due, even above the threshold, if low family income means the person gets a Medicare levy reduction or pays no levy/);
+  const limit = 59047 + 3 * 5423;
+  assert.ok(t.includes('$' + limit.toLocaleString('en-AU') + ' with three'), 'worked example adds up');
+  assert.ok(72000 <= limit && 72000 > getConstants('2026-12-30').hecs.minThreshold, 'the example is over the threshold and under the family limit');
+});
+
+test('HEL-417: IVF is on the compassionate release list, with conditions', () => {
+  const t = rule30('Using super for IVF');
+  assert.match(t, /IVF IS on the ATO's list[\s\S]*not automatic[\s\S]*not be readily available in the public system[\s\S]*two medical reports[\s\S]*psychiatrist/);
+});
+
+test('HEL-417: a caravan counts at what it would sell for, unless it is home', () => {
+  const t = rule30('Buying a caravan, car or boat on the Age Pension');
+  assert.match(t, /does NOT take the whole price off counted assets[\s\S]*what it would SELL for[\s\S]*caravan or boat that is their main home/);
+  assert.ok(t.includes('A $60,000 caravan that would sell for $50,000 lowers counted assets by about $' + (60000 - 50000).toLocaleString('en-AU')));
+});
+
+test('HEL-417: a gift to a child who dies first is section 41 in NSW', () => {
+  const t = rule30('A child who dies before the will-maker (NSW)');
+  assert.match(t, /child's own children generally take the share[\s\S]*SECTION 41 of the Succession Act 2006 \(NSW\), not section 39[\s\S]*by 30 days[\s\S]*different intention/);
+});
+
+test('HEL-417: supported place fees are never deductible; full fees with FEE-HELP can be', () => {
+  const t = rule30('Uni fees on tax');
+  assert.match(t, /Commonwealth supported place[\s\S]*NEVER be claimed, whether paid upfront or with HECS-HELP[\s\S]*FULL-FEE course fees can be claimed, including fees paid with FEE-HELP[\s\S]*current job[\s\S]*Loan repayments of any kind are never deductible/);
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

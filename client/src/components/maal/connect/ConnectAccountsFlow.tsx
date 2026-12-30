@@ -93,7 +93,7 @@ function Dialog({
                 <ChevronLeft className="size-5" strokeWidth={1.5} />
               </button>
             )}
-            <span className="cx-dlabel" style={onBack ? undefined : { paddingLeft: 6 }}>{label}</span>
+            <span className="cx-dlabel" style={onBack ? undefined : { paddingLeft: 8 }}>{label}</span>
             <button type="button" className="cx-icon-btn cx-close" onClick={onClose} aria-label="Close">
               <X className="size-5" strokeWidth={1.5} />
             </button>

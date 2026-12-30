@@ -66,6 +66,13 @@
    --mh-max caps the content column so a 1920 screen is used without lines
    running on. The whole frame is centred (app/shell.css), so on a wide or
    zoomed-out screen the page keeps its place beside the sidebar. */
+/* Shared spaces sit on :root because drawers and dialogs open outside .mh-shell. */
+:root {
+  --mh-page-top: 20px;           /* header to content, every page */
+  --mh-section-gap: 40px;        /* between sections */
+  --mh-bleed: 8px;               /* how far a row's hover colour reaches past its text */
+}
+@media (min-width: 768px) { :root { --mh-page-top: 24px; } }
 .mh-shell {
   --mh-gutter: clamp(16px, 0.6rem + 1.6vw, 40px);
   --mh-max: 1720px;
@@ -82,8 +89,7 @@
 
 /* ---------- Page ---------- */
 .mh { color: var(--mh-ink); font-family: var(--mh-sans); font-size: 15.5px; line-height: 1.42; }
-.mh-page { max-width: var(--mh-max, 1600px); margin: 0 auto; padding: 22px var(--mh-gutter, 16px) 48px; }
-@media (min-width: 768px) { .mh-page { padding-top: 26px; padding-bottom: 56px; } }
+.mh-page { max-width: var(--mh-max, 1600px); margin: 0 auto; padding: var(--mh-page-top, 24px) var(--mh-gutter, 16px) 48px; }
 
 /* Page containers rendered straight into the shell's <main>. Route pages each
    bring their own Tailwind wrapper (max-w-6xl mx-auto px-6 md:px-10, ...); this
@@ -111,7 +117,7 @@
 
 /* ---------- Card ---------- */
 .mh-card { background: var(--mh-card); border: 1px solid var(--mh-line); border-radius: var(--mh-radius); box-shadow: var(--mh-shadow-card); overflow: hidden; position: relative; }
-.mh-card-head { display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 16px 20px; border-bottom: 1px solid var(--mh-line); }
+.mh-card-head { display: flex; align-items: center; gap: 8px; min-height: 76px; padding: 16px 20px; border-bottom: 1px solid var(--mh-line); }
 .mh-card-label {
   display: inline-flex; align-items: center; gap: 8px; font-size: 12px;
   color: var(--mh-muted); text-decoration: none; background: none; border: 0; padding: 0;
@@ -140,7 +146,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-small { font-size: 13px; }
 
 .mh-btn-outline {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; height: 40px; padding: 0 12px;
   border: 1px solid transparent; border-radius: var(--mh-radius-control); background: var(--mh-soft); color: var(--mh-ink);
   font-size: 15px; text-decoration: none; cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
@@ -148,7 +154,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-btn-outline svg { width: 13px; height: 13px; }
 .mh-btn-wide { width: 100%; height: 50px; font-size: 17px; }
 .mh-btn-ink {
-  display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 18px; border-radius: var(--mh-radius-control);
+  display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 16px; border-radius: var(--mh-radius-control);
   background: var(--mh-btn); color: var(--mh-btn-ink); border: 0; font-size: 15px; font-weight: 500; cursor: pointer; text-decoration: none;
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
@@ -157,39 +163,39 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-link-btn { background: none; border: 0; padding: 0; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 15px; }
 
 /* ---------- Chart + ranges ---------- */
-.mh-chart { position: relative; height: 170px; margin: 18px 0 0; }
+.mh-chart { position: relative; height: 170px; margin: 16px 0 0; }
 .mh-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .mh-chart[data-interactive="true"] { touch-action: pan-y; cursor: crosshair; }
-.mh-chart-dot { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: var(--mh-radius-control); background: var(--mh-chart); box-shadow: 0 0 0 3px var(--mh-card); pointer-events: none; }
+.mh-chart-dot { position: absolute; width: 10px; height: 10px; translate: -50% -50%; border-radius: var(--mh-radius-control); background: var(--mh-chart); box-shadow: 0 0 0 3px var(--mh-card); pointer-events: none; }
 /* Tracker (ChartBead): a 20px glass bead on the line; date and amount sit in
-   the 30px under the plot, so nothing covers the graph. */
-.mh-chart[data-interactive="true"] { margin-bottom: 30px; }
+   the 32px under the plot, so nothing covers the graph. */
+.mh-chart[data-interactive="true"] { margin-bottom: 32px; }
 .mh-bead {
-  position: absolute; z-index: 4; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; pointer-events: none;
+  position: absolute; z-index: 4; width: 20px; height: 20px; translate: -50% -50%; border-radius: var(--mh-radius-control); pointer-events: none;
   background: rgba(255, 255, 255, .42); -webkit-backdrop-filter: blur(2px) saturate(1.6); backdrop-filter: blur(2px) saturate(1.6);
   box-shadow: inset 0 0 0 .75px rgba(25, 44, 38, .22), inset 0 1.5px 1px #fff, inset 0 -1px 1px rgba(255, 255, 255, .8), 0 2px 6px rgba(25, 44, 38, .18);
 }
-.mh-bead::after { content: ""; position: absolute; inset: 6.5px; border-radius: 50%; background: var(--mh-chart); }
+.mh-bead::after { content: ""; position: absolute; inset: 6.5px; border-radius: var(--mh-radius-control); background: var(--mh-chart); }
 :root.dark .mh-bead {
   background: rgba(255, 255, 255, .14);
   box-shadow: inset 0 0 0 .75px rgba(255, 255, 255, .4), inset 0 1.5px 1px rgba(255, 255, 255, .5), 0 2px 8px rgba(0, 0, 0, .5);
 }
 .mh-bead-read {
-  position: absolute; z-index: 5; top: calc(100% + 2px); display: flex; gap: 8px; align-items: baseline; padding: 3px 10px; border-radius: 999px;
+  position: absolute; z-index: 5; top: calc(100% + 2px); display: flex; gap: 8px; align-items: baseline; padding: 3px 8px; border-radius: var(--mh-radius-control);
   background: var(--mh-btn); color: var(--mh-btn-ink); font: 400 12px/18px var(--mh-sans); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
 }
 .mh-bead-read b { font-weight: 600; }
 .mh-bead-note { opacity: .75; }
 /* Read-out for charts with several lines (ChartTip). */
 .mh-tip {
-  position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 10px 12px; border-radius: var(--mh-radius-field); pointer-events: none;
+  position: absolute; top: 8px; transform: translateX(12px); min-width: 170px; padding: 8px 12px; border-radius: var(--mh-radius-field); pointer-events: none;
   background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); border: 0; box-shadow: var(--mh-glass-menu-edge); font-size: 13px; z-index: 3;
 }
 .mh-tip[data-flip="true"] { transform: translateX(calc(-100% - 12px)); }
 .mh-tip p { margin: 0; }
-.mh-tip-date { color: var(--mh-muted); margin-bottom: 6px !important; }
+.mh-tip-date { color: var(--mh-muted); margin-bottom: 4px !important; }
 .mh-tip-row { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
-.mh-tip-row i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.mh-tip-row i { width: 8px; height: 8px; border-radius: var(--mh-radius-control); flex: none; }
 .mh-tip-row b { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
 .mh-chart-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 300px; text-align: center;
@@ -199,11 +205,11 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 
 /* ---------- Menus / popovers ---------- */
 .mh-menu {
-  z-index: 60; min-width: 250px; padding: 10px; border-radius: var(--mh-radius-menu); background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter);
+  z-index: 60; min-width: 250px; padding: 8px; border-radius: var(--mh-radius-menu); background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter);
   border: 0; box-shadow: var(--mh-glass-menu-edge); font-family: var(--mh-sans); color: var(--mh-ink);
 }
 .mh-menu-item {
-  display: flex; align-items: center; gap: 16px; padding: 10px 12px; border-radius: var(--mh-radius-item); font-size: 17px;
+  display: flex; align-items: center; gap: 16px; padding: 8px 12px; border-radius: var(--mh-radius-item); font-size: 17px;
   cursor: pointer; outline: none; user-select: none;
 }
 .mh-menu-item[data-highlighted], .mh-menu-item:hover { background: var(--mh-chip); }
@@ -215,9 +221,9 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-filter-row:hover { background: var(--mh-chip); }
 .mh-filter-row .mh-filter-name { font-size: 15px; }
 .mh-filter-row .mh-filter-sub { font-size: 12px; color: var(--mh-muted); }
-.mh-filter-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 14px 20px 18px; }
+.mh-filter-foot { display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding: 12px 20px 16px; }
 .mh-check {
-  appearance: none; width: 18px; height: 18px; border: 1.5px solid var(--mh-ink); border-radius: 3px; margin: 0;
+  appearance: none; width: 18px; height: 18px; border: 1.5px solid var(--mh-ink); border-radius: var(--mh-radius-mark); margin: 0;
   display: inline-grid; place-items: center; cursor: pointer; flex-shrink: 0; background: var(--mh-card);
 }
 .mh-check:checked, .mh-check:indeterminate { background: var(--mh-ink); }
@@ -229,10 +235,10 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 
 /* ---------- Spending ---------- */
 /* Calendar and list side by side only when the card itself is wide enough. */
-.mh-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 18px; }
+.mh-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 16px; }
 .mh-day {
-  min-height: 56px; border-radius: 6px; border: 1px solid var(--mh-line); background: var(--mh-chip);
-  padding: 5px 6px; font-size: 12px; color: var(--mh-faint); display: flex; flex-direction: column; justify-content: space-between;
+  min-height: 56px; border-radius: var(--mh-radius-mark); border: 1px solid var(--mh-line); background: var(--mh-chip);
+  padding: 4px 4px; font-size: 12px; color: var(--mh-faint); display: flex; flex-direction: column; justify-content: space-between;
   font-variant-numeric: tabular-nums;
 }
 .mh-day b { font-weight: 400; font-size: 13px; color: var(--mh-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -242,7 +248,7 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-day[data-future="true"] b { color: var(--mh-faint); }
 @media (max-width: 480px) {
   .mh-card-body { padding: 16px; }
-  .mh-card-head { padding: 14px 16px; min-height: 68px; }
+  .mh-card-head { padding: 12px 16px; min-height: 68px; }
   .mh-cal { gap: 3px; }
   .mh-day { min-height: 44px; padding: 3px; font-size: 10px; }
   .mh-day b { font-size: 10.5px; letter-spacing: -.02em; text-overflow: clip; }
@@ -256,8 +262,8 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 /* Ask Maal band */
 
 /* Empty / skeleton */
-.mh-empty { text-align: center; padding: 18px 8px; color: var(--mh-muted); font-size: 14px; }
-.mh-skel { border-radius: 8px; background: linear-gradient(90deg, var(--mh-chip), var(--mh-hover), var(--mh-chip)); background-size: 200% 100%; animation: mh-shimmer 1.4s infinite; }
+.mh-empty { text-align: center; padding: 16px 8px; color: var(--mh-muted); font-size: 14px; }
+.mh-skel { border-radius: var(--mh-radius-cell); background: linear-gradient(90deg, var(--mh-chip), var(--mh-hover), var(--mh-chip)); background-size: 200% 100%; animation: mh-shimmer 1.4s infinite; }
 @keyframes mh-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .mh-skel { animation: none; } }
 

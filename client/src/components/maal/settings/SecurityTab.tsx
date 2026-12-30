@@ -261,7 +261,7 @@ function IphoneCard() {
       {devices.map((d) => (
         <div key={d.id} className="st-data-row">
           <span className="st-data-text">
-            <span className="st-data-title"><Smartphone aria-hidden size={16} style={{ display: "inline", verticalAlign: "-3px", marginRight: 6 }} />{d.name}</span>
+            <span className="st-data-title"><Smartphone aria-hidden size={16} style={{ display: "inline", verticalAlign: "-3px", marginRight: 4 }} />{d.name}</span>
             <span className="st-note">Signed in {WHEN.format(new Date(d.signedInAt))} · last used {DAY.format(new Date(d.lastUsedAt))}</span>
           </span>
           <button type="button" className="st-btn st-btn--secondary" disabled={busy !== null} aria-label={`Sign out ${d.name}`} onClick={() => void signOut(d)}>

@@ -26,7 +26,7 @@ export function StepCard({ screen, title, lead, children, onBack, onNext, nextLa
       <h2 id={`ep-${screen}-title`} className="ep-h2">{title}</h2>
       {lead && <p className="ep-lead">{lead}</p>}
       <div className="ep-stack ep-stack--lg" style={{ marginTop: 24 }}>{children}</div>
-      <div className="ep-actions" style={{ marginTop: 28 }}>
+      <div className="ep-actions" style={{ marginTop: 24 }}>
         <button type="button" className="ep-btn ep-btn--ghost" onClick={onBack}>Back</button>
         <button type="button" className="ep-btn ep-btn--primary" onClick={onNext} disabled={nextDisabled}>{nextLabel}{nextIcon && <ArrowRight aria-hidden />}</button>
       </div>

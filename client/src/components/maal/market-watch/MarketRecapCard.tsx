@@ -19,7 +19,7 @@ export function MarketRecapCard() {
     <HomeCard label="Market recap" icon={Sparkles} labelId="iv-recap-label" className="iv-recap" fold={{ id: "market-recap", short: "Recap" }}
       actions={<AskSparkButton label="Ask HelloMaal about today’s market" question="What moved the Australian share market today, and how might it relate to my holdings?" />}>
       {q.isLoading ? (
-        <div style={{ display: "grid", gap: 10 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>
+        <div style={{ display: "grid", gap: 8 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>
       ) : q.isError || !b ? (
         <p className="iv-muted">Today’s market recap couldn’t be loaded. Try again a little later.</p>
       ) : (
