@@ -111,7 +111,7 @@
   font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-accent);
 }
 .hl-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.hl-price-num { font: 500 48px/52px var(--hs-serif); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.hl-price-num { font: 500 48px/52px var(--hs-num); }
 .hl-plan .hl-muted, .hl-price span:last-child { color: var(--hs-ink-2); }
 .hl-includes { display: flex; flex-direction: column; gap: 12px; }
 .hl-includes li { display: flex; align-items: flex-start; gap: 12px; }
@@ -157,7 +157,7 @@
 .hc-body { display: flex; flex-direction: column; padding: 18px 20px 20px; }
 .hc-row { display: flex; align-items: center; width: 100%; }
 .hc-value { display: flex; flex-direction: column; gap: 4px; }
-.hc-num-l { font: 500 32px/36px var(--hs-serif); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.hc-num-l { font: 500 32px/36px var(--hs-num); font-variant-numeric: tabular-nums; }
 .hc-num-m { font: 500 17px/22px var(--hs-sans); letter-spacing: -.004em; font-variant-numeric: tabular-nums; }
 .hc-change { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 18px; color: var(--hs-positive); }
 .hc-small { font-size: 13px; line-height: 18px; letter-spacing: .001em; }
@@ -218,7 +218,7 @@
 .hc-donut-sum {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--hs-ink);
 }
-.hc-donut-sum b { font: 500 20px/26px var(--hs-serif); }
+.hc-donut-sum b { font: 500 20px/26px var(--hs-num); }
 .hc-donut-key { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .hc-steps { display: flex; align-items: flex-end; gap: 4px; height: 96px; }
 .hc-steps span { flex: 1; border-radius: 4px; overflow: hidden; background: var(--hs-tint); }

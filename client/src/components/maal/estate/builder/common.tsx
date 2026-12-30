@@ -73,7 +73,7 @@ export function AllocBar({ parts, free, room, label }: { parts: number[]; free?:
 
 export function PaidFirst() {
   return (
-    <PanelSection id="estate.paid" title="What’s paid first" short="First" icon={ListOrdered} open>
+    <PanelSection id="estate.paid" title="What’s paid first" short="Order" icon={ListOrdered} open>
       <ol className="ep-numbered">
         {[
           ["Funeral and burial costs", ""],

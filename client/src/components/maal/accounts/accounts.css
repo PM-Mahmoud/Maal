@@ -85,7 +85,7 @@
 .ac-balance-name h1 { margin: 0; font: 600 17px/24px var(--mh-sans); color: var(--mh-ink); overflow-wrap: anywhere; }
 .ac-balance-name p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .ac-actions { display: flex; gap: 8px; flex: none; }
-.ac-big { margin: 16px 0 4px; font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.ac-big { margin: 16px 0 4px; font: 500 var(--mh-size-figure)/1.1 var(--mh-num); color: var(--mh-ink); }
 .ac-change { flex-wrap: wrap; }
 .ac-hidden-note { display: inline-flex; align-items: center; gap: 4px; margin: 8px 0 0; padding: 4px 8px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); font-size: 13px; line-height: 18px; color: var(--mh-ink); }
 .ac-hidden-note svg { width: 14px; height: 14px; color: var(--mh-accent); }
@@ -123,7 +123,7 @@ html[data-privacy="on"] .ac-group-total.mh-amount { filter: blur(6px); }
 .ac-hecs-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 @container (min-width: 560px) { .ac-hecs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .ac-hecs-stat { border-top: 1px solid var(--mh-line); padding-top: 12px; display: grid; gap: 4px; }
-.ac-hecs-num { margin: 0; font: 500 20px/26px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.ac-hecs-num { margin: 0; font: 500 20px/26px var(--mh-num); color: var(--mh-ink); }
 .ac-links { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 12px; }
 
 /* ---------- Buttons ---------- */

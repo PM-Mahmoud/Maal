@@ -81,7 +81,7 @@
 .sp-seg--block button { flex: 1; min-height: 38px; }
 
 /* ---------- Type ---------- */
-.sp-num-xl { font: 500 var(--mh-size-figure)/1.08 var(--mh-serif); letter-spacing: -.035em; margin: 0; }
+.sp-num-xl { font: 500 var(--mh-size-figure)/1.08 var(--mh-num); margin: 0; }
 .sp-title { font: 600 15px/22px var(--mh-sans); letter-spacing: -.003em; margin: 0; color: var(--mh-ink); }
 .sp-h-s { font: 600 20px/24px var(--mh-sans); letter-spacing: -.006em; margin: 0; color: var(--mh-ink); }
 .sp-small { font-size: 13px; line-height: 18px; }

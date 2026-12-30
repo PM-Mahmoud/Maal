@@ -1,5 +1,5 @@
 // Financial profile inside Financial health: every section with what's in it,
-// one button for what's still open, and the accounts and personal details the
+// one button for what's still open, and the accounts and Profile details the
 // score also reads.
 import { useEffect, useState } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
@@ -118,9 +118,9 @@ function SideCards({ data }: { data: HealthData }) {
           : <div className="mh-skel" style={{ height: 20 }} />}
         <Link to="/app/accounts" className="hp-link">Manage accounts <ChevronRight aria-hidden /></Link>
       </PanelSection>
-      <PanelSection id="profile.personal" title="Personal details" short="You" icon={UserRound} open>
-        <p className="fh-muted">{[name, p.partner ? `Partner ${p.partner}` : null, p.suburb].filter(Boolean).join(" · ") || "Add your name, partner and address"}</p>
-        <Link to="/app/settings/profile" className="hp-link">Edit details <ChevronRight aria-hidden /></Link>
+      <PanelSection id="profile.personal" title="Profile" short="Profile" icon={UserRound} open>
+        <p className="fh-muted">{[name, p.suburb].filter(Boolean).join(" · ") || "Add your name, partner and address"}</p>
+        <Link to="/app/settings/profile" className="hp-link">Edit in Profile <ChevronRight aria-hidden /></Link>
       </PanelSection>
       <PanelSection id="profile.memory" title="HelloMaal AI memory" short="Memory" icon={Sparkles} open>
         <p className="fh-muted">What it remembers from your chats.</p>

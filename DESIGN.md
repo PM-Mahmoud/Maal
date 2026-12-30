@@ -24,7 +24,7 @@ The visual rules for every HelloMaal surface, written for coding agents and anyo
 
 ## 1. Visual theme
 
-Classy, not glossy. A calm editorial base: a warm off-white page with everything set straight on it, Lora figures, Instrument Sans for everything else in the app (Inter on the public site), and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used on the few things that float above content or are being touched. Nothing glows.
+Classy, not glossy. A calm editorial base: a warm off-white page with everything set straight on it, Lora hero lines, Instrument Sans for every number and for text in the app (Inter for text on the public site), and matte ink-green primary buttons. Colour comes from one restrained green family (ink, jade and sage). Category colours are kept for data. Public heroes sit on a dark Forest gradient with a faint engraved banknote pattern. Liquid glass is used on the few things that float above content or are being touched. Nothing glows.
 
 Three rules hold the system together:
 
@@ -100,13 +100,16 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 
 ## 3. Typography
 
-**Signed-in app** (28 Dec 2026). `--mh-serif` is Lora and `--mh-sans` is Instrument Sans, both self-hosted.
+**Signed-in app** (28 Dec 2026). `--mh-serif` is Lora, `--mh-sans` is Instrument Sans and `--mh-num`, the number font, is Instrument Sans too, all self-hosted.
+
+**Numbers are Instrument Sans at every size, in the app and on the public site** (Mahmoud, 30 Dec 2026). A figure uses `--mh-num` (app), `--hs-num` (public) or `--num` (admin), never the serif. Digits, `$` and `%` inside Lora or Inter text come from it by themselves: `public/css/fonts.css` gives those characters to Instrument Sans.
 
 | Use | Style |
 |---|---|
 | Page title | Instrument Sans 600, in `PageTop` |
 | Section title | `.mh-title`: Instrument Sans 600, 17/24, sentence case |
-| Big and medium figures, a hero line | Lora 500, tracking about −3.5% |
+| Big and medium figures | Instrument Sans 500 (`--mh-num`), no tracking |
+| A hero line in words | Lora 500, tracking about −3.5% |
 | Rows, body, buttons | Instrument Sans 400 to 500, 15px |
 | Secondary details and labels | 13px (12px in a chip or a tight line) in `text/secondary`, never capitals |
 
@@ -126,12 +129,12 @@ Names, dates and other secondary text stay on one line and end in an ellipsis; t
 | Body/M Strong | Inter Medium | 15/22 | 0 | Active tab, active nav, emphasis |
 | Body/S | Inter Regular | 13/18 | +0.1% | Secondary details |
 | Label/Eyebrow | Inter Semi Bold, uppercase | 11/14 | +6% | Eyebrows and card labels |
-| Number/XL | **Lora Medium** | 48/52 | −1% | Hero figures (net worth, balance) |
-| Number/L | **Lora Medium** | 32/36 | −1% | Card figures |
-| Number/M | Inter Medium | 17/22 | −0.4% | Figures in rows and tables |
+| Number/XL | **Instrument Sans Medium** | 48/52 | 0 | Hero figures (net worth, balance) |
+| Number/L | **Instrument Sans Medium** | 32/36 | 0 | Card figures |
+| Number/M | Instrument Sans Medium | 17/22 | 0 | Figures in rows and tables |
 | Legal/Disclaimer | Inter Regular | 12/18 | +0.1% | Disclaimer and fine print |
 
-- Big money figures are Lora Medium with `font-variant-numeric: tabular-nums`. Cents are set smaller than dollars. Every money figure uses tabular numbers.
+- Money figures are Instrument Sans Medium. In lists, tables and anything that counts or changes they are `font-variant-numeric: tabular-nums`, so amounts line up; one big figure on its own keeps its natural widths. Cents are set smaller than dollars.
 - The change next to a hero figure is plain text in `text/positive` or `text/negative`, not a coloured pill. Tables may use a tinted change pill (7% tint).
 - On the public site Lora headings are regular weight, never bold. Set the font and weight explicitly, because the base `h1` to `h4` rule in `globals.css` still applies the legacy font at weight 800.
 - On redesigned surfaces do not use Tailwind's `bg-primary`, `text-primary` or `font-display`, Space Grotesk, Bricolage Grotesque or the old orange `--primary`.
@@ -147,13 +150,13 @@ Figma node IDs are given so you can inspect the source.
 | **Input** (`3:30`) | One shared field for every form: `client/src/components/maal/form/Field.tsx`. 52px high, 14px radius (`--mh-radius-field`), `border/strong` 1px. The label is a real `<label>` **inside** the empty box in hint grey at 15px; in use or filled it shrinks to 12px at the top of the box over 0.15s and stays, so a filled box always says what it is. Selects and dates always show a value, so their label is always at the top. Units sit in the label ("Deposit %", "Vesting period (months)"); dollar boxes show "$" once there is a figure. Hint below. Number boxes take digits, commas and one decimal point (and a minus where a balance can be overdrawn); anything else is left out as it is typed or pasted, the border turns `text/negative` and "Numbers only" shows under the box until the next number or for 4 seconds. A box in a table or row that already names it uses `bare`: no label, 44px. Focus: the 1px border turns ink; no ring and no glow. Search boxes are pills. Errors are validated inline as you go, with the message in `text/negative` |
 | **Chip, segmented control** (`3:35`, `3:36`) | Pills. The chosen segment is a raised `--mh-thumb` pill on a `bg/muted` track, and it slides to the new choice. The look is shared in `glass.css`: add a new control's class to that list instead of styling it again |
 | **Section tabs** (`93:237`) | A glass capsule under the page title. Chosen tab: `--mh-tab-on` pill, Body/M Strong. The title scrolls away and the capsule sticks 12px from the top. From 768 to 1239px it takes its own row under the title and scrolls away, while the actions stay. On phones it sits under the title, scrolls sideways and brings the chosen tab into view |
-| **Sidebar** (`93:31`) | 250px, on the page with no edge, groups separated by space. It lists the areas only: the pages inside Spending, Investments and Equity are the section tabs and are not repeated here. Its own button, beside the logo, folds it to a 76px icon rail and sits under the logo there; resting the pointer on the rail, or tabbing into it, opens it over the page. The choice is saved on the device. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
+| **Sidebar** (`93:31`) | 250px, on the page with no edge, groups separated by space. It lists the areas only: the pages inside Spending, Investments and Equity are the section tabs and are not repeated here. Its own button, beside the logo, folds it to a 76px icon rail; resting the pointer on the rail, or tabbing into it, opens it over the page with the button beside the logo again. Only a touch screen shows the button on the rail, under the logo. The choice is saved on the device. Active item: `--mh-soft` pill, `text/primary` Body/M Strong. The app-wide Beta badge sits beside the logo |
 | **Header** (`93:207`) | Page title, then two capsules: section tabs left, actions right (privacy eye, gift, +, gear, avatar last). HelloMaal AI is the Ask bar in the sidebar, open or folded, so it is not repeated here. On Home, once the net worth figure has scrolled away, it sits in its own capsule before the actions (`useDockedFigure` in `app/DockFigure.tsx`), and in place of the logo on phones; pressing it goes back to the top. The buttons that fold the two sides are on the sides themselves, never here. The page scrolls under the capsules; there is no full-width bar. Phones show the logo and a short action capsule. Render it with `PageTop`; pages never draw their own |
 | **Privacy button** (`763:11196`) | In the action capsule on every page, desktop and mobile. Off: open eye. On: the eye closes and the button fills. Tooltip "Hide amounts" / "Show amounts", `aria-pressed` |
 | **Ask HelloMaal bar** (`93:196`) | On every signed-in page. 44px glass pill, placeholder in `text/secondary` |
 | **Bottom tab bar** (`93:238`) | Mobile only. Floating glass pill inset 12px, five tabs ending in More (which opens every other area). The chosen tab has a sage fill |
 | **Section** (app) | `.mh-card` keeps its markup, but `look.css` draws it as an open section: no fill, line or shadow. Title `.mh-title`. A link to the full page is a chevron after the title |
-| **Page panel** (app) | `PanelLayout` puts the main column left and the panel right, 326px wide, from 900px of page width; narrower, the panel's sections follow the main column. Each `PanelSection` has an icon, title and one figure, and folds to that line. The button at its top right, on the first section’s line, folds the whole panel to a slim strip of figures; pressing one opens the panel at that section. What is folded is saved on the device. Put supporting content there, never the page's main task or a warning. Show a figure once: when the open section holds it, pass `figureInBody` so the line shows it only while closed. |
+| **Page panel** (app) | `PanelLayout` puts the main column left and the panel right, 326px wide, from 900px of page width; narrower, the panel's sections follow the main column. Each `PanelSection` has an icon, title and one figure, and folds to that line. The button at its top right, on the first section’s line, folds the whole panel to a slim strip, one icon and word for each section and no figures (Mahmoud, 30 Dec 2026); pressing one opens the panel at that section. What is folded is saved on the device. Put supporting content there, never the page's main task or a warning. Show a figure once: when the open section holds it, pass `figureInBody` so the line shows it only while closed. |
 | **Card** (`3:43`), public site and pop-ups | `bg/card`, 1px `border/default`, `Elevation/Card` soft lift in light mode, padding 20px (16px on phones). Cards 16px radius; public marketing cards 20px. Header row on `bg/muted` where a card has one |
 | **Small card in a card**, public site and pop-ups | 14px radius. Small cards inside the same main card share one size (for example the HelloMaal Score tiles are 108px high) |
 | **Selected tile** | `bg/brand-tint` with a 1.5px ink outline. The HelloMaal Score tile always has the 1.5px outline |
@@ -359,7 +362,7 @@ A short brief that works: "Build <screen> in the app: `PanelLayout` with the mai
 - **Minimum size:** app icon 24px. Use the full lockup only when it is at least 120px wide; below that, use the app icon alone.
 - **Do not** recolour, stretch, outline, rotate or add effects to the logo, or place it on a photo without a plain backing.
 - **Colours:** ink green `#192C26`, page `#F8F9F6`, white, sage `#DCE4DE`, jade `#07583F`, Forest `#0E1B16` → `#1C5A43`.
-- **Typefaces:** Lora for headings and big figures, Inter for everything else on the public site and Instrument Sans in the signed-in app.
+- **Typefaces:** Lora for headings, Instrument Sans for every number, Inter for everything else on the public site and Instrument Sans in the signed-in app.
 - **Pattern:** the guilloché rosette on Forest, at low opacity.
 - **Imagery:** close-up natural textures, Unsplash free licence, credited in a code comment. No stock people and no illustrations of money.
 - **Voice:** plain, calm, educational. HelloMaal explains; it does not give financial advice. Full voice guide, banned words and before/after examples: [docs/brand/VOICE.md](docs/brand/VOICE.md).

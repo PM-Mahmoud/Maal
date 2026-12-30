@@ -23,8 +23,8 @@
 .gl-serif { margin: 0; font: 500 var(--mh-size-title)/1.2 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .gl-spacer { flex: 1; }
 .gl [data-tone="good"] { color: var(--mh-good); }
-.gl-num-xl { font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
-.gl-num-l { display: block; font: 500 var(--mh-size-title)/1.15 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.gl-num-xl { font: 500 var(--mh-size-figure)/1.1 var(--mh-num); color: var(--mh-ink); }
+.gl-num-l { display: block; font: 500 var(--mh-size-title)/1.15 var(--mh-num); color: var(--mh-ink); }
 .gl-num-m { font: 500 17px/24px var(--mh-sans); font-variant-numeric: tabular-nums; color: var(--mh-ink); }
 .gl-of { color: var(--mh-muted); font-size: 13px; }
 
@@ -139,7 +139,7 @@
 }
 .gl-reached svg { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(100% - 52px); }
 .gl-reached p { display: flex; flex-direction: column; align-items: center; margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
-.gl-reached strong { font: 500 20px/26px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.gl-reached strong { font: 500 20px/26px var(--mh-num); color: var(--mh-ink); }
 .gl-reached-rosette { fill: none; stroke: var(--mh-accent); stroke-width: .7; }
 .gl-reached-bar { fill: var(--mh-btn); }
 .gl-reached-tick { fill: none; stroke: var(--mh-btn-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }

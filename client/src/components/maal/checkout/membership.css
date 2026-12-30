@@ -80,7 +80,7 @@
 .mg-body { margin: 0; font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
 .mg-price { display: flex; flex-direction: column; gap: 2px; }
 .mg-price p { margin: 0; }
-.mg-amount { font: 500 34px/44px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.mg-amount { font: 500 34px/44px var(--mh-num); color: var(--mh-ink); }
 .mg-per { font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
 .mg-then { font: 500 15px/20px var(--mh-sans); color: var(--mh-ink); }
 .mg-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

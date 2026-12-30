@@ -14,7 +14,7 @@ export const useInPanel = () => useContext(InPanel);
 /**
  * A page's main column with its panel on the right (DESIGN.md section 5). The
  * panel holds the page's supporting figures as sections that fold to one line
- * each, and itself folds to a strip of those figures. When there isn't room
+ * each, and itself folds to a strip of icons and words. When there isn't room
  * for both, and on phones, the sections sit under the main column.
  */
 export function PanelLayout({ panel, label = "Insights", children, className = "" }: {
@@ -61,8 +61,6 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, figureInB
   const open = useSectionOpen(id, initial);
   const uid = useId();
   const head = useRef<HTMLButtonElement>(null);
-  // The strip is narrow, so it shows whole dollars.
-  const stripFigure = typeof figure === "string" ? figure.replace(/([\d,]+\.\d{2})$/, (n) => Math.round(Number(n.replace(/,/g, ""))).toLocaleString("en-AU")) : figure;
   const hasFigure = figure !== undefined && figure !== null && figure !== "";
   return (
     <section className="pn-sec" data-open={open || undefined} aria-labelledby={`${uid}h`}>
@@ -76,7 +74,8 @@ export function PanelSection({ id, title, short, icon: IconEl, figure, figureInB
             head.current?.scrollIntoView({ block: "nearest" });
           }, 60);
         }}>
-        {hasFigure ? <b className={privateFigure ? "mh-amount" : undefined}>{stripFigure}</b> : <IconEl aria-hidden strokeWidth={1.75} />}
+        {/* Folded, a section is its icon and one word. Figures show once the panel is open. */}
+        <IconEl aria-hidden strokeWidth={1.75} />
         <span>{short}</span>
       </button>
       <h2 className="pn-head">

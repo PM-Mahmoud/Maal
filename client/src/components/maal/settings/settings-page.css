@@ -412,7 +412,7 @@
 .rk-result p { margin: 0; font-size: 15px; line-height: 22px; color: var(--mh-ink); }
 .rk-current { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); }
 .rk-current-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.rk-current-row b { font: 500 20px/28px var(--mh-serif); letter-spacing: -.035em; }
+.rk-current-row b { font: 500 20px/28px var(--mh-num); }
 .rk-used { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
 .rk-used p { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 15px; line-height: 22px; }
 .rk-used svg { flex: none; width: 20px; height: 20px; color: var(--mh-accent); stroke-width: 1.75; }

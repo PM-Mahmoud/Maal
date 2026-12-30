@@ -27,8 +27,8 @@
 .as-brand a { display: flex; align-items: center; min-height: 32px; color: var(--mh-ink); text-decoration: none; border-radius: var(--mh-radius-control); }
 .as-brand-full { display: flex; align-items: center; gap: 8px; }
 .as-brand-mark { display: none; }
-/* Folds this side. On the open sidebar it is beside the logo; on the strip it is under it, and it stays there
-   while the strip is open over the page, so it never moves from under the pointer. */
+/* Folds this side, always beside the logo. The folded strip has no room for it, and opens when the pointer or keyboard
+   reaches it; only a touch screen, which can't do either, gets it on the strip. */
 .as-fold {
   position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--mh-radius-control);
   background: transparent; color: var(--mh-muted); cursor: pointer; transition: background var(--mh-dur-fast) var(--mh-ease-in), color var(--mh-dur-fast) var(--mh-ease-in);
@@ -37,8 +37,12 @@
 .as-fold:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); color: var(--mh-ink); }
 .as-fold svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .as-fold--left { position: absolute; right: 10px; top: 18px; }
-.as-side[data-collapsed="true"] .as-brand { padding-bottom: 54px; }
-.as-side[data-collapsed="true"] .as-fold--left { right: auto; left: 18px; top: 60px; }
+/* Hidden, not removed: a keyboard keeps its place on the button when it folds the sidebar. */
+.as-side-in[data-strip] .as-fold--left { opacity: 0; pointer-events: none; }
+@media (hover: none), (any-pointer: coarse) {
+  .as-side-in[data-strip] .as-brand { padding-bottom: 54px; }
+  .as-side-in[data-strip] .as-fold--left { opacity: 1; pointer-events: auto; right: auto; left: 18px; top: 60px; }
+}
 
 .as-nav { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 8px 12px 12px; overscroll-behavior: contain; scrollbar-width: none; }
 .as-nav::-webkit-scrollbar { display: none; }
@@ -150,7 +154,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   font: 500 13px/48px var(--mh-sans); white-space: nowrap; cursor: pointer;
 }
 .as-figure button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
-.as-figure b { font: 500 20px/48px var(--mh-serif); letter-spacing: -.035em; }
+.as-figure b { font: 500 20px/48px var(--mh-num); }
 .as-figure-change { color: var(--mh-muted); }
 .as-figure-change[data-tone="good"] { color: var(--mh-good); }
 .as-figure-change[data-tone="bad"] { color: var(--mh-bad); }
