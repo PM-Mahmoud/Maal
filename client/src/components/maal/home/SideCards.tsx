@@ -18,7 +18,7 @@ import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
 import { useInPanel } from "../app/SidePanel";
 import { useOptionalTrainingConsent } from "../app/TrainingConsentProvider";
 import { TrainingNotice } from "../app/TrainingNotice";
-import { AskSparkButton, HomeCard } from "./HomeCard";
+import { AskMenu, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { usePrivacy } from "./prefs";
 import type { HomeGoal } from "./useHomeData";
@@ -246,7 +246,7 @@ export function BudgetCard({ budget, loading, error }: {
       fold={{ id: "home-budget", short: over ? "Over" : "Left", figure: budget ? aud(Math.abs(left)) : undefined, note: budget ? (over ? "over" : "left") : undefined, open: true }}
       actions={budget ? <>
         <Link to="/app/spending/budget" search={{ setup: 1 }} className="hp-link hp-small">Edit budget</Link>
-        <AskSparkButton label="Ask HelloMaal about your budget" question={`How is my ${month} budget tracking, and where could I trim?`} />
+        <AskMenu about="your budget" question={`How is my ${month} budget tracking, and where could I trim?`} />
       </> : undefined}>
       {loading ? (
         <div className="mh-skel" style={{ height: 96 }} aria-label="Loading budget" />
@@ -388,7 +388,7 @@ export function MarketWatchCard() {
 
   return (
     <HomeCard label="Market watch" to="/app/invest/market-watch" labelId="hp-mkt-label"
-      actions={<AskSparkButton label="Ask HelloMaal about today’s markets" question="What's moving markets today and does any of it matter for my portfolio?" />}>
+      actions={<AskMenu about="today’s markets" question="What's moving markets today and does any of it matter for my portfolio?" />}>
       {brief.isLoading || (needFallback && !fallback && !failed) ? (
         <div className="mh-skel" style={{ height: 96 }} />
       ) : items.length === 0 ? (

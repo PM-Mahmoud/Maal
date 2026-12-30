@@ -174,7 +174,7 @@ function Welcome() {
                       onClick={() => setGoals((cur) => (on ? cur.filter((x) => x !== g.id) : [...cur, g.id]))}>
                       <span className="wc-goal-icon" aria-hidden="true">{g.icon}</span>
                       <span className="wc-goal-label">{g.label}</span>
-                      {on && <Check className="wc-tick" size={18} strokeWidth={2} aria-hidden="true" />}
+                      {on && <Check className="wc-tick" size={18} strokeWidth={1.75} aria-hidden="true" />}
                     </button>
                   );
                 })}
@@ -215,7 +215,7 @@ function Welcome() {
                 {HEARD.map(([id, label]) => (
                   <button key={id} type="button" role="radio" aria-checked={heard === id}
                     className={`wc-pick${heard === id ? " on" : ""}`} onClick={() => setHeard(id)}>
-                    {heard === id && <Check size={16} strokeWidth={2} aria-hidden="true" />}{label}
+                    {heard === id && <Check size={16} strokeWidth={1.75} aria-hidden="true" />}{label}
                   </button>
                 ))}
               </div>
@@ -294,7 +294,7 @@ function ReferStep({ onDone }: { onDone: () => void }) {
             <div className="wc-link-row">
               <span className="wc-link" aria-label="Your invite link">{shown || "Loading your link…"}</span>
               <button type="button" className="wc-copy" onClick={() => data && void copy(data.link)} disabled={!data}>
-                {copied ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />}
+                {copied ? <Check size={16} strokeWidth={1.75} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.75} aria-hidden="true" />}
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>

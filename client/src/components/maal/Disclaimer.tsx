@@ -7,7 +7,7 @@ export const MANDATORY_DISCLAIMER =
 export function Disclaimer({ variant = "footer", children }: { variant?: "footer" | "inline"; children?: ReactNode }) {
   if (variant === "inline") {
     return (
-      <p className="text-[11px] leading-relaxed text-muted-foreground tracking-wide">
+      <p className="text-[12px] leading-relaxed text-muted-foreground tracking-wide">
         {MANDATORY_DISCLAIMER}{children}
       </p>
     );
@@ -15,7 +15,7 @@ export function Disclaimer({ variant = "footer", children }: { variant?: "footer
   return (
     <div className="border-t border-border bg-[var(--secondary)]/40">
       <div className="max-w-7xl mx-auto px-6 py-10">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-3">
+        <p className="text-[12px] font-bold uppercase tracking-[0.18em] text-muted-foreground mb-3">
           Educational disclaimer
         </p>
         <p className="text-[12px] leading-relaxed text-muted-foreground max-w-3xl">

@@ -58,7 +58,7 @@
 }
 .cs-headline {
   margin: 0; font-family: var(--mh-serif, Lora, serif); font-weight: 500; color: #fff;
-  font-size: clamp(32px, 3.4vw, 48px); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance;
+  font-size: var(--mh-size-figure); line-height: 1.1; letter-spacing: -.035em; text-wrap: balance;
   text-shadow: 0 1px 24px rgba(0, 0, 0, .25);
 }
 .cs-headline em { font-style: normal; color: inherit; }
@@ -67,7 +67,7 @@
 .cs-btn {
   margin-top: 22px; display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px;
   border: 0; border-radius: var(--mh-radius-control); background: #fff; color: #192C26; cursor: pointer;
-  font: inherit; font-size: 14px; font-weight: 500; box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .5);
+  font: inherit; font-size: 15px; font-weight: 500; box-shadow: 0 6px 20px -8px rgba(0, 0, 0, .5);
 }
 .cs-btn:hover { background: #F2F5F3; }
 .cs-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
@@ -85,8 +85,8 @@
 }
 .cs-glass-sm { margin-top: 32px; width: 100%; max-width: 300px; }
 .cs-glass-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, .14); }
-.cs-glass-label { color: rgba(255, 255, 255, .78); font-size: 10px; }
-.cs-example { font-size: 10px; line-height: 16px; padding: 0 7px; border-radius: var(--mh-radius-control); color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.cs-glass-label { color: rgba(255, 255, 255, .78); font-size: 12px; }
+.cs-example { font-size: 12px; line-height: 16px; padding: 0 7px; border-radius: var(--mh-radius-control); color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .12); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
 .cs-glass-body { padding: 14px; margin: 0; list-style: none; }
 .cs-muted-w { color: rgba(255, 255, 255, .72); }
 
@@ -117,7 +117,7 @@
 .cs-benefit-icon { flex-shrink: 0; display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--mh-radius-tile); background: var(--mh-chip, #F1F2EF); color: var(--mh-ink, #192C26); }
 .cs-benefit-icon svg { width: 14px; height: 14px; }
 .cs-benefit-title { margin: 3px 0 0; font: 600 15px/20px var(--mh-sans); color: var(--mh-ink, #192C26); }
-.cs-benefit-text { margin: 4px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--mh-muted, #5F6B65); }
+.cs-benefit-text { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--mh-muted, #5F6B65); }
 
 /* Comparison table: scrolls inside its container on phones. */
 
@@ -135,7 +135,7 @@
 .cs-more {
   align-self: flex-start; padding: 8px 0 0; border: 0; background: none; cursor: pointer;
   display: inline-flex; align-items: center; gap: 3px;
-  font: inherit; font-size: 12.5px; color: var(--mh-ink, #192C26); text-decoration: underline; text-underline-offset: 3px;
+  font: inherit; font-size: 13px; color: var(--mh-ink, #192C26); text-decoration: underline; text-underline-offset: 3px;
 }
 .cs-more svg { width: 13px; height: 13px; }
 .cs-arrows { position: absolute; top: -4px; right: 0; display: flex; gap: 4px; }

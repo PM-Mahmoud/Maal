@@ -30,7 +30,7 @@ export function Donut({ data }: { data: any }) {
         <text x={cx} y={cy - 2} textAnchor="middle" className="fill-foreground mh-amount" style={{ fontSize: 13, fontWeight: 700 }}>
           {data?.totalLabel ?? ""}
         </text>
-        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 8 }}>{data?.totalName ?? "total"}</text>
+        <text x={cx} y={cy + 12} textAnchor="middle" className="fill-muted-foreground" style={{ fontSize: 11 }}>{data?.totalName ?? "total"}</text>
       </svg>
       <ul className="space-y-1.5 text-[12px] min-w-[140px]">
         {segments.map((s, i) => (
@@ -57,7 +57,7 @@ export function Table({ data }: { data: any }) {
   const rows: Record<string, any>[] = data?.rows ?? [];
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-[12.5px]">
+      <table className="w-full text-[13px]">
         {data?.caption && (
           <caption className="text-[12px] text-muted-foreground mb-2 text-left">{data.caption}</caption>
         )}
@@ -84,8 +84,8 @@ export function StatCards({ data }: { data: any }) {
     <div className="grid grid-cols-3 gap-3">
       {cards.map((c, i) => (
         <div key={i} className="rounded-[var(--mh-radius-tile)] border border-border bg-background p-3">
-          <p className="text-[10px] uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
-          <p className="text-[16px] font-bold tracking-display tabular-nums mt-0.5 mh-amount">{c.value}</p>
+          <p className="text-[12px] uppercase tracking-[0.12em] text-muted-foreground">{c.label}</p>
+          <p className="text-[15px] font-bold tracking-display tabular-nums mt-0.5 mh-amount">{c.value}</p>
         </div>
       ))}
     </div>

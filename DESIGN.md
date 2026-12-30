@@ -107,8 +107,10 @@ Primary is ink green `#192C26`, matte. Never pure black, and never a bright gree
 | Page title | Instrument Sans 600, in `PageTop` |
 | Section title | `.mh-title`: Instrument Sans 600, 17/24, sentence case |
 | Big and medium figures, a hero line | Lora 500, tracking about −3.5% |
-| Rows, body, buttons | Instrument Sans 400 to 500, 14 to 15px |
-| Secondary details and labels | 12.5 to 13px in `text/secondary`, never capitals |
+| Rows, body, buttons | Instrument Sans 400 to 500, 15px |
+| Secondary details and labels | 13px (12px in a chip or a tight line) in `text/secondary`, never capitals |
+
+**Eight text sizes** in the signed-in app: 12, 13, 15, 17, 20, 26, 34 and 48px, plus 11px for the phone tab bar and chart labels only. A page's one big amount is `--mh-size-figure` (34px on a phone, 48px on a computer) and its title `--mh-size-title` (26px, 34px). Text boxes keep at least 16px on phones, or iPhones zoom in. `scripts/check-design-scale.js` fails on any other size in a style file; it does not read sizes typed in TSX.
 
 Names, dates and other secondary text stay on one line and end in an ellipsis; the layout comes before the full wording. The table below is for the public site and Figma.
 
@@ -164,7 +166,7 @@ Figma node IDs are given so you can inspect the source.
 
 **Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. On a phone, Home shows the trial chip ("9 days left") in its place while a trial runs. Do not add per-feature Beta badges, except Zakat and Estate planning, which keep their own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved.
 
-**Icons.** `lucide-react` line icons only, 1.75 stroke. Feature icons sit in a `bg/muted` tile in `text/accent`. Every icon means something: never use dots, blobs or generic shapes as decoration or status. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
+**Icons.** `lucide-react` line icons only, 1.75 stroke (one rule in `app/look.css` sets it), at 12, 14, 16, 18, 20, 22 or 24px (inside a logo or category tile they scale with the tile). Spending is the wallet everywhere, the Income fund is the sprout and Zakat the hand with coins. Feature icons sit in a `bg/muted` tile in `text/accent`. Every icon means something: never use dots, blobs or generic shapes as decoration or status. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
 
 **Bank logos.** `InstitutionLogo` for supported Australian institutions; letter tiles otherwise.
 

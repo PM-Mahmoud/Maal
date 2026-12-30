@@ -68,7 +68,7 @@ export function StoryViewer({
     >
       <div className="mb-stage">
         <button type="button" className="mb-nav" onClick={() => go(-1)} disabled={safeIndex === 0} aria-label="Previous slide">
-          <ChevronLeft size={30} strokeWidth={1.6} />
+          <ChevronLeft size={24} strokeWidth={1.75} />
         </button>
 
         <div
@@ -94,7 +94,7 @@ export function StoryViewer({
               {slides.map((s, i) => <span key={s.key} className={i <= safeIndex ? "on" : ""} />)}
             </div>
             <button type="button" className="mb-icon-btn" onClick={onClose} aria-label={`Close ${label}`}>
-              <X size={20} strokeWidth={1.6} />
+              <X size={20} strokeWidth={1.75} />
             </button>
           </div>
           {dark ? (
@@ -105,7 +105,7 @@ export function StoryViewer({
         </div>
 
         <button type="button" className="mb-nav" onClick={() => go(1)} disabled={safeIndex >= count - 1} aria-label="Next slide">
-          <ChevronRight size={30} strokeWidth={1.6} />
+          <ChevronRight size={24} strokeWidth={1.75} />
         </button>
       </div>
     </div>,

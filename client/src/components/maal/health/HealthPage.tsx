@@ -526,7 +526,7 @@ function WhereFrom({ data }: { data: HealthData }) {
   const counted = data.steps.filter((s) => s.status !== "dismissed");
   const done = counted.filter((s) => s.status === "completed").length;
   return (
-    <PanelSection id="health.where" title="HelloMaal Score" note="out of 100" short="Score" icon={Gauge} figure={data.score.score ?? "–"} privateFigure={false} open>
+    <PanelSection id="health.where" title="HelloMaal Score" short="Score" icon={Gauge} figure={data.score.score ?? "–"} privateFigure={false} open>
       {data.score.score === null && <p className="fh-muted">No HelloMaal Score yet</p>}
       {low.length === 2 && <p className="fh-muted">Most room to grow: {low[0].label} ({low[0].score}) and {low[1].label} ({low[1].score}).</p>}
       <div className="fh-row fh-mt"><span>Steps done</span><b>{done} of {counted.length}</b></div>

@@ -108,11 +108,11 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-title {
   margin-top: 16px !important;
   font-family: var(--mb-serif); font-weight: 400;
-  font-size: 40px; line-height: 49px; letter-spacing: -1.6px; color: var(--mb-ink);
+  font-size: 48px; line-height: 49px; letter-spacing: -1.6px; color: var(--mb-ink);
   text-wrap: balance;
 }
 .mb-title.sm { font-size: 34px; line-height: 1.25; letter-spacing: -1.4px; }
-.mb-text { margin-top: 20px !important; font-size: 17.2px; line-height: 25.5px; color: var(--mb-body); }
+.mb-text { margin-top: 20px !important; font-size: 17px; line-height: 25.5px; color: var(--mb-body); }
 .mb-text + .mb-text { margin-top: 20px !important; }
 
 .mb-panel {
@@ -122,7 +122,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 }
 .mb-panel-label { font-size: 12px; color: var(--mb-label); }
 .mb-figure { display: flex; align-items: baseline; gap: 8px; margin-top: 40px; }
-.mb-figure strong { font-weight: 400; font-size: 32px; color: var(--mb-ink-strong); letter-spacing: -0.5px; }
+.mb-figure strong { font-weight: 400; font-size: 34px; color: var(--mb-ink-strong); letter-spacing: -0.5px; }
 .mb-figure span { font-size: 20px; color: #686868; }
 .mb-figure span.up { color: var(--mb-up); } .mb-figure span.down { color: var(--mb-down); }
 .mb-chart { margin-top: 16px; width: 100%; height: 128px; display: block; overflow: visible; }
@@ -155,23 +155,23 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 .mb-index { padding: 8px 0 16px; }
 .mb-index + .mb-index { border-top: 1px solid var(--mb-hair); padding-top: 16px; }
 .mb-index .mb-chart { height: 46px; margin-top: 0; }
-.mb-index-row { margin-top: 20px; display: flex; align-items: baseline; gap: 8px; font-size: 16.7px; color: var(--mb-ink-strong); }
-.mb-index-row .sub { font-size: 14.7px; color: var(--mb-body); }
-.mb-index-row .chg { margin-left: auto; font-size: 14.7px; white-space: nowrap; }
+.mb-index-row { margin-top: 20px; display: flex; align-items: baseline; gap: 8px; font-size: 17px; color: var(--mb-ink-strong); }
+.mb-index-row .sub { font-size: 15px; color: var(--mb-body); }
+.mb-index-row .chg { margin-left: auto; font-size: 15px; white-space: nowrap; }
 .mb-index-row .chg.up { color: var(--mb-up); } .mb-index-row .chg.down { color: var(--mb-down); } .mb-index-row .chg.na { color: var(--mb-body); }
 .mb-note { margin-top: 8px; font-size: 12px; line-height: 1.5; color: var(--mb-body); }
 
 /* Looking ahead */
 .mb-event { margin-top: 24px; }
-.mb-event h3 { font-weight: 500; font-size: 19.3px; line-height: 1.4; color: var(--mb-ink-strong); }
-.mb-event p { margin-top: 12px !important; font-size: 17.6px; line-height: 1.4; color: var(--mb-body); }
+.mb-event h3 { font-weight: 500; font-size: 20px; line-height: 1.4; color: var(--mb-ink-strong); }
+.mb-event p { margin-top: 12px !important; font-size: 17px; line-height: 1.4; color: var(--mb-body); }
 
 /* Feedback chips */
 .mb-feedback { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 20px; }
 .mb-chip {
   display: inline-flex; align-items: center; gap: 8px;
   height: 40px; padding: 0 12px 0 8px; border: 0; border-radius: var(--mh-radius-control);
-  background: #E9EAE8; color: #101410; font-family: var(--mb-sans); font-size: 14px; cursor: pointer;
+  background: #E9EAE8; color: #101410; font-family: var(--mb-sans); font-size: 15px; cursor: pointer;
   transition: background .15s, color .15s;
 }
 .mb-chip:hover { background: #DFE0DD; }
@@ -180,7 +180,7 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 
 .mb-sources { margin-top: 20px; font-size: 12px; line-height: 1.6; color: var(--mb-body); }
 .mb-sources a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.mb-disclaimer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--mb-hair); font-size: 11px; line-height: 1.55; color: var(--mb-faint); }
+.mb-disclaimer { margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--mb-hair); font-size: 12px; line-height: 1.55; color: var(--mb-faint); }
 .is-dark .mb-disclaimer { border-top-color: rgba(255,255,255,.18); color: rgba(255,255,255,.7); }
 
 /* Covers + closing slide */
@@ -193,10 +193,10 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
 /* Brief covers are dark in both themes, so the logo's icon flips there (DESIGN.md section 12). */
 .mb-card.is-dark .hm-logo-tile { fill: #F8F9F6; }
 .mb-card.is-dark .hm-logo-a { fill: #12382C; }
-.mb-cover h2 { font-family: var(--mb-sans); font-weight: 400; font-size: 24px; line-height: 1.4; }
-.mb-cover p { font-size: 17.3px; line-height: 1.4; opacity: .85; }
+.mb-cover h2 { font-family: var(--mb-sans); font-weight: 400; font-size: 26px; line-height: 1.4; }
+.mb-cover p { font-size: 17px; line-height: 1.4; opacity: .85; }
 .mb-cover .mb-cta-wrap { margin-top: 20px; }
-.mb-cover .mb-disclaimer { position: absolute; left: 24px; right: 24px; bottom: 18px; text-align: left; font-size: 10.5px; }
+.mb-cover .mb-disclaimer { position: absolute; left: 24px; right: 24px; bottom: 18px; text-align: left; font-size: 12px; }
 .mb-cta {
   display: inline-flex; align-items: center; gap: 8px;
   height: 42px; padding: 0 12px; border: 0; border-radius: var(--mh-radius-control);
@@ -258,15 +258,15 @@ html.dark .mb-progress span.on { background: #FFFFFF; }
   .mb-top { padding: 0 20px; }
   /* The slide scrolls above the previous and next buttons, never under them. */
   .mb-body { padding: 8px 16px 24px; margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .mb-title { font-size: 31px; line-height: 38px; letter-spacing: -1.1px; }
-  .mb-title.sm { font-size: 28px; }
-  .mb-text { font-size: 16px; line-height: 24px; }
-  .mb-meta { font-size: 11px; letter-spacing: 1.5px; }
+  .mb-title { font-size: 34px; line-height: 38px; letter-spacing: -1.1px; }
+  .mb-title.sm { font-size: 26px; }
+  .mb-text { font-size: 15px; line-height: 24px; }
+  .mb-meta { font-size: 12px; letter-spacing: 1.5px; }
   .mb-panel { padding: 24px 16px 16px; }
   .mb-figure { margin-top: 24px; }
-  .mb-figure strong { font-size: 28px; }
-  .mb-event h3 { font-size: 17.5px; }
-  .mb-event p { font-size: 16px; }
+  .mb-figure strong { font-size: 26px; }
+  .mb-event h3 { font-size: 17px; }
+  .mb-event p { font-size: 15px; }
   .mb-flow-row { grid-template-columns: 80px 1fr auto; }
 }
 @media (prefers-reduced-motion: reduce) {

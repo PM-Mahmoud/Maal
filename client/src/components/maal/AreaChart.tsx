@@ -197,7 +197,7 @@ export function AreaChart({
               x={padLeft - 8}
               y={t.y + 3}
               textAnchor="end"
-              fontSize="10"
+              fontSize="11"
               fill="var(--muted-foreground)"
               className="tabular-nums mh-amount"
             >
@@ -223,14 +223,14 @@ export function AreaChart({
         />
 
         {/* axis labels */}
-        <text x={padLeft} y={height - 8} fontSize="10" fill="var(--muted-foreground)">
+        <text x={padLeft} y={height - 8} fontSize="11" fill="var(--muted-foreground)">
           {first.label}
         </text>
         <text
           x={width - padX}
           y={height - 8}
           textAnchor="end"
-          fontSize="10"
+          fontSize="11"
           fill="var(--muted-foreground)"
         >
           {pts[pts.length - 1].label}
@@ -260,7 +260,7 @@ export function AreaChart({
                 fill="var(--background)"
                 stroke="var(--border)"
               />
-              <text x={12} y={20} fontSize="10" fill="var(--muted-foreground)" style={{ textTransform: "uppercase", letterSpacing: "0.08em" }}>
+              <text x={12} y={20} fontSize="11" fill="var(--muted-foreground)" style={{ textTransform: "uppercase", letterSpacing: "0.08em" }}>
                 {sel.label}
               </text>
               <text x={12} y={42} fontSize="15" fontWeight={700} fill="var(--foreground)" className="tabular-nums mh-amount">

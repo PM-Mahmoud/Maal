@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Shapes, type LucideIcon } from "lucide-react";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { PctPill } from "./ui";
 import { aud, audCents, auDate, displaySymbol, holdingSymbol, signedCents, tone, unitPrice } from "./format";
@@ -29,7 +29,7 @@ export function TopMoversCard({ data }: { data: Overview }) {
   const rows = movers ? data.top_movers : data.largest;
   return (
     <HomeCard label="Holdings" to="/app/invest/holdings" labelId="iv-holdings-label" className="iv-movers"
-      actions={<AskSparkButton label="Ask HelloMaal about your holdings" question="Which of my holdings moved the most today, and what might explain it?" />}>
+      actions={<AskMenu about="your holdings" question="Which of my holdings moved the most today, and what might explain it?" />}>
       <div className="iv-scroll">
         <table className="iv-table iv-table--movers">
           <thead>
@@ -91,7 +91,7 @@ export function AllocationCard({ data }: { data: Overview }) {
           <button type="button" aria-pressed={tab === "allocation"} onClick={() => setTab("allocation")} aria-label="Asset allocation" title="Asset allocation"><ChartPie aria-hidden /></button>
           <button type="button" aria-pressed={tab === "risk"} onClick={() => setTab("risk")} aria-label="Risk profile" title="Risk profile"><Gauge aria-hidden /></button>
         </div>
-        <AskSparkButton label="Ask HelloMaal about your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />
+        <AskMenu about="your allocation" question="How is my investment portfolio split across asset classes, and how does that compare with my risk profile?" />
       </>}>
       {tab === "allocation" ? (
         <>

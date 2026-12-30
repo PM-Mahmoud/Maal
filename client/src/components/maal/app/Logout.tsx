@@ -49,7 +49,7 @@ export function LogoutRow({ className = "", onBeforeLogout }: { className?: stri
         <span className="flex-1 text-left">{pending ? "Logging out…" : "Log out"}</span>
         <ChevronRight aria-hidden className="size-4 shrink-0 text-[var(--mh-muted)]" />
       </button>
-      {error && <p role="alert" className="mt-2 px-1 text-[12.5px] text-[var(--mh-bad)]">{error}</p>}
+      {error && <p role="alert" className="mt-2 px-1 text-[13px] text-[var(--mh-bad)]">{error}</p>}
     </div>
   );
 }

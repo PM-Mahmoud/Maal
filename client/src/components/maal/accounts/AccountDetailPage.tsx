@@ -322,16 +322,16 @@ export function AccountDetailPage({ param }: { param: string }) {
                     <p>{accountSubtitle(account, names ?? undefined)}</p>
                   </div>
                   <div className="ac-actions">
-                    <button type="button" className="hp-iconbtn ac-spark" aria-label={`Ask HelloMaal about ${account.name}`} title="Ask HelloMaal about this"
-                      onClick={() => void ask(`Tell me about my ${account.name} (${accountTypeLabel(account).toLowerCase()}): how has its balance changed and what should I keep an eye on?`)}>
-                      <Sparkles aria-hidden />
-                    </button>
-                    <DropdownMenu.Root>
+                    <DropdownMenu.Root modal={false}>
                       <DropdownMenu.Trigger asChild>
                         <button type="button" className="hp-iconbtn" aria-label="Account options"><MoreVertical aria-hidden /></button>
                       </DropdownMenu.Trigger>
                       <DropdownMenu.Portal>
                         <DropdownMenu.Content align="end" sideOffset={8} className="mh mh-menu hp-menu">
+                          <DropdownMenu.Item className="mh-menu-item"
+                            onSelect={() => void ask(`Tell me about my ${account.name} (${accountTypeLabel(account).toLowerCase()}): how has its balance changed and what should I keep an eye on?`)}>
+                            <Sparkles aria-hidden /> Ask about this
+                          </DropdownMenu.Item>
                           {manual && (
                             <DropdownMenu.Item className="mh-menu-item" onSelect={() => setEditOpen(true)}><Pencil aria-hidden /> Edit details</DropdownMenu.Item>
                           )}

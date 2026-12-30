@@ -4,7 +4,7 @@ import { CalendarDays, ChevronDown, LineChart, Settings } from "lucide-react";
 import { isoDay, monthCumulative, shiftMonth } from "../../../../../../shared/spending-overview.mjs";
 import { usualMonth } from "../../../../../../shared/usual-month.mjs";
 import { ChartBead } from "@/components/maal/home/ChartTip";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, audCompact } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import type { SpendTxn } from "./useSpendingData";
@@ -55,7 +55,7 @@ export function SpendThisMonthCard({
       actions={<>
         <button type="button" className="sp-iconbtn" aria-pressed={view === "chart"} onClick={() => setView("chart")} aria-label="Show chart" title="Chart"><LineChart aria-hidden /></button>
         <button type="button" className="sp-iconbtn" aria-pressed={view === "calendar"} onClick={() => setView("calendar")} aria-label="Show calendar" title="Calendar"><CalendarDays aria-hidden /></button>
-        <AskSparkButton label="Ask HelloMaal about this month's spending"
+        <AskMenu about="this month's spending"
           question={`How is my spending tracking in ${name} compared with ${onUsual ? "my usual month" : cmpName}? Anything I should watch?`} />
         <Link to="/app/spending/categories" search={{ view: "settings" }} className="sp-iconbtn" aria-label="Spending settings" title="Spending settings"><Settings aria-hidden /></Link>
       </>}>

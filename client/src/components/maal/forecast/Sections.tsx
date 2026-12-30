@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, Info, PenLine, Plus, Sparkles, FlaskConical,
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import type { Projection, Row, Scenario, Suggestion } from "./api";
+import { AskMenu } from "@/components/maal/home/HomeCard";
 import { aud, signedAud } from "./format";
 
 // ─── Summary by HelloMaal AI ─────────────────────────────────────────────────
@@ -77,12 +78,11 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
   const many = scenarios.length > 1;
   // Scenarios can run to different ages, so then each figure says its own.
   const sameAge = scenarios.every((s) => !results[s.id] || results[s.id]!.age === futureAge);
-  const ask = () => {
-    const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${r.age}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
-    openAdvisorPopup({ question: `Compare my forecast scenarios. ${lines.join("; ")}.` });
-  };
+  const lines = scenarios.map((s) => { const r = results[s.id]; return r ? `${s.name}: ${aud(r.netWorth)} at ${r.age}${r.success != null ? `, ${r.success}% success` : ""}` : null; }).filter(Boolean);
+  const question = `Compare my forecast scenarios. ${lines.join("; ")}.`;
   return (
-    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} figure={scenarios.length} privateFigure={false} open>
+    <PanelSection id="forecast.compare" title="Compare scenarios" short="Scenarios" icon={GitCompareArrows} figure={scenarios.length} privateFigure={false} open
+      actions={many ? <AskMenu about="your scenarios" question={question} /> : undefined}>
       <div className="fc-compare-body">
         {!many ? (
           <div className="fc-compare-empty">
@@ -107,7 +107,6 @@ export function CompareCard({ scenarios, activeId, results, futureAge, onSelect,
           </table>
         )}
         <div className="fc-compare-foot">
-          {many && <button type="button" className="fc-btn fc-btn--secondary" onClick={ask}><Sparkles aria-hidden />Ask HelloMaal AI</button>}
           <button type="button" className="fc-btn fc-btn--secondary" onClick={onCreate} disabled={scenarios.length >= 10}><Plus aria-hidden />New scenario</button>
         </div>
       </div>
@@ -138,10 +137,8 @@ export function ForecastTable({ projection, onInfo }: { projection: Projection; 
         <div className="fc-card-actions">
           <button type="button" className="fc-iconbtn" aria-label="About this table" onClick={onInfo}><Info aria-hidden /></button>
           <button type="button" className="fc-iconbtn" aria-label="Add an account" onClick={() => openAddAccount()}><Plus aria-hidden /></button>
-          <button type="button" className="fc-iconbtn" aria-label="Ask HelloMaal AI about this table"
-            onClick={() => openAdvisorPopup({ question: `Explain my projected assets and liabilities. Net worth today ${aud(rows[0].netWorth)}, at ${rows.at(-1)!.age} ${aud(rows.at(-1)!.netWorth)}.` })}>
-            <Sparkles aria-hidden />
-          </button>
+          <AskMenu about="the assets and liabilities forecast"
+            question={`Explain my projected assets and liabilities. Net worth today ${aud(rows[0].netWorth)}, at ${rows.at(-1)!.age} ${aud(rows.at(-1)!.netWorth)}.`} />
         </div>
       </div>
       <div className="fc-table-wrap" tabIndex={0} aria-label="Assets and liabilities by age (scrolls sideways)">
