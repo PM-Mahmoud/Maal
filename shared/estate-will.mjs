@@ -28,6 +28,9 @@ export const WILL_TYPES = Object.freeze({
     points: ["Everything in the Full will", "Records your surviving relatives", "Shows the fixed share for each heir", "Bequest of up to one third to others"] },
 });
 
+/** A will's name inside a sentence: "basic will", but "Islamic will" keeps its capital. */
+export const willNameInText = (type) => (type === "islamic" ? WILL_TYPES[type].name : WILL_TYPES[type].name.toLowerCase());
+
 export const AU_STATES = Object.freeze({
   ACT: "Australian Capital Territory", NSW: "New South Wales", NT: "Northern Territory", QLD: "Queensland",
   SA: "South Australia", TAS: "Tasmania", VIC: "Victoria", WA: "Western Australia",

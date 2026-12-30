@@ -57,6 +57,11 @@ test('sanitiseWill drops junk, unknown references and caps values', async () => 
   assert.deepEqual(w.islamic.counts, { wife: 4 });
 });
 
+test('a will name inside a sentence keeps the capital in Islamic', async () => {
+  const { willNameInText } = await import('../shared/estate-will.mjs');
+  assert.deepEqual(['basic', 'full', 'islamic'].map(willNameInText), ['basic will', 'full will', 'Islamic will']);
+});
+
 test('a complete Islamic will has no blocking problems', async () => {
   const { sanitiseWill, readiness } = await load();
   assert.deepEqual(readiness(sanitiseWill(sample()), TODAY), {});
