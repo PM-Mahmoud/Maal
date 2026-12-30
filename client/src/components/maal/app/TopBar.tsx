@@ -1,11 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Ellipsis, Gift, Plus, Sparkles } from "lucide-react";
+import { Ellipsis, Gift, Plus } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
-import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
+import { DockFigure } from "./DockFigure";
 import { GlassBar } from "./GlassBar";
 import { PrivacyToggle } from "./PrivacyToggle";
 import { SettingsMenu, Sheet } from "./SettingsMenu";
@@ -60,23 +60,19 @@ function Avatar() {
 
 /**
  * Actions in the floating header capsule (Figma App / Top bar 93:207):
- * privacy eye, refer friends, add account, HelloMaal AI, settings, avatar.
+ * privacy eye, refer friends, add account, settings, avatar. HelloMaal AI is
+ * the Ask bar in the sidebar, folded or open, so it is not repeated here.
  */
-export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
+export function TopBarActions() {
   return (
     <>
       <PrivacyToggle />
-      <Link to="/app/settings/refer" className="as-btn" aria-label="Refer friends" title="Refer friends">
+      <Link to="/app/settings/refer" className="as-btn as-btn--refer" aria-label="Refer friends" title="Refer friends">
         <Gift aria-hidden />
       </Link>
       <Link to={CONNECT_PATH} className="as-btn" aria-label="Add account" title="Add account">
         <Plus aria-hidden />
       </Link>
-      {showAi && (
-        <button type="button" className="as-btn" onClick={() => openAdvisorPopup()} aria-label="Open HelloMaal AI" title="HelloMaal AI">
-          <Sparkles aria-hidden />
-        </button>
-      )}
       <SettingsMenu variant="popover" />
       <Avatar />
     </>
@@ -87,9 +83,12 @@ export function TopBarActions({ showAi = true }: { showAi?: boolean }) {
 export function MobileTopBar() {
   return (
     <header className="as-mtop">
-      <div className="flex items-center gap-2 min-w-0">
-        <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
-        <BetaBadge />
+      <div className="as-mtop-lead">
+        <div className="flex items-center gap-2 min-w-0 as-mtop-logo">
+          <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
+          <BetaBadge />
+        </div>
+        <DockFigure />
       </div>
       <GlassBar className="as-dock-actions">
         <PrivacyToggle />

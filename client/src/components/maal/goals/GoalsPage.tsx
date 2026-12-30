@@ -134,7 +134,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
       <PanelLayout label="Goal plan" panel={(
         <>
           <PlanCard plan={plan} goals={live} data={data} onAssign={() => actions.openPlan(null)} />
-          <SuggestionsCard items={suggestions} onPick={onSuggestion} />
+          <SuggestionsCard items={data.budgetSet ? suggestions.filter((s) => s.id !== "unassigned") : suggestions} onPick={onSuggestion} />
           <PanelSection id="goals.sources" title="Where goals come from" short="Sources" icon={Link2}>
             <SourceTiles data={data} goals={live} />
           </PanelSection>
@@ -148,10 +148,6 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
           <Stat label="Saved so far" info="The total in goals funded from your savings: accounts, categories and goals you update yourself. Debt, super and net worth goals aren’t included.">
             <span className="gl-num-l mh-amount">{aud(summary.saved)}</span>
             <small>in goals from your savings</small>
-          </Stat>
-          <Stat label="Planned this month" info="The monthly amounts you’ve set for your goals, from your Budget savings target.">
-            <span className="gl-num-l mh-amount">{aud(plan.assigned)}</span>
-            <small>{data.budgetSet ? <><span className="mh-amount">{aud(Math.abs(plan.unassigned))}</span> {plan.unassigned < 0 ? "over" : "unassigned"}</> : "Set a budget to get a savings target"}</small>
           </Stat>
         </div>
           <section className="gl-list" aria-labelledby="gl-your-goals">
@@ -259,8 +255,7 @@ function SourceTiles({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
 function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof monthlyPlan>; goals: Goal[]; data: GoalsData; onAssign: () => void }) {
   const total = Math.max(plan.savings, plan.assigned, 1);
   return (
-    <PanelSection id="goals.plan" title="Monthly plan" note="a month" short="Plan" icon={PiggyBank} figure={data.budgetSet ? aud(plan.assigned) : undefined} open
-      actions={<InfoTip label="About the monthly plan">Your Budget savings target is your average income less your budget. Give each goal part of it. This plans your money; it doesn’t move it.</InfoTip>}>
+    <PanelSection id="goals.plan" title="Monthly plan" short="Plan" icon={PiggyBank} figureInBody figure={data.budgetSet ? aud(plan.assigned) : undefined} open>
       {!data.budgetSet ? (
         <>
           <p className="gl-muted">Set a budget in Spending to get a savings target to split.</p>
@@ -268,7 +263,7 @@ function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof mon
         </>
       ) : (
         <>
-          <p className="gl-plan-total"><span className="gl-of"><span className="mh-amount">{aud(plan.assigned)}</span> of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span></p>
+          <p className="gl-plan-total"><span className="gl-of"><span className="mh-amount">{aud(plan.assigned)}</span> of <span className="mh-amount">{aud(plan.savings)}</span> assigned</span><InfoTip label="About the monthly plan">Your Budget savings target is your average income less your budget. Give each goal part of it. This plans your money; it doesn’t move it.</InfoTip></p>
           <div className="gl-planbar" aria-hidden>
             {plan.parts.map((p) => <i key={String(p.id)} style={{ flexGrow: p.amount / total }} />)}
             {plan.unassigned > 0 && <i className="gl-planbar-rest" style={{ flexGrow: plan.unassigned / total }} />}
@@ -307,7 +302,7 @@ function maskMoney(text: string) {
 function SuggestionsCard({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
   if (!items.length) return null;
   return (
-    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} figure={items.length} privateFigure={false} open>
+    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} figure={items.length} figureInBody privateFigure={false} open>
       <ul className="gl-suggestions">
         {items.map((s) => {
           const Icon = s.id === "unassigned" ? CircleDollarSign : goalIcon(kindOf(s.kind));

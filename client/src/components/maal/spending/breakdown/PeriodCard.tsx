@@ -6,6 +6,7 @@ import { audCents, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import type { SpendTxn } from "../overview/useSpendingData";
 import { monthLabel } from "./parts";
+import "@/components/maal/home/month-bars.css";
 
 const WINDOW = 12;
 
@@ -56,10 +57,7 @@ export function PeriodCard({ transactions, excluded, year, month, today, onPick,
                   onClick={() => onPick(r.year, r.month)}
                   onMouseEnter={() => setHover(r.key)} onFocus={() => setHover(r.key)} onBlur={() => setHover(null)}>
                   <span className="bd-pplot">
-                    <svg viewBox="0 0 10 100" preserveAspectRatio="none" aria-hidden>
-                      <line x1="0" y1="99.5" x2="10" y2="99.5" className="bd-pbase" vectorEffect="non-scaling-stroke" />
-                      {h > 0 && <rect x="2.5" y={100 - h} width="5" height={h} rx="0.6" className="bd-pbar" data-sel={selected} />}
-                    </svg>
+                    <i className="bd-pbar" data-sel={selected} style={{ height: `${h}%` }} aria-hidden />
                   </span>
                   <span className="bd-plabel">{label}</span>
                 </button>

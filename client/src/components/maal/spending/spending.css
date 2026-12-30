@@ -29,8 +29,6 @@
   .sp-col { display: flex; flex-direction: column; gap: 36px; min-width: 0; }
   .sp-col > * { order: 0; }
 }
-.sp-pair { display: grid; gap: 40px 48px; grid-template-columns: minmax(0, 1fr); align-items: start; }
-@container (min-width: 640px) { .sp-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 /* ---------- Card (3:43): 16px, hairline, soft lift, eyebrow label, no header band ---------- */
 .sp .mh-card { border-radius: var(--mh-radius); container-type: inline-size; }
