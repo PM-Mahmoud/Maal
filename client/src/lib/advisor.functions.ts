@@ -118,9 +118,9 @@ export type AdvisorReply = {
   messageId?: string;
 };
 
-export const ADVISOR_STAGES = ["retrieving_data", "checking_constants", "drafting", "verifying", "revising"] as const;
+export const ADVISOR_STAGES = ["retrieving_data", "checking_constants", "consulting", "drafting", "verifying", "revising"] as const;
 export type AdvisorStage = (typeof ADVISOR_STAGES)[number];
-type AdvisorProgress = { stage: AdvisorStage; phase: "start" | "end" };
+type AdvisorProgress = { stage: AdvisorStage; phase: "start" | "end"; /** What was read, in words from the server. */ detail?: string };
 /** The answer's draft while it is written and checked: add text, or clear it. */
 export type AdvisorDraft = { type: "delta"; text: string } | { type: "reset" };
 type AdvisorAnswer = Pick<AdvisorReply, "reply" | "widgets" | "followUps" | "citations">;
@@ -153,7 +153,7 @@ async function readAdvisorStream(
         if (event === "draft" && payload?.type === "reset") onDraft?.({ type: "reset" });
         if (event === "draft" && payload?.type === "delta" && typeof payload.text === "string") onDraft?.({ type: "delta", text: payload.text });
         if (event === "step" && ADVISOR_STAGES.includes(payload?.stage) && (payload.phase === "start" || payload.phase === "end")) {
-          onProgress?.({ stage: payload.stage, phase: payload.phase });
+          onProgress?.({ stage: payload.stage, phase: payload.phase, ...(typeof payload.detail === "string" && payload.detail ? { detail: payload.detail } : {}) });
         }
       }
     }

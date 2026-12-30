@@ -9,6 +9,8 @@ import { markLimitReached, threads, type AiContext } from "./api";
 
 export type Progress = Partial<Record<AdvisorStage, "active" | "done">>;
 
+export type Details = Partial<Record<AdvisorStage, string>>;
+
 export type Turn = {
   threadId: string;
   question: string;
@@ -16,11 +18,13 @@ export type Turn = {
   /** The saved question's id, once the server has it. */
   questionId?: string;
   progress: Progress;
+  /** What a step read, when the server says ("Read 214 transactions and 2 goals."). */
+  details: Details;
   /** The answer as it is written, before the fact-check finishes (HEL-309). */
   draft: string;
 };
 
-export type TurnResult = AdvisorReply & { stages: AdvisorStage[]; seconds: number };
+export type TurnResult = AdvisorReply & { stages: AdvisorStage[]; details: Details; seconds: number };
 
 type Live = { turn: Turn; controller: AbortController; onDone: Set<(turn: Turn, result: TurnResult) => void> };
 
@@ -64,7 +68,7 @@ export function startTurn({ threadId, question, context = null, card = context, 
   if (running) return running.turn;
   watchAccount();
   const entry: Live = {
-    turn: { threadId, question, context, questionId, progress: {}, draft: "" },
+    turn: { threadId, question, context, questionId, progress: {}, details: {}, draft: "" },
     controller: new AbortController(),
     onDone: new Set(),
   };
@@ -74,8 +78,8 @@ export function startTurn({ threadId, question, context = null, card = context, 
   void sendAdvisorMessage({ threadId, content: question }, {
     signal: entry.controller.signal, history, context, card, questionSaved: !!questionId,
     onQuestionSaved: (thread, id) => { threads.upsert(thread); patch(entry, { questionId: id }); },
-    onProgress: ({ stage, phase }) => {
-      if (!entry.controller.signal.aborted) patch(entry, { progress: { ...entry.turn.progress, [stage]: phase === "start" ? "active" : "done" } });
+    onProgress: ({ stage, phase, detail }) => {
+      if (!entry.controller.signal.aborted) patch(entry, { progress: { ...entry.turn.progress, [stage]: phase === "start" ? "active" : "done" }, ...(detail ? { details: { ...entry.turn.details, [stage]: detail } } : {}) });
     },
     onDraft: (d) => {
       if (!entry.controller.signal.aborted) patch(entry, { draft: d.type === "reset" ? "" : entry.turn.draft + d.text });
@@ -86,6 +90,7 @@ export function startTurn({ threadId, question, context = null, card = context, 
     const result: TurnResult = {
       ...res,
       stages: ADVISOR_STAGES.filter((s) => entry.turn.progress[s] === "done"),
+      details: entry.turn.details,
       seconds: Math.max(1, Math.round((performance.now() - started) / 1000)),
     };
     // The view adds the answer in the same update that ends the turn.

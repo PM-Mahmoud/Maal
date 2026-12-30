@@ -1,7 +1,7 @@
 'use strict';
 // services/gateway-batches.js: half-price background calls through Anthropic's
 // Message Batches (HEL-413). Reached as `gateway.batches`; the gateway passes in
-// its own fetch, model choice and request body, so both paths stay the same.
+// its own fetch, model choice, request body and spend counting.
 //
 // A batch is a list of requests answered together, usually within an hour and
 // always within 24, at half the normal price. Only for work nobody is waiting on.
