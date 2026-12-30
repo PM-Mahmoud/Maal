@@ -53,7 +53,7 @@ module.exports = function registerBankFeedMocks(app) {
     at.updated_at = inDays(scenario === 'reconnect' ? -3 : 0);
     res.json([
       { ...byHand, include_in_net_worth: !hiddenByHand.has('41') },
-      { ...at, id: 51, label: 'Smart Access', institution: 'Commonwealth Bank', account_type: 'transaction', balance: 4382, account_reference: 'bankfeed-a:a1' },
+      { ...at, id: 51, label: 'Smart Access', institution: 'Commonwealth Bank', account_type: 'transaction', balance: 4382, account_reference: 'bankfeed-a:a1', account_ending: '1041' },
       { ...at, id: 52, label: 'NetBank Saver', institution: 'Commonwealth Bank', account_type: 'savings', balance: 26150, account_reference: 'bankfeed-a:a2' },
       ...(scenario === 'ended' ? [] : [{ ...at, id: 53, label: 'Savings Maximiser', institution: 'ING', account_type: 'savings', balance: 18600, account_reference: 'bankfeed-a:a3' }]),
     ]);

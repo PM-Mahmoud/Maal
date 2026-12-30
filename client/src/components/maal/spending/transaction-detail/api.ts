@@ -18,6 +18,8 @@ export type TxnDetail = {
   institution_name?: string | null;
   /** The connected account's own name. */
   account_label?: string | null;
+  /** Last four digits of the account number, when the bank shares them. */
+  account_ending?: string | null;
   manual_account_label?: string | null;
   /** The member entered or imported it, so they may change and delete it. */
   own_entry?: boolean;

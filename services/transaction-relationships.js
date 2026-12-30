@@ -90,7 +90,7 @@ function detectTransactionRelationships(transactions, options = {}) {
       id: row.id, time, text, amount: Math.abs(signed), sign: Math.sign(signed),
       account: row.account_reference, merchant: relationshipMerchant(text),
       movement: CARD.test(text) || TRANSFER.test(text), reversal: REVERSAL.test(text),
-      debt: row.on_debt === true, slots: [],
+      debt: row.on_debt === true, loan: row.on_loan === true, slots: [],
     });
   }
   rows.sort((a, b) => a.time - b.time || Number(a.id) - Number(b.id));
@@ -160,10 +160,12 @@ function detectTransactionRelationships(transactions, options = {}) {
     // An instalment can look like the purchase it pays for, so a refund has to say it is one.
     else if (row.debt && row.sign > 0 && !MONEY_BACK.test(text)) type = 'card_repayment';
     else type = gap <= 14 && (match.reversal || row.reversal) ? 'reversal' : 'refund';
+    const [paid, received] = row.sign < 0 ? [row, match] : [match, row];
     for (const { index, position } of match.slots) index.set(position, null);
     matched.add(match).add(row);
     relationships.push({ type, confidence: type === 'refund' && gap > 14 ? 0.8 : 0.95,
-      transaction_ids: [match.id, row.id], days_apart: gap, amount: row.amount });
+      transaction_ids: [match.id, row.id], days_apart: gap, amount: row.amount,
+      ...(type === 'internal_transfer' && received.loan && !paid.debt && { loan_payment_id: paid.id }) });
   }
   // Money paid onto a loan or card is a repayment even when the account it came
   // from isn't connected, so it is never income.

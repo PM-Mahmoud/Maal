@@ -71,6 +71,9 @@ test('unmatched positive amount defaults to Income; unmatched debit → null', (
     ['Transfer returned', 50, own],
     ['Transfer Monthly Rent', -640, own, 'internal_transfer'],
     ['Transfer from Everyday', 640, own, 'internal_transfer'],
+    ['EasyPay monthly instalment repayment', 30, ['Credit Card Payments', 'Card payment'], 'card_repayment'],
+    ['Loan top up', 900, ['Transfers', 'Internal transfer'], 'internal_transfer'],
+    ['EasyPay monthly instalment repayment', 30, ['Income', 'Other income']],
     ['JB HI-FI SYDNEY', 100, ['Shopping', 'Electronics'], 'refund'],
   ]) assert.deepStrictEqual(of(text, amount, relationship), want, `${text} ${amount} ${relationship || ''}`);
   assert.deepStrictEqual(of('Uber Eats Income', 351.13), ['Income', 'Other income']);

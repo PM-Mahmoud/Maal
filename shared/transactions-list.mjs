@@ -53,14 +53,11 @@ export function accountKey(t) {
   return ref || "manual";
 }
 
-/** The end of a reference, the part after "provider:". */
-export const accountEnding = (ref) => String(ref || "").replace(/^[a-z][a-z0-9_-]*:/i, "").slice(-4);
-
 /**
  * Names for the accounts transactions come from: a Map of key → { key, label,
  * institution, fullName, cashAccountId }. The label is the account's own name.
- * Accounts with the same name also show their bank, then the end of their
- * reference, then a number, so no two look alike.
+ * Accounts with the same name also show their bank, then the last four digits
+ * of the account number, then a number, so no two look alike.
  */
 export function accountNames(cashRows, debtRows = []) {
   const list = [];
@@ -71,7 +68,7 @@ export function accountNames(cashRows, debtRows = []) {
       const institution = row.institution || row.institution_name || null;
       const name = String(row.label || row.name || institution || "Bank account").trim();
       list.push({
-        key: ref || `cash:${row.id}`, label: name, institution: institution || (ref ? name : null), name, ending: ref ? accountEnding(ref) : "",
+        key: ref || `cash:${row.id}`, label: name, institution: institution || (ref ? name : null), name, ending: row.account_ending || "",
         bank: institution && institution !== name ? institution : null,
         ...(cash && row.id != null && { cashAccountId: String(row.id) }),
       });
@@ -100,6 +97,11 @@ export function accountNames(cashRows, debtRows = []) {
 /** From an account with "Include in spending" off: listed, but left out of totals. */
 export function isAccountExcluded(t) {
   return t?.account_excluded === true;
+}
+
+/** One side of a move between the member's own accounts, or a repayment on their own card or loan. */
+export function isOwnMove(t) {
+  return t?.relationship_type === "internal_transfer" || t?.relationship_type === "card_repayment";
 }
 
 /** Hidden from spending (set by the Transaction detail part, if present). */
@@ -297,7 +299,8 @@ export function groupByDay(rows, allRows = rows) {
 /**
  * Summary strip for the rows on screen: count, first/last day and the money
  * in / money out totals (cent-exact). The totals leave out hidden transactions
- * and hidden split parts, and accounts the member left out of Spending; the
+ * and hidden split parts, accounts the member left out of Spending, and moves
+ * between the member's own accounts, unless the rows are nothing but moves. The
  * count and dates cover every row listed. Empty input gives nulls for the range.
  */
 export function summarise(rows) {
@@ -305,8 +308,10 @@ export function summarise(rows) {
   let outC = 0;
   let first = null;
   let last = null;
-  for (const e of effectiveTransactions(rows || [])) {
-    if (isAccountExcluded(e)) continue;
+  const counted = effectiveTransactions(rows || []).filter((e) => !isAccountExcluded(e));
+  const onlyMoves = counted.every(isOwnMove);
+  for (const e of counted) {
+    if (isOwnMove(e) && !onlyMoves) continue;
     const c = toCents(amountOf(e));
     if (c > 0) inC += c;
     else outC += c;

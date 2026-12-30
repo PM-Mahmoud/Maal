@@ -250,12 +250,16 @@ export function projectRecurring(recurring, from, to, kinds = ["bill", "subscrip
   return out.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
 }
 
-/** Total of projected payments due after `today` and on/before the month's last day. */
+/**
+ * Total of projected payments due after `today` and on/before the month's last
+ * day. It is added to spending, and a repayment on the member's own loan never
+ * counts as spending, so that is left out.
+ */
 export function upcomingThisMonth(recurring, today = new Date()) {
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
   const last = new Date(today.getFullYear(), today.getMonth() + 1, 0);
   if (tomorrow > last) return 0;
-  const items = projectRecurring(recurring, isoDay(tomorrow), isoDay(last));
+  const items = projectRecurring((recurring || []).filter((r) => !r.loan_repayment), isoDay(tomorrow), isoDay(last));
   return round2(items.reduce((a, i) => a + i.amount, 0));
 }
 

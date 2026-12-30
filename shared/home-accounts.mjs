@@ -72,7 +72,7 @@ export function buildHomeAccounts(rows = {}, { hidden = false } = {}) {
   };
   for (const r of rows.cash || []) {
     push(r, `cash:${r.id}`, "cash", r.label || "Bank account", r.institution || r.label, { cash: num(r.balance) }, {
-      reference: r.account_reference ? String(r.account_reference).slice(-4) : null,
+      reference: r.account_ending || null,
     });
   }
   for (const r of rows.investments || []) {
@@ -195,6 +195,22 @@ export function sliceSeries(series, range, now = new Date()) {
   const start = rangeStart(range, now);
   if (!start) return series.slice();
   return series.filter((p) => String(p.date).slice(0, 10) >= start);
+}
+
+const RANGE_WORDS = { "1W": "this week", "1M": "this month", "3M": "in 3 months", YTD: "this year", "1Y": "in the past year", ALL: "all time" };
+
+/**
+ * Words after a chart change: "this month", or "since 25 Dec" when the first of
+ * `points` is more than two days after the range starts, because the change
+ * then covers less time than the range says.
+ */
+export function rangePhrase(range, points, now = new Date()) {
+  const start = rangeStart(range, now);
+  const first = String(points?.[0]?.date ?? "").slice(0, 10);
+  const days = (Date.parse(first) - Date.parse(start)) / 86400000;
+  if (!(days > 2)) return RANGE_WORDS[range] ?? "";
+  return `since ${new Date(first).toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC",
+    ...(first.slice(0, 4) !== String(now.getFullYear()) && { year: "numeric" }) })}`;
 }
 
 /**

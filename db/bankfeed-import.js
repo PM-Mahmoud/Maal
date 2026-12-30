@@ -55,8 +55,8 @@ async function upsertChunk(client, userId, chunk) {
 
 // What a later import may overwrite. The rest stays as the member set it.
 const BANK_COLUMNS = {
-  cash_accounts: ['label', 'institution', 'account_type', 'currency', 'balance'],
-  debts: ['label', 'institution', 'kind', 'balance'],
+  cash_accounts: ['label', 'account_ending', 'institution', 'account_type', 'currency', 'balance'],
+  debts: ['label', 'account_ending', 'institution', 'kind', 'balance'],
   super_accounts: ['label', 'fund_name', 'balance'],
   investments: ['name', 'kind', 'currency', 'value'],
 };

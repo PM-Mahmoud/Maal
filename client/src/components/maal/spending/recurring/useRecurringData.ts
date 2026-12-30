@@ -11,6 +11,7 @@ export type RecurringTxn = {
   category?: string;
   category_group?: string;
   relationship_type?: string;
+  account_reference?: string | null;
   institution?: string;
 };
 

@@ -24,12 +24,12 @@ const row = (product_category, current_balance, extra = {}) => {
 test('each kind of bank account lands in the right table with the right sign', () => {
   assert.deepStrictEqual(row('TRANS_AND_SAVINGS_ACCOUNTS', '1234.50'), {
     table: 'cash_accounts', account_reference: 'bankfeed-a:x', include_in_net_worth: true,
-    label: 'My account', institution: 'NAB', account_type: 'transaction', currency: 'AUD', balance: 1235,
+    label: 'My account', institution: 'NAB', account_ending: null, account_type: 'transaction', currency: 'AUD', balance: 1235,
   });
   // Owed is a negative balance at the bank and a positive amount in debts.
   assert.deepStrictEqual(row('RESIDENTIAL_MORTGAGES', '-522912.48'), {
     table: 'debts', account_reference: 'bankfeed-a:x', include_in_net_worth: true,
-    label: 'My account', institution: 'NAB', kind: 'mortgage', balance: 522912,
+    label: 'My account', institution: 'NAB', account_ending: null, kind: 'mortgage', balance: 522912,
   });
   for (const [category, kind] of [['CRED_AND_CHRG_CARDS', 'credit_card'], ['PERS_LOANS', 'personal'], ['BUY_NOW_PAY_LATER', 'other'], ['MARGIN_LOANS', 'other']]) {
     const debt = row(category, '-60.00');
