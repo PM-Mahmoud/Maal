@@ -6,6 +6,8 @@ import {
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { COMPANY_LINE } from "@/lib/company";
 import { getUsage, type Usage } from "@/lib/usage.functions";
+import BENEFITS from "../../../../../shared/membership-benefits.json";
+import { yearlySaving } from "../../../../../shared/join-offer.mjs";
 import { aud, priceFor, useOffer, usePaymentPolling, type Interval, type Offer } from "./offer";
 import { useEndedLabel } from "./useMembership";
 import "@/components/maal/site/site.css";
@@ -35,14 +37,6 @@ type Props = {
 type Me = { email?: string; name?: string };
 
 const DISCLAIMER = "HelloMaal does not provide financial advice. Any information provided by HelloMaal is for educational purposes only. You should do your own research. Investing is risky and you can lose all of your money.";
-
-const BENEFITS = [
-  "Net worth, cash flow, portfolio and equity in one dashboard",
-  "HelloMaal AI, grounded in your actual numbers",
-  "Financial Health Score with a prioritised action roadmap",
-  "Long-horizon forecasting and goals",
-  "Encrypted Document Vault and Guided Will Builder (Beta)",
-];
 
 export function CheckoutPage({ status, sessionId, errorReason, onLeave, onDone }: Props) {
   const offer = useOffer();
@@ -220,6 +214,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
           title="Yearly" badge={`${offer.yearlyFreeMonths} months free`} amount={aud(offer.year)} per="a year" note="Billed yearly" />
         <PlanOption name={planName} value="month" checked={interval === "month"} onChange={setInterval}
           title="Monthly" amount={aud(offer.month)} per="a month" note="Billed monthly" />
+        <p className="co-plan-note">Yearly is {yearlySaving(offer)}.</p>
         <p className="co-then">You’ll pay {chosen.amount} today. Cancel anytime.</p>
       </fieldset>
 

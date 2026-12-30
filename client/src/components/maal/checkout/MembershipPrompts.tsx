@@ -5,14 +5,17 @@ import { Check, Clock, Lock, LogOut, X } from "lucide-react";
 import { OPEN_AI_EVENT } from "@/components/maal/ai/api";
 import { useLogout } from "@/components/maal/app/Logout";
 import { MaalMark } from "@/components/maal/MaalMark";
-import { aud, isJoinOfferSnoozed, joinOfferDue, snoozeJoinOffer, useOffer, type Offer } from "./offer";
+import { usePrivacy } from "@/components/maal/home/prefs";
+import BENEFITS from "../../../../../shared/membership-benefits.json";
+import { savedLine, yearlySaving } from "../../../../../shared/join-offer.mjs";
+import { aud, isJoinOfferDue, markJoinOfferSeen, useOffer, type Offer } from "./offer";
 import { dayCount, useEndedLabel, useMembership, usePaywallLock } from "./useMembership";
 import "./membership.css";
 
 // In-app membership prompts (Figma page 34, 501:370):
 // - TrialChip: "9 days left" in Home's header while the trial runs.
-// - JoinPopup (Join pop-up 505:3790): Home, during the trial, at most every
-//   few days from day 3 ("Maybe later" snoozes it; so does finishing /welcome).
+// - JoinPopup (Join pop-up 505:3790): Home, once with 3 days of the trial left
+//   and once more with 1, or any time from the chip.
 // - MembershipGate (Paywall 505:4288, closed 505:4786): every app page once the
 //   trial has ended unpaid. The page itself is never drawn and loads no
 //   data; blurred blank cards stand in for it. A locked bar keeps Join, Membership and Log out in reach so nobody is ever stuck.
@@ -28,7 +31,7 @@ function priceLine(offer: Offer) {
   return {
     amount: aud(offer.month),
     per: "a month",
-    then: `Or ${aud(offer.year)} a year, billed annually (${offer.yearlyFreeMonths} months free). Cancel anytime.`,
+    then: `Or ${aud(offer.year)} a year. That’s ${yearlySaving(offer)}. Cancel anytime.`,
   };
 }
 
@@ -60,9 +63,8 @@ export function JoinPopup() {
   const addingAccount = useLocation().pathname === "/app/accounts/connect";
 
   useEffect(() => {
-    if (!addingAccount && usage && !usage.paid && !usage.paywalled && usage.trial?.active
-      && joinOfferDue(usage.trial.daysLeft, offer.trialDays) && !isJoinOfferSnoozed()) setOpen(true);
-  }, [usage, offer.trialDays, addingAccount]);
+    if (!addingAccount && usage && !usage.paid && !usage.paywalled && isJoinOfferDue(usage.trial)) setOpen(true);
+  }, [usage, addingAccount]);
 
   useEffect(() => {
     const show = (e: Event) => { from.current = (e as CustomEvent<HTMLElement>).detail; setOpen(true); };
@@ -70,10 +72,10 @@ export function JoinPopup() {
     return () => window.removeEventListener(OPEN_JOIN_EVENT, show);
   }, []);
 
-  const later = () => { snoozeJoinOffer(); setOpen(false); };
+  const later = () => { markJoinOfferSeen(usage?.trial); setOpen(false); };
   if (!usage?.trial?.active) return null;
   const p = priceLine(offer);
-  const days = usage.trial.daysLeft;
+  const freeUntil = dayMonth(usage.trial.endsAt);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(o) => { if (!o) later(); }}>
@@ -86,16 +88,16 @@ export function JoinPopup() {
           <p className="mg-eyebrow">HelloMaal membership</p>
           <DialogPrimitive.Title className="mg-title">Keep everything after your trial</DialogPrimitive.Title>
           <p id="mg-join-body" className="mg-body">
-            Your trial ends in {dayCount(days)}. Join now and keep your dashboard, goals and HelloMaal AI without a break.
+            {dayCount(usage.trial.daysLeft)} left. Join to keep your numbers, goals and chats.
           </p>
           <Price p={p} />
           <ul className="mg-list">
-            <li><Check aria-hidden="true" />Everything in one view, from accounts to goals</li>
-            <li><Check aria-hidden="true" />HelloMaal AI for your money questions</li>
-            <li><Check aria-hidden="true" />Financial health score and action plan</li>
+            {BENEFITS.map((b) => <li key={b}><Check aria-hidden="true" />{b}</li>)}
           </ul>
           <div className="mg-actions">
-            <a href={JOIN_URL} className="mg-btn mg-btn--block" onClick={() => snoozeJoinOffer()}>Join today</a>
+            <a href={JOIN_URL} className="mg-btn mg-btn--block" onClick={() => markJoinOfferSeen(usage.trial)}>Join today</a>
+            {/* Joining charges the card straight away, so this never says "nothing to pay today". */}
+            {freeUntil && <p className="mg-fine">Free until {freeUntil}. You pay only if you join.</p>}
             <button type="button" className="mg-text-btn" onClick={later}>Maybe later</button>
           </div>
         </DialogPrimitive.Content>
@@ -114,6 +116,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
 
   const locked = usePaywallLock();
   const endedLabel = useEndedLabel(paywalled);
+  const saved = useSaved(paywalled);
 
   // HelloMaal AI is locked everywhere, Settings included (AppShell leaves its
   // host out), so asking for it by button or ⌘/ brings up the offer instead.
@@ -168,7 +171,7 @@ export function MembershipGate({ children }: { children: ReactNode }) {
             <span className="mg-tile" aria-hidden="true"><Lock /></span>
             <p className="mg-eyebrow">{endedLabel}</p>
             <DialogPrimitive.Title className="mg-title">Join HelloMaal to keep going</DialogPrimitive.Title>
-            <p id="mg-pay-body" className="mg-body">Your accounts, goals and chats are saved. Join to pick up right where you left off.</p>
+            <p id="mg-pay-body" className="mg-body">{saved} Join to pick up right where you left off.</p>
             <Price p={p} />
             <div className="mg-actions">
               <a href={JOIN_URL} className="mg-btn mg-btn--block">Join today</a>
@@ -182,6 +185,27 @@ export function MembershipGate({ children }: { children: ReactNode }) {
       </DialogPrimitive.Root>
     </>
   );
+}
+
+/** "8 January", in Sydney time. */
+function dayMonth(iso: string | null): string | null {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  return d.toLocaleDateString("en-AU", { day: "numeric", month: "long", timeZone: "Australia/Sydney" });
+}
+
+/** "Your A$102,059 and 6 goals are saved.", from the member's own accounts and goals. */
+function useSaved(locked: boolean): string {
+  const hidden = usePrivacy();
+  const [saved, setSaved] = useState<{ netWorth: number | null; goals: number | null }>({ netWorth: null, goals: null });
+  useEffect(() => {
+    if (!locked) return;
+    let live = true;
+    // Loaded only once locked, so members in good standing never fetch this code.
+    void import("./saved").then((m) => m.loadSaved()).then((s) => { if (live) setSaved(s); }).catch(() => {});
+    return () => { live = false; };
+  }, [locked]);
+  return savedLine({ ...saved, hidden });
 }
 
 function Price({ p }: { p: ReturnType<typeof priceLine> }) {
