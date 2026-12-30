@@ -37,7 +37,7 @@ You can contribute to your spouse's super if they earn below $40,000. A tax offs
 
 ## First Home Super Saver Scheme (FHSS)
 
-Voluntary contributions (concessional or non-concessional) made into super can be withdrawn to help purchase a first home. Up to $15,000 per year and $50,000 total can be released under the FHSS. Withdrawn amounts are taxed at your marginal rate minus a 30% offset.
+Voluntary contributions (concessional or non-concessional) made into super can be withdrawn to help purchase a first home. Up to $15,000 per year and $50,000 total can be released under the FHSS. The before-tax (concessional) contributions and the earnings are taxed at your marginal rate minus a 30% offset. After-tax contributions are not taxed again.
 
 ## Downsizer Contributions
 
