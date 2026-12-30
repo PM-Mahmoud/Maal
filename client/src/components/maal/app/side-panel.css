@@ -67,4 +67,6 @@
 .pn-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .pn-body { animation: none; } .pn-chev { transition: none; } }
-@media print { .pn-body, .pn-body[hidden] { display: block !important; animation: none; } .pn-chev, .pn-side > .as-fold { display: none !important; } }
+/* Closed sections print too. In the base layer, because its own [hidden] rule is important and beats any rule outside it. */
+@layer base { @media print { .pn-body[hidden] { display: block !important; } } }
+@media print { .pn-body { animation: none; } .pn-chev, .pn-side > .as-fold { display: none !important; } }
