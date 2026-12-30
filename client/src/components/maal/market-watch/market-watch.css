@@ -121,7 +121,7 @@ a.mw-row-link:hover b { text-decoration: underline; text-underline-offset: 3px; 
 .mw-hd-title { margin: 0; font: 500 var(--mh-size-title)/1.2 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mw-hd-sub { margin: 2px 0 0; font-size: 15px; color: var(--mh-muted); }
 .mw-hd-star { margin-left: auto; }
-.mw-hd-price { margin: 0; font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.mw-hd-price { margin: 0; font: 500 var(--mh-size-figure)/1.1 var(--mh-num); color: var(--mh-ink); }
 .mw-hd-delta { margin: 4px 0 0; font-size: 15px; line-height: 20px; }
 .mw .mh-chart { margin-top: 12px; }
 .mw-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }

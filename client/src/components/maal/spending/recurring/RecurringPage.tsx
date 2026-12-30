@@ -442,7 +442,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 function NetRecurring({ net }: { net: ReturnType<typeof monthNet> }) {
   const bar = (a: number, b: number) => (b > 0 ? Math.min(100, (a / b) * 100) : 0);
   return (
-    <PanelSection id="recurring.net" title="Net recurring" short="Net" icon={Scale} figureInBody open
+    <PanelSection id="recurring.net" title="Net recurring" short="Balance" icon={Scale} figureInBody open
       figure={`${net.net < 0 ? "−" : "+"}${aud(Math.abs(net.net))}`}>
       <p className="rc-net-head">
         <span>Expected this month <span className="rc-tip" title="Expected recurring income minus expected recurring bills and subscriptions this month"><Info aria-hidden /><span className="sr-only">Expected recurring income minus expected recurring bills and subscriptions this month.</span></span></span>

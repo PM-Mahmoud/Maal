@@ -304,8 +304,6 @@ textarea:focus-visible {
   --hm-ease-out: cubic-bezier(.4, 0, 1, 1);
 }
 
-/* Big money figures: Lora Medium, tabular, −1% tracking (Number/XL, Number/L). */
-
 /* Liquid glass: only on layers that float over scrolling content (Ask bar,
    tab bar, nav, stuck top bar, menus, sheets, toasts). Never on cards,
    buttons, inputs or backgrounds. No reduced-transparency fallback: the

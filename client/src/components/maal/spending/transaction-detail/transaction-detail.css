@@ -1,7 +1,7 @@
 /* ============================================================
    Transaction detail & editing drawer (redesign session 2,
    HEL-96..103). v2 tokens from home.css (.mh-shell): white
-   drawer on a dim scrim, #E4E5E2 hairlines, Lora amount,
+   drawer on a dim scrim, #E4E5E2 hairlines, sans amount,
    Inter body, near-black primary buttons, monochrome icons.
    Phone (<=640px): a full-screen sheet. Prefix: .td-
    ============================================================ */
@@ -38,7 +38,7 @@
 
 /* Hero: amount + category chip */
 .td-hero { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 2px; text-align: center; }
-.td-amount { margin: 0; font-family: var(--mh-serif, Lora, Georgia, serif); font-size: var(--mh-size-figure); line-height: 1.1; letter-spacing: -.035em; }
+.td-amount { margin: 0; font-family: var(--mh-num); font-size: var(--mh-size-figure); line-height: 1.1; }
 .td-amount[data-in="true"] { color: var(--mh-good, #0B6B4C); }
 .td-cat-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 4px 8px 4px 4px; border: 0; border-radius: var(--mh-radius-control); background: var(--mh-chip, #F1F2EF); color: var(--mh-ink, #192C26); font: inherit; font-size: 15px; cursor: pointer; }
 .td-cat-chip:hover { background: var(--mh-hover, #EEF2EF); }

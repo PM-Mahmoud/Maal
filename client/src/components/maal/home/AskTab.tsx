@@ -117,7 +117,7 @@ function OverviewCard({ accountCount, name, profileComplete }: { accountCount: n
           <ChevronRight aria-hidden />
         </Link>
         <Link to="/app/settings/profile">
-          <span className="hp-stack"><span>Personal details</span><span className="hp-small hp-muted">{name || "Add your name"}</span></span>
+          <span className="hp-stack"><span>Profile</span><span className="hp-small hp-muted">{name || "Add your name"}</span></span>
           <ChevronRight aria-hidden />
         </Link>
       </div>

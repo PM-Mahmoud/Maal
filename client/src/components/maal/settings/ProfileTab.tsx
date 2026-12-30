@@ -149,7 +149,7 @@ export function ProfileTab() {
 
   return (
     <form className="st-body" style={{ marginTop: 0 }} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Card label="Personal details" labelId="st-personal">
+      <Card label="About you" labelId="st-personal">
         <div className="st-grid st-grid--3">
           <TextField label="Full legal name" value={form.legal_name} onChange={(v) => set("legal_name", v)}
             autoComplete="name" maxLength={120} error={errors.legal_name} />

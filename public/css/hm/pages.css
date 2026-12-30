@@ -121,7 +121,7 @@
 .sc-mark { stroke: var(--hs-line); stroke-width: 2.6; stroke-linecap: round; }
 .sc-mark.on { stroke: currentColor; }
 .sc-ring-num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.sc-ring-num b { font: 500 48px/52px var(--hs-serif); letter-spacing: -.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
+.sc-ring-num b { font: 500 48px/52px var(--hs-num); color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .sc-ring-num span { font-size: 13px; line-height: 18px; color: var(--hs-ink-2); margin-top: 12px; }
 .sc-summary-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 .sc-summary-copy p:not(.pp-eyebrow) { color: var(--hs-ink-2); }

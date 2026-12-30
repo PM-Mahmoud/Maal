@@ -138,7 +138,7 @@
 
 /* Summary */
 .zk-sum { display: flex; flex-direction: column; gap: 12px; }
-.zk-big { margin: 0; font-family: var(--mh-serif); font-weight: 500; font-size: var(--mh-size-figure); line-height: 1; letter-spacing: -.035em; color: var(--mh-ink); }
+.zk-big { margin: 0; font-family: var(--mh-num); font-weight: 500; font-size: var(--mh-size-figure); line-height: 1; color: var(--mh-ink); }
 .zk-sum-text { margin: 0; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .zk-sum-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--mh-muted); }
 .zk-bar-wrap { display: flex; flex-direction: column; gap: 4px; }
@@ -176,7 +176,7 @@
     -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); box-shadow: var(--mh-glass-menu-edge);
   }
   :root:not(.dark) .zk-float { border-color: var(--mh-line); }
-  .zk-float-amt { margin: 2px 0 0; font-family: var(--mh-serif); letter-spacing: -.035em; font-weight: 500; font-size: 20px; line-height: 26px; }
+  .zk-float-amt { margin: 2px 0 0; font-family: var(--mh-num); font-weight: 500; font-size: 20px; line-height: 26px; }
 }
 
 /* Dialogs: bg/elevated, 16px; sheet on phones */
@@ -248,7 +248,7 @@
 /* Past years */
 .zk-next { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .zk-next > div { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.zk-date-big { margin: 0; font-family: var(--mh-serif); font-weight: 500; font-size: 34px; line-height: 36px; letter-spacing: -.035em; }
+.zk-date-big { margin: 0; font-family: var(--mh-num); font-weight: 500; font-size: 34px; line-height: 36px; }
 .zk-chart { display: flex; align-items: flex-end; justify-content: space-around; gap: 16px; min-height: 210px; margin-top: 16px; padding-bottom: 4px; }
 .zk-col { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; max-width: 120px; }
 .zk-col-val { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }

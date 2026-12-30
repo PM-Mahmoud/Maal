@@ -63,15 +63,16 @@ html .mh-main .hp-table :is(th, td) { padding-inline: 0 12px; }
 /* Summary figures read as a line of numbers, not cells. */
 html .mh-main .sp-stats { gap: 12px 20px; overflow: visible; border-radius: 0; }
 html .mh-main .sp-stats > div { align-items: flex-start; padding: 0; text-align: left; }
-html .mh-main .sp-stats dd { font: 500 20px/28px var(--mh-serif); letter-spacing: -.035em; }
+html .mh-main .sp-stats dd { font: 500 20px/28px var(--mh-num); white-space: nowrap; }
+@media (max-width: 480px) { html .mh-main .sp-stats dd { font-size: 17px; } }
 
 /* Thin bars everywhere. */
 html .mh-shell :is(.hp-bar, .hp-bar--6, .sp-bar, .mh-bar) { height: 4px; }
 
-/* Figures: Lora with tight tracking and its own number widths (tabular Lora reads loose). */
-html .mh-shell :is(.iv-big, .so-gauge-amt) { font-weight: 500; font-variant-numeric: normal; letter-spacing: -.045em; }
-html .mh-main :is(.hp-num-xl, .sp-num-xl) { font: 500 var(--mh-size-figure)/1.1 var(--mh-serif); letter-spacing: -.05em; }
-html .mh-main .hp-num-l { font: 500 34px/40px var(--mh-serif); letter-spacing: -.04em; }
+/* Big figures: the number font with its own widths. Lists keep equal-width digits. */
+html .mh-shell :is(.iv-big, .so-gauge-amt) { font-weight: 500; font-variant-numeric: normal; }
+html .mh-main :is(.hp-num-xl, .sp-num-xl) { font: 500 var(--mh-size-figure)/1.1 var(--mh-num); }
+html .mh-main .hp-num-l { font: 500 34px/40px var(--mh-num); }
 
 /* In the page panel a card is only its body: PanelSection draws the title line. */
 html .mh-main .pn-body :is(.mh-card, .mh-card-body) { padding: 0; }

@@ -226,7 +226,7 @@ function TaxFolderCard() {
 function PlannerSide() {
   return (
     <>
-      <PanelSection id="planner.how" title="How it will work" short="How" icon={ListChecks} open>
+      <PanelSection id="planner.how" title="How it will work" short="Steps" icon={ListChecks} open>
         <Steps items={HOW} large />
       </PanelSection>
       <PanelSection id="planner.goals" title="Get your goals ready" short="Goals" icon={Target} open>

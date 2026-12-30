@@ -15,6 +15,7 @@ body.adm {
   --warn: #8A4B0F; --warn-soft: #FBEFE2;
   --c0: #BFC7C2; --c1: #00805C; --c2: #C07A10; --c3: #4373C4; --grid: #EDEFEB;
   --serif: 'Lora', Georgia, 'Times New Roman', serif;
+  --num: 'Instrument Sans', system-ui, sans-serif;
   --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
   font-family: var(--sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
@@ -61,7 +62,7 @@ body.adm .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(
 body.adm .stat { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--hair); border-radius: 14px; padding: 18px 20px; color: var(--fg); text-decoration: none; }
 body.adm a.stat:hover { border-color: var(--hair-strong); }
 body.adm .stat-label { font-size: 14px; color: var(--fg-muted); }
-body.adm .stat-val { font-family: var(--serif); font-size: 32px; font-weight: 500; line-height: 40px; margin-top: 4px; }
+body.adm .stat-val { font-family: var(--num); font-size: 32px; font-weight: 500; line-height: 40px; margin-top: 4px; }
 body.adm .stat-note { font-size: 13px; line-height: 18px; color: var(--fg-muted); min-height: 18px; }
 body.adm .stat-note.up { color: var(--good); }
 body.adm .stat-note.down { color: var(--bad); }
