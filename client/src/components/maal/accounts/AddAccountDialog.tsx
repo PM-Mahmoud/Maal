@@ -3,7 +3,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  Award, Banknote, Car, ChartLine, ChevronLeft, ChevronRight, Gem, HandCoins, House, Landmark, PiggyBank, Plus,
+  Award, Banknote, Car, ChartLine, ChevronLeft, ChevronRight, Gem, HandCoins, House, Landmark, Lock, PiggyBank, Plus,
   Search, Sprout, Umbrella, Upload, X, type LucideIcon,
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
@@ -79,9 +79,9 @@ const FORM_COPY: Record<ManualKind, { title: string; name: string; amount: strin
 };
 
 const SOON_COPY = {
-  bank: { title: "Bank connections are coming soon", text: "HelloMaal is working towards read-only bank connections through an accredited data recipient. For now, add this account by hand and update its balance when you like.", cta: "Add a bank account manually", kind: "bank" as ManualKind },
-  super: { title: "Super connections are coming soon", text: "Linking super funds isn’t available yet. Add your fund by hand for now and update the balance from your fund’s statement or app.", cta: "Add super manually", kind: "super" as ManualKind },
-  investment: { title: "Investment connections are coming soon", text: "Linking brokers isn’t available yet. Add your shares, ETFs or crypto by hand for now.", cta: "Add investments manually", kind: "shares" as ManualKind },
+  bank: { title: "Bank connections are coming", text: "Add it by hand for now.", cta: "Add a bank account manually", kind: "bank" as ManualKind },
+  super: { title: "Super connections are coming", text: "Add it by hand for now.", cta: "Add super manually", kind: "super" as ManualKind },
+  investment: { title: "Broker connections are coming", text: "Add it by hand for now.", cta: "Add investments manually", kind: "shares" as ManualKind },
 };
 
 /** The Add account dialog. Mounted once in the app shell (AddAccountHost). */
@@ -150,6 +150,7 @@ function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank
   }, [query]);
   return (
     <>
+      <p className="ac-trust"><Lock aria-hidden />Read-only. HelloMaal can’t move your money.</p>
       <label className="ac-search">
         <Search aria-hidden />
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search banks, super funds and brokers"
@@ -213,7 +214,7 @@ function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank
         </>
       )}
       <p className="ac-foot">
-        {canConnectBank ? "Bank connections are read-only, through an accredited data recipient." : "Bank connections are coming soon. They’ll be read-only, through an accredited data recipient."}
+        {canConnectBank ? "Bank connections go through an accredited data recipient." : "Bank connections are coming, through an accredited data recipient."}
       </p>
     </>
   );
@@ -226,7 +227,6 @@ function SoonStep({ step, go }: { step: Extract<Step, { id: "soon" }>; go: (s: S
       {step.institution
         ? <InstitutionLogo name={step.institution} size={48} />
         : <span className="ac-lead-icon ac-lead-icon--lg">{step.what === "super" ? <Sprout aria-hidden /> : step.what === "investment" ? <ChartLine aria-hidden /> : <Landmark aria-hidden />}</span>}
-      <span className="ac-soon-badge">Coming soon</span>
       <h3 className="ac-soon-title">{c.title}</h3>
       <p className="ac-soon-text">{c.text}</p>
       <button type="button" className="ac-btn ac-btn--block" onClick={() => go({ id: "form", kind: c.kind, institution: step.institution })}>

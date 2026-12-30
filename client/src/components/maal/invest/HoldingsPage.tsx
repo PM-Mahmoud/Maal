@@ -4,7 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown, ChevronLeft, ChevronRight, Download, EllipsisVertical, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/maal/settings/ui";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { AskItem } from "@/components/maal/home/HomeCard";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
@@ -200,13 +200,13 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search holdings" />
               </label>
               <span className="iv-tool-end">
-              <AskSparkButton label="Ask HelloMaal about your holdings"
-                question="How are my holdings performing, and how concentrated is my portfolio across them?" />
               {/* Not modal: a modal menu that opens a pop-up leaves the page unclickable after it closes. */}
               <Menu.Root modal={false}>
                 <Menu.Trigger className="hp-iconbtn iv-kebab" aria-label="More actions"><EllipsisVertical aria-hidden /></Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Content align="end" sideOffset={6} className="mh iv-menu">
+                    <AskItem className="iv-menu-item"
+                      question="How are my holdings performing, and how concentrated is my portfolio across them?" />
                     <Menu.Item className="iv-menu-item" onSelect={() => setAdding(true)}><Plus aria-hidden />Add holding</Menu.Item>
                     <Menu.Item className="iv-menu-item" disabled={!hasManual} onSelect={() => setEditMode(true)}><Pencil aria-hidden />Edit holdings</Menu.Item>
                     <Menu.Item className="iv-menu-item" disabled={!sorted.length} onSelect={downloadCsv}><Download aria-hidden />Download CSV</Menu.Item>

@@ -6,7 +6,7 @@
    ============================================================ */
 
 /* Native select dressed as an outline button ("vs November"). */
-.so-select { position: relative; display: inline-flex; align-items: center; color: var(--mh-ink); font-size: 14px; }
+.so-select { position: relative; display: inline-flex; align-items: center; color: var(--mh-ink); font-size: 15px; }
 .so-select select {
   appearance: none; height: 36px; padding: 0 32px 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control);
   background: var(--mh-card); color: inherit; font: inherit; cursor: pointer;
@@ -20,7 +20,7 @@
 .so-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 4px 0 0; font-size: 13px; color: var(--mh-muted); }
 .so-legend > span { display: inline-flex; align-items: center; gap: 4px; }
 .so-dot { width: 8px; height: 8px; border-radius: var(--mh-radius-control); background: var(--mh-accent); }
-.so-usual { margin: 2px 0 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
+.so-usual { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .so-usual[data-tone="good"] { color: var(--mh-good); }
 .so-dash-key { width: 12px; border-top: 1.5px dashed var(--mh-muted); }
 .so-chart { margin: 16px 0 0; position: relative; }
@@ -73,9 +73,9 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-due { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; min-width: 0; }
 .so-due-amt { font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--mh-ink); }
 .so-due-amt[data-in="true"] { color: var(--mh-good); }
-.so-due-more { font-size: 11px; color: var(--mh-muted); }
+.so-due-more { font-size: 12px; color: var(--mh-muted); }
 .so-week-empty { width: min(280px, 82%); line-height: 1.5; }
-@container (max-width: 340px) { .so-due-amt { font-size: 10.5px; letter-spacing: -.02em; } .so-week-head span { font-size: 11px; } }
+@container (max-width: 340px) { .so-due-amt { font-size: 12px; letter-spacing: -.02em; } .so-week-head span { font-size: 12px; } }
 
 /* ---------- Category breakdown ---------- */
 .so-cat .mh-card-body { padding-top: 16px; }
@@ -85,7 +85,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-map li { position: absolute; padding: 1px; container-type: size; }
 .so-block {
   display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; width: 100%; height: 100%; padding: 8px 12px; border: 0;
-  background: color-mix(in oklab, var(--cat, var(--mh-muted)) 30%, var(--mh-bg)); color: var(--mh-ink); font: 400 14px/18px var(--mh-sans); text-align: left; cursor: pointer;
+  background: color-mix(in oklab, var(--cat, var(--mh-muted)) 30%, var(--mh-bg)); color: var(--mh-ink); font: 400 15px/18px var(--mh-sans); text-align: left; cursor: pointer;
   transition: background var(--mh-dur-fast) var(--mh-ease-in), opacity var(--mh-dur-fast) var(--mh-ease-in);
 }
 .so-block:hover, .so-block[aria-pressed="true"] { background: color-mix(in oklab, var(--cat, var(--mh-muted)) 42%, var(--mh-bg)); }
@@ -97,7 +97,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 @container (max-height: 84px) { .so-block-name { -webkit-line-clamp: 1; } }
 @container (max-height: 62px) { .so-block { padding-block: 4px; font-size: 13px; line-height: 16px; } .so-block-amt { font-size: 15px; line-height: 18px; } }
 @container (max-height: 40px) { .so-block { flex-direction: row; align-items: center; gap: 4px; } .so-block-name { min-width: 0; } }
-.so-crumbs { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
+.so-crumbs { display: flex; align-items: center; gap: 4px; margin: 0 0 8px; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .so-crumbs button { margin: 0; padding: 12px 0; border: 0; background: none; color: var(--mh-accent); font: inherit; cursor: pointer; }
 .so-crumbs b { font-weight: 600; color: var(--mh-ink); }
 .so-crumbs button:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-control); }
@@ -121,7 +121,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-brow-bar .mh-bar { height: 4px; }
 .so-brow .mh-bar > i[data-over="true"] { background: var(--mh-bad); }
 .so-center { text-align: center; }
-.so-edit { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+.so-edit { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; }
 .so-gauge-wrap { position: relative; width: 220px; margin: 0 auto; }
 .so-gauge { display: block; width: 100%; height: auto; }
 .so-gauge-track { fill: none; stroke: var(--mh-chip); stroke-width: 14; stroke-linecap: round; }
@@ -129,7 +129,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 .so-gauge-fill[data-over="true"] { stroke: var(--mh-bad); }
 .so-gauge-text { position: absolute; inset: 30% 0 auto; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .so-gauge-pct { font-size: 13px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
-.so-gauge-amt { font: 500 30px/36px var(--mh-serif); letter-spacing: -.035em; }
+.so-gauge-amt { font: 500 34px/36px var(--mh-serif); letter-spacing: -.035em; }
 .so-gauge-sub { font-size: 13px; color: var(--mh-muted); }
 .so-budget-empty { text-align: center; display: grid; justify-items: center; gap: 4px; }
 .so-budget-empty .so-gauge { width: 200px; margin-top: 8px; }
@@ -142,7 +142,7 @@ html[data-privacy="on"] .so-area, html[data-privacy="on"] .so-end { display: non
 
 /* ---------- By month ---------- */
 .so-month-sum { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-top: 24px; }
-.so-month-sum > p { margin: 0; font-size: 14px; line-height: 20px; color: var(--mh-muted); }
+.so-month-sum > p { margin: 0; font-size: 15px; line-height: 20px; color: var(--mh-muted); }
 .so-month-sum .sp-stats { flex: 0 1 440px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 
 /* ---------- Categories, full width ---------- */

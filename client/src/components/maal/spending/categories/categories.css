@@ -17,7 +17,7 @@
 /* Category breakdown */
 .ct-cat .bd-donut { position: relative; width: 196px; height: 196px; margin: 4px auto 20px; }
 .sp .bd-donut-track { stroke: var(--mh-chip); }
-.sp .bd-donut-amt { font: 500 32px/36px var(--mh-serif); letter-spacing: -.035em; }
+.sp .bd-donut-amt { font: 500 34px/36px var(--mh-serif); letter-spacing: -.035em; }
 .sp .bd-donut-sub { font-size: 13px; color: var(--mh-muted); }
 .ct-table td { height: 56px; }
 .ct-name { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; }
@@ -34,7 +34,7 @@
 
 /* Change pill in tables: 7% tint, 10px radius; spending up is bad. */
 .sp .bd-chg { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 4px; border-radius: var(--mh-radius-control); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mh-muted); background: var(--mh-chip); }
-.sp .bd-chg svg { width: 13px; height: 13px; }
+.sp .bd-chg svg { width: 14px; height: 14px; }
 .sp .bd-chg[data-tone="up"] { color: var(--mh-bad); background: color-mix(in srgb, var(--mh-bad) 8%, transparent); }
 .sp .bd-chg[data-tone="down"] { color: var(--mh-good); background: color-mix(in srgb, var(--mh-good) 8%, transparent); }
 

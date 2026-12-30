@@ -5,7 +5,7 @@ import { monthSpending, monthToDateComparison } from "../../../../../shared/home
 import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { usualMonth } from "../../../../../shared/usual-month.mjs";
 import { monthlyCashFlow } from "../../../../../shared/spending-overview.mjs";
-import { AskSparkButton, HomeCard } from "./HomeCard";
+import { AskMenu, HomeCard } from "./HomeCard";
 import { MonthBars, monthBarLabel, monthBarName } from "./MonthBars";
 import type { Txn } from "./useHomeData";
 import { aud } from "./format";
@@ -56,7 +56,7 @@ export function SpendingCard({ transactions, excluded, loading, error }: {
 
   return (
     <HomeCard label={`Spent in ${shownName}`} to="/app/spending" labelId="hp-spend-label"
-      actions={<AskSparkButton label="Ask HelloMaal about your spending" question={`Where did my money go in ${shownName}? Anything unusual?`}
+      actions={<AskMenu about="your spending" question={`Where did my money go in ${shownName}? Anything unusual?`}
         context={!loading && !error && transactions.length ? {
           label: `Spent in ${shownName}`,
           value: aud(past ? past.expenses : total),

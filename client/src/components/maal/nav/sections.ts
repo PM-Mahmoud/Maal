@@ -11,7 +11,7 @@
 // ComingSoonPage (components/maal/coming-soon).
 
 import {
-  House, ArrowLeftRight, ChartPie, ChartColumn, Binoculars, Gauge, Target, HeartPulse,
+  House, Sprout, ChartPie, ChartColumn, Binoculars, Gauge, Target, HeartPulse,
   ScrollText, Receipt, NotebookPen, HandCoins, Archive, Wallet, 
   Sparkles, type LucideIcon,
 } from "lucide-react";
@@ -24,7 +24,7 @@ export type Area = { key: string; label: string; to: string; pages: SubPage[]; i
 export const TRACK: Area[] = [
   { key: "home", label: "Home", to: "/app", icon: House, pages: [] },
   {
-    key: "spending", label: "Spending", to: "/app/spending", icon: ArrowLeftRight,
+    key: "spending", label: "Spending", to: "/app/spending", icon: Wallet,
     pages: [
       // Session 2 (Spending) tab set. Cash and Debts moved to Invest.
       // Stage 3 Spending (Figma 167:14312): six tabs in this order.
@@ -96,7 +96,7 @@ export const SIDEBAR: NavItem[][] = [
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
   ],
   [
-    { key: "income-fund", label: "Income fund", icon: HandCoins, to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
+    { key: "income-fund", label: "Income fund", icon: Sprout, to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
     { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
     { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
     { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
@@ -117,7 +117,7 @@ const byKey = (k: string) => SIDEBAR.flat().find((i) => i.key === k)!;
 /** Mobile bottom tab bar (Figma 93:238): four destinations, then More. */
 export const MOBILE_TABS: { key: string; label: string; icon: LucideIcon; to: string; area?: string; prefix?: string }[] = [
   { key: "home", label: "Home", icon: House, to: "/app", area: "home" },
-  { key: "spending", label: "Spending", icon: ArrowLeftRight, to: "/app/spending", area: "spending" },
+  { key: "spending", label: "Spending", icon: Wallet, to: "/app/spending", area: "spending" },
   { key: "invest", label: "Invest", icon: ChartPie, to: "/app/invest", area: "invest" },
   { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", prefix: "/app/advisor" },
 ];

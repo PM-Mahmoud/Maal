@@ -13,10 +13,10 @@ const path = require('path');
 const MAAL = path.resolve(__dirname, '..', 'client', 'src', 'components', 'maal');
 const read = (rel) => fs.readFileSync(path.join(MAAL, rel), 'utf8');
 
-test('Holdings toolbar has an Ask spark button with a holdings question', () => {
+test('Holdings menu has Ask about this with a holdings question', () => {
   const src = read('invest/HoldingsPage.tsx');
-  assert.match(src, /import \{ AskSparkButton \} from "@\/components\/maal\/home\/HomeCard"/);
-  assert.match(src, /<AskSparkButton label="Ask HelloMaal about your holdings"\s+question="[^"]*holdings[^"]*"/);
+  assert.match(src, /import \{ AskItem \} from "@\/components\/maal\/home\/HomeCard"/);
+  assert.match(src, /<AskItem className="iv-menu-item"\s+question="[^"]*holdings[^"]*"/);
 });
 
 test('Goals header asks HelloMaal AI about the goals', () => {
@@ -28,5 +28,6 @@ test('Goals header asks HelloMaal AI about the goals', () => {
 test('Forecast summary and comparison ask HelloMaal AI about the forecast', () => {
   const src = read('forecast/Sections.tsx');
   assert.match(src, /openAdvisorPopup\(\{ question: `Explain my forecast/);
-  assert.match(src, /openAdvisorPopup\(\{ question: `Compare my forecast scenarios/);
+  assert.match(src, /const question = `Compare my forecast scenarios/);
+  assert.match(src, /<AskMenu about="your scenarios" question=\{question\} \/>/);
 });

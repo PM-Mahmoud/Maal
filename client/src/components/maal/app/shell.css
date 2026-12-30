@@ -35,7 +35,7 @@
 }
 .as-fold::after { content: ""; position: absolute; inset: -2px; }
 .as-fold:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); color: var(--mh-ink); }
-.as-fold svg { width: 21px; height: 21px; stroke-width: 1.6; }
+.as-fold svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .as-fold--left { position: absolute; right: 10px; top: 18px; }
 .as-side[data-collapsed="true"] .as-brand { padding-bottom: 54px; }
 .as-side[data-collapsed="true"] .as-fold--left { right: auto; left: 18px; top: 60px; }
@@ -109,7 +109,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .as-ask-send:hover { background: var(--mh-btn-pressed); }
-.as-ask-send svg { width: 17px; height: 17px; }
+.as-ask-send svg { width: 18px; height: 18px; }
 .as-ask-icon {
   display: none; place-items: center; width: 48px; height: 48px; border-radius: var(--mh-radius-control); cursor: pointer; border: 0;
   background: var(--mh-glass-bar); color: var(--mh-accent); box-shadow: var(--mh-glass-bar-rim), var(--mh-glass-bar-lift);
@@ -123,7 +123,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-top { display: contents; }
 .as-title {
   margin: 0; padding: clamp(16px, 1rem + 1vw, 24px) var(--mh-gutter) 0; font-family: var(--mh-sans); font-weight: 600;
-  font-size: clamp(25px, 1vw + 16px, 30px); line-height: 40px; letter-spacing: -.03em; color: var(--mh-ink);
+  font-size: var(--mh-size-title); line-height: 40px; letter-spacing: -.03em; color: var(--mh-ink);
 }
 .as-dock {
   position: sticky; top: 12px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -216,7 +216,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-tab[data-active="true"] { background: var(--mh-tab-on); }
 /* Room under the page for the floating bar. */
 @media (max-width: 767.98px) {
-  .as-shell-body { padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .as-shell-body { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
   .as-title { padding-top: 0; }
   /* The mobile top bar has the actions; the tabs scroll away with the title. */
   .as-dock { position: static; margin: 12px 0 16px; }
@@ -249,7 +249,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter); border: 0; color: var(--mh-ink); outline: none; box-shadow: var(--mh-glass-panel-edge);
 }
 .as-grabber { display: block; width: 36px; height: 4px; margin: 4px auto 12px; border-radius: var(--mh-radius-control); background: var(--mh-line-strong); }
-.as-sheet-title { font-family: var(--mh-sans); margin: 0 0 12px; font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -.006em; }
+.as-sheet-title { font-family: var(--mh-sans); margin: 0 0 12px; font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.006em; }
 .as-dialog {
   position: fixed; left: 50%; top: 50%; z-index: 50; transform: translate(-50%, -50%);
   width: min(calc(100vw - 32px), 460px); max-height: 90vh; overflow-y: auto;
@@ -297,7 +297,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 /* Unread notifications: beside Notifications in the menu, and on the gear. */
 .as-count {
   display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: var(--mh-radius-cell);
-  background: var(--mh-btn); color: var(--mh-btn-ink); font-size: 11px; line-height: 18px; font-weight: 600;
+  background: var(--mh-btn); color: var(--mh-btn-ink); font-size: 12px; line-height: 18px; font-weight: 600;
 }
 .as-mrow > .as-count { flex: none; min-width: 18px; }
 .as-count--on { position: absolute; top: 1px; right: 0; pointer-events: none; }
@@ -318,7 +318,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
   display: flex; align-items: center; justify-content: center; gap: 4px; height: 36px; border: 0; cursor: pointer;
   border-radius: var(--mh-radius-nested); background: transparent; color: var(--mh-muted); font: inherit; font-size: 13px;
 }
-.as-seg button svg { width: 15px; height: 15px; }
+.as-seg button svg { width: 16px; height: 16px; }
 .as-logout {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; margin-top: 20px; padding: 8px 12px;
   border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); background: transparent;
@@ -337,17 +337,17 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-tile {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; min-height: 84px;
   padding: 12px; border-radius: var(--mh-radius-sm); border: 1px solid var(--mh-line); background: var(--mh-card);
-  color: var(--mh-ink); text-decoration: none; font-size: 14px; line-height: 18px;
+  color: var(--mh-ink); text-decoration: none; font-size: 15px; line-height: 18px;
 }
 a.as-tile:hover { background: var(--mh-hover); }
 .as-tile[data-active="true"] { background: var(--mh-badge); outline: 1.5px solid var(--mh-ink); outline-offset: -1.5px; }
 .as-tile-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
 .as-tile-top svg { width: 20px; height: 20px; color: var(--mh-accent); stroke-width: 1.75; }
-.as-tile .as-tag { height: 20px; padding: 0 4px; font-size: 11px; }
+.as-tile .as-tag { height: 20px; padding: 0 4px; font-size: 12px; }
 
 /* ---------- Dialog content (HelloMaal AI dialogs) ---------- */
 .as-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 20px 0; }
-.as-dtitle { font-family: var(--mh-sans); margin: 0; font-family: var(--mh-sans); font-size: 19px; line-height: 24px; font-weight: 600; letter-spacing: -.006em; color: var(--mh-ink); }
+.as-dtitle { font-family: var(--mh-sans); margin: 0; font-family: var(--mh-sans); font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.006em; color: var(--mh-ink); }
 .as-dclose {
   display: grid; place-items: center; width: 36px; height: 36px; margin: 0 calc(-1 * var(--mh-bleed)) 0 0; flex-shrink: 0;
   border: 0; border-radius: var(--mh-radius-control); background: transparent; color: var(--mh-muted); cursor: pointer;

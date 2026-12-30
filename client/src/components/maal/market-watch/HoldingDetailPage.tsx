@@ -4,7 +4,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Briefcase, Building2, ChartNoAxesColumn } from "lucide-react";
 import { AreaChart } from "@/components/maal/AreaChart";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, signedCents } from "@/components/maal/home/format";
 import { RANGES, ago, currencyPrefix, day, getHistory, getHolding, isCoin, mwKeys, pct, price, tone, type Range } from "./api";
 import { AssetLogo } from "@/components/maal/AssetLogo";
@@ -121,7 +121,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
             </>
           )}>
               <HomeCard label="Price" labelId="mw-price-label"
-                actions={<AskSparkButton label={`Ask HelloMaal about ${ticker}`} question={`${coin ? `Explain what ${d?.profile?.name || ticker} (${ticker}), the cryptocurrency, is and what usually moves its price.` : `Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price.`} General information only, from an Australian investor's point of view.`} />}>
+                actions={<AskMenu about={`${ticker}`} question={`${coin ? `Explain what ${d?.profile?.name || ticker} (${ticker}), the cryptocurrency, is and what usually moves its price.` : `Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price.`} General information only, from an Australian investor's point of view.`} />}>
                 {h.isLoading ? <Skel h={40} w="40%" /> : d?.quote ? (
                   <>
                     <p className="mw-hd-price">{price(d.quote.price, currency)}</p>

@@ -47,14 +47,14 @@ export interface ConnectAccountsFlowProps {
 type Step = "intro" | "manual" | "manual-form";
 
 const MANUAL_TILES: { kind: ManualKind; label: string; icon: ReactNode }[] = [
-  { kind: "bank", label: "Bank account", icon: <Landmark className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "cash", label: "Cash", icon: <Banknote className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "super", label: "Super", icon: <Building2 className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "property", label: "Property", icon: <Home className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "vehicle", label: "Vehicles", icon: <Car className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "valuables", label: "Valuables", icon: <Gem className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "debt", label: "Unpaid debt", icon: <ArrowDownRight className="size-[18px]" strokeWidth={1.5} /> },
-  { kind: "other", label: "Other", icon: <ArrowUpRight className="size-[18px]" strokeWidth={1.5} /> },
+  { kind: "bank", label: "Bank account", icon: <Landmark className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "cash", label: "Cash", icon: <Banknote className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "super", label: "Super", icon: <Building2 className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "property", label: "Property", icon: <Home className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "vehicle", label: "Vehicles", icon: <Car className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "valuables", label: "Valuables", icon: <Gem className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "debt", label: "Unpaid debt", icon: <ArrowDownRight className="size-[18px]" strokeWidth={1.75} /> },
+  { kind: "other", label: "Other", icon: <ArrowUpRight className="size-[18px]" strokeWidth={1.75} /> },
 ];
 
 const MANUAL_HEADINGS: Record<ManualKind, { label: string; name: string; amount: string; placeholder: string }> = {
@@ -91,12 +91,12 @@ function Dialog({
           <div className="cx-dhead">
             {onBack && (
               <button type="button" className="cx-icon-btn" onClick={onBack} aria-label="Back">
-                <ChevronLeft className="size-5" strokeWidth={1.5} />
+                <ChevronLeft className="size-5" strokeWidth={1.75} />
               </button>
             )}
             <span className="cx-dlabel" style={onBack ? undefined : { paddingLeft: 8 }}>{label}</span>
             <button type="button" className="cx-icon-btn cx-close" onClick={onClose} aria-label="Close">
-              <X className="size-5" strokeWidth={1.5} />
+              <X className="size-5" strokeWidth={1.75} />
             </button>
           </div>
         ) : null}
@@ -141,7 +141,7 @@ export function ConnectAccountsFlow({
         <p className="cx-sub" style={{ marginBottom: 16 }}>{COMING_SOON}. {COMING_SOON_SUB}</p>
         <div className="cx-manual-grid">
           <a className="cx-mtile is-wide" href="/app/transactions?import=statement" style={{ textDecoration: "none" }}>
-            <span className="cx-micon"><FileUp className="size-[18px]" strokeWidth={1.5} /></span>
+            <span className="cx-micon"><FileUp className="size-[18px]" strokeWidth={1.75} /></span>
             <span className="cx-mtile-title">Upload a bank statement (.csv)</span>
           </a>
           {MANUAL_TILES.map((t) => (

@@ -1,5 +1,5 @@
 import { Receipt, Umbrella } from "lucide-react";
-import { AskSparkButton, HomeCard } from "./HomeCard";
+import { AskMenu, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import type { HomeEstimates } from "./useHomeData";
 
@@ -24,7 +24,7 @@ export function HomeInsights({ estimates, loading, error }: {
     <div className="hp-pair">
       <div className="hp-pair-in">
         <HomeCard label="Cash runway" icon={Umbrella} to="/app/forecast" labelId="hp-runway-label"
-          actions={<AskSparkButton label="Ask HelloMaal about your cash runway" question="How long would my cash last if my income stopped, and how could I stretch it?" />}>
+          actions={<AskMenu about="your cash runway" question="How long would my cash last if my income stopped, and how could I stretch it?" />}>
           {error ? (
             <p className="hp-muted m-0">Cash runway couldn’t load.</p>
           ) : loading ? (
@@ -39,7 +39,7 @@ export function HomeInsights({ estimates, loading, error }: {
           )}
         </HomeCard>
         <HomeCard label="Tax estimate" icon={Receipt} labelId="hp-tax-label"
-          actions={<AskSparkButton label="Ask HelloMaal about your tax" question="Explain my estimated tax for this financial year and what affects it." />}>
+          actions={<AskMenu about="your tax" question="Explain my estimated tax for this financial year and what affects it." />}>
           {error ? (
             <p className="hp-muted m-0">Tax impact couldn’t load.</p>
           ) : loading ? (

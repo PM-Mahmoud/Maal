@@ -12,7 +12,7 @@ import {
 } from "../../../../../shared/zakat.mjs";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { AskMenu } from "@/components/maal/home/HomeCard";
 import { Explain, Why } from "@/components/maal/MoreText";
 import { supabaseAuth } from "@/integrations/api";
 import { zakatDraftKey } from "@/lib/advisor-drafts.mjs";
@@ -153,7 +153,7 @@ function ZakatCalculator({ memberId }: { memberId: string }) {
         <PanelLayout label="Zakat due" className="zk-layout" panel={(
           <PanelSection id="zakat.due" title="Zakat due" short="Zakat" icon={HandCoins} open
             figure={r.status === "above" ? aud(r.dueCents) : r.status === "below" || r.status === "empty" ? aud(0) : "—"}
-            actions={<AskSparkButton label="Ask HelloMaal about zakat" question="How does zakat work on super, shares, crypto and gold in Australia?" />}>
+            actions={<AskMenu about="zakat" question="How does zakat work on super, shares, crypto and gold in Australia?" />}>
             <Summary r={r} s={s} onSave={() => setDialog("save")} onReset={reset} onHow={() => setDialog("how")} inPanel />
           </PanelSection>
         )}>

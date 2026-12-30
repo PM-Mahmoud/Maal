@@ -38,7 +38,7 @@ export function RulesModal({ onClose, onApplied }: { onClose: () => void; onAppl
         <div role="dialog" aria-modal="true" aria-label="Transaction rules"
           className="w-full max-w-xl rounded-[var(--mh-radius-panel)] [background:var(--mh-glass-panel)] [backdrop-filter:var(--mh-glass-panel-filter)] shadow-[var(--mh-glass-panel-edge)] p-6 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-[Lora,Georgia,serif] text-[22px] font-normal leading-tight">Transaction rules</h3>
+            <h3 className="font-[Lora,Georgia,serif] text-[20px] font-normal leading-tight">Transaction rules</h3>
             <button onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-[var(--mh-chip)]"><X className="size-4" /></button>
           </div>
           <p className="text-[12px] text-muted-foreground mb-4">
@@ -50,7 +50,7 @@ export function RulesModal({ onClose, onApplied }: { onClose: () => void; onAppl
           ) : (
             <ul className="space-y-1.5 mb-4">
               {rules.map((r) => (
-                <li key={r.id} className="flex items-start gap-2 text-[12.5px] px-3 py-2 rounded-[var(--mh-radius-tile)] border border-border">
+                <li key={r.id} className="flex items-start gap-2 text-[13px] px-3 py-2 rounded-[var(--mh-radius-tile)] border border-border">
                   <span className="flex-1 min-w-0">
                     <span className="block font-medium">{describeRule(r)}</span>
                     <span className="mt-0.5 inline-flex items-center gap-1 text-muted-foreground">

@@ -4,7 +4,7 @@ import { ArrowLeftRight, EyeOff, Repeat } from "lucide-react";
 import {
   countsAsSpend, groupOf, isIncome, isoDay, projectRecurring, twoWeekWindow,
 } from "../../../../../../shared/spending-overview.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { iconForGroup } from "./categoryIcons";
@@ -68,7 +68,7 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
   return (
     <HomeCard label="Latest" icon={ArrowLeftRight} to="/app/transactions" labelId="so-latest-label" bodyClassName="so-list-body"
       fold={{ id: "spend-latest", short: "Latest", open: true }}
-      actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}>
+      actions={<AskMenu about="your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}>
       {loading ? (
         <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
       ) : error ? (
@@ -106,7 +106,7 @@ export function UpcomingCard({ recurring, loading, error, today }: {
   return (
     <HomeCard label="Recurring" icon={Repeat} to="/app/spending/recurring" labelId="so-upcoming-label" className="so-upcoming"
       fold={{ id: "spend-upcoming", short: "Recurring" }}
-      actions={<AskSparkButton label="Ask HelloMaal about upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
+      actions={<AskMenu about="upcoming bills" question="What bills and subscriptions do I have coming up in the next two weeks, and can I afford them comfortably?" />}>
       {loading ? <div className="mh-skel" style={{ height: 220 }} /> : (
         <div className="so-week-wrap">
           <div className="so-week" role="table" aria-label="This week and next">

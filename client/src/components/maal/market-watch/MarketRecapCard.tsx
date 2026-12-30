@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { briefKeys, getMarketBrief } from "@/components/maal/briefs/api";
 import { Sparkles } from "lucide-react";
 import { ago } from "./api";
@@ -17,7 +17,7 @@ export function MarketRecapCard() {
 
   return (
     <HomeCard label="Market recap" icon={Sparkles} labelId="iv-recap-label" className="iv-recap" fold={{ id: "market-recap", short: "Recap" }}
-      actions={<AskSparkButton label="Ask HelloMaal about today’s market" question="What moved the Australian share market today, and how might it relate to my holdings?" />}>
+      actions={<AskMenu about="today’s market" question="What moved the Australian share market today, and how might it relate to my holdings?" />}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 8 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>
       ) : q.isError || !b ? (

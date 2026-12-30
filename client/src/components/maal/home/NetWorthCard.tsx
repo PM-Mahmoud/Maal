@@ -16,7 +16,7 @@ import { useDockedFigure } from "../app/DockFigure";
 import { openAddAccount } from "../accounts/api";
 import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
-import { AskSparkButton } from "./HomeCard";
+import { AskItem } from "./HomeCard";
 import { aud, signedWhole } from "./format";
 import {
   setAccountFilter, setGraphHidden, setIncludeInvestments, setPrivacy, setStartDate, setWhose,
@@ -157,7 +157,7 @@ export function NetWorthCard({
                     title="Group by type" onClick={() => onViewChange("type")}><LayoutGrid aria-hidden /></button>
                 </div>
               )}
-              <DropdownMenu.Root open={menuOpen} onOpenChange={setMenuOpen}>
+              <DropdownMenu.Root modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
                 <DropdownMenu.Trigger asChild>
                   <button type="button" className="mh-dots" aria-label="Net worth options">
                     <MoreVertical aria-hidden />
@@ -165,6 +165,12 @@ export function NetWorthCard({
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
                   <DropdownMenu.Content align="end" sideOffset={8} className="mh mh-menu hp-menu">
+                    <AskItem question={`Explain how my ${modeLabel.toLowerCase()} has changed recently and what's driving it.`}
+                      context={hasAccounts ? {
+                  label: modeLabel,
+                  value: `${minus}${aud(Math.abs(headline))}`,
+                  note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range, visible)}` : undefined,
+                } : undefined} />
                     <DropdownMenu.Item className="mh-menu-item" onSelect={() => openAddAccount()}>
                       <Plus aria-hidden /> Add accounts
                     </DropdownMenu.Item>
@@ -198,13 +204,6 @@ export function NetWorthCard({
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
-              <AskSparkButton label={`Ask HelloMaal about ${modeLabel.toLowerCase()}`}
-                question={`Explain how my ${modeLabel.toLowerCase()} has changed recently and what's driving it.`}
-                context={hasAccounts ? {
-                  label: modeLabel,
-                  value: `${minus}${aud(Math.abs(headline))}`,
-                  note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range, visible)}` : undefined,
-                } : undefined} />
             </div>
           </Popover.Anchor>
           <Popover.Portal>

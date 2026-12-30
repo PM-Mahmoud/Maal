@@ -14,10 +14,10 @@
 .wc-progress { display: flex; gap: 6px; }
 .wc-progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--hs-line); }
 .wc-progress span.on { background: var(--hs-accent); }
-.wc-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-ink-3); }
-.hm-site .wc-h1 { font: 400 44px/50px var(--hs-serif); letter-spacing: -0.02em; color: var(--hs-ink); }
+.wc-eyebrow { font: 600 12px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--hs-ink-3); }
+.hm-site .wc-h1 { font: 400 48px/50px var(--hs-serif); letter-spacing: -0.02em; color: var(--hs-ink); }
 .wc-h1:focus { outline: none; }
-.hm-site .wc-h1-sm { font-size: 40px; line-height: 50px; }
+.hm-site .wc-h1-sm { font-size: 48px; line-height: 50px; }
 .wc-sub { font: 400 17px/26px var(--hs-sans); color: var(--hs-ink-2); }
 
 .wc-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -61,8 +61,8 @@
 @media (max-width: 640px) {
   .wc { padding: 16px 20px 32px; gap: 28px; }
   .wc-goals { grid-template-columns: 1fr; }
-  .hm-site .wc-h1 { font-size: 32px; line-height: 36px; }
-  .hm-site .wc-h1-sm { font-size: 30px; line-height: 36px; }
+  .hm-site .wc-h1 { font-size: 34px; line-height: 36px; }
+  .hm-site .wc-h1-sm { font-size: 34px; line-height: 36px; }
 }
 
 /* ── Page 34: Refer friends (501:371) + You're all set (501:555) ───── */

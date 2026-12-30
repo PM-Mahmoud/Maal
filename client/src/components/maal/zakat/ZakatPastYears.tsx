@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Bell, BellOff, CalendarDays, ChevronLeft, CircleCheck, EllipsisVertical, Lock } from "lucide-react";
 import { PageHeader } from "@/components/maal/page/PageHeader";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { AskMenu } from "@/components/maal/home/HomeCard";
 import { daysUntil, EARLIEST_ZAKAT_DATE, nextZakatDate, zakatDateError } from "../../../../../shared/zakat.mjs";
 import { deleteRecord, listRecords, updateRecord, type ZakatRecord } from "./api";
 import { aud, niceDate, pct, todayIso } from "./format";
@@ -68,7 +68,7 @@ export function ZakatPastYears() {
         {records && records.length > 0 && latest && (
           <PanelLayout label="Zakat paid" className="zk-layout" panel={(
             <PanelSection id="zakat.paid" title="Marked as paid" short="Paid" icon={CircleCheck} figure={aud(paidTotal)} open
-              actions={<AskSparkButton label="Ask HelloMaal about zakat" question="How does zakat work on super, shares and gold in Australia?" />}>
+              actions={<AskMenu about="zakat" question="How does zakat work on super, shares and gold in Australia?" />}>
               <p className="zk-hint">Across {paidYears} year{paidYears === 1 ? "" : "s"}</p>
               <p className="zk-lock"><Lock aria-hidden />Only you can see these records.</p>
             </PanelSection>

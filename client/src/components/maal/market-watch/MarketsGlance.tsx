@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { HomeCard, AskSparkButton } from "@/components/maal/home/HomeCard";
+import { HomeCard, AskMenu } from "@/components/maal/home/HomeCard";
 import { briefKeys, getMarketBrief } from "@/components/maal/briefs/api";
 import { MarketPill, PctPill } from "@/components/maal/invest/ui";
 import { getStatus, mwKeys } from "./api";
@@ -27,7 +27,7 @@ export function MarketsGlance() {
 
   return (
     <HomeCard label="Markets at a glance" labelId="mw-glance-label" className="mw-glance-card"
-      actions={<AskSparkButton label="Ask HelloMaal about the markets today" question="How did share markets and the Australian dollar move today, and what was behind it?" />}>
+      actions={<AskMenu about="the markets today" question="How did share markets and the Australian dollar move today, and what was behind it?" />}>
       <div className="mw-glance-top">
         <span>Today</span>
         {status.data && <MarketPill label={status.data.label} open={status.data.open} />}

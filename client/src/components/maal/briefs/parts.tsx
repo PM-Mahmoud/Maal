@@ -47,10 +47,10 @@ export function FeedbackButtons({ brief, slide, period }: { brief: BriefKind; sl
     <div>
       <div className="mb-feedback" role="group" aria-label="Was this useful?" aria-describedby={statusId}>
         <button type="button" className="mb-chip" aria-pressed={vote === "more"} onClick={() => choose("more")}>
-          <ThumbsUp size={13} strokeWidth={1.8} /> More like this
+          <ThumbsUp size={14} strokeWidth={1.75} /> More like this
         </button>
         <button type="button" className="mb-chip" aria-pressed={vote === "less"} onClick={() => choose("less")}>
-          <ThumbsDown size={13} strokeWidth={1.8} /> Less like this
+          <ThumbsDown size={14} strokeWidth={1.75} /> Less like this
         </button>
       </div>
       <p className="mb-thanks" id={statusId} aria-live="polite">
@@ -131,7 +131,7 @@ export function TrendChart({
 export function DiveDeeperButton({ question }: { question: string }) {
   return (
     <button type="button" className="mb-cta" onClick={() => openAdvisorPopup({ question })}>
-      <Sparkles size={15} strokeWidth={1.8} aria-hidden /> Dive deeper
+      <Sparkles size={16} strokeWidth={1.75} aria-hidden /> Dive deeper
     </button>
   );
 }

@@ -7,6 +7,9 @@
    (connect, briefs, checkout, welcome) can use them too. Loaded from main.tsx.
    ============================================================ */
 :root {
+  /* The two figure sizes that step up on a computer. */
+  --mh-size-figure: 34px;      /* the page's one big amount: 48px from 768px */
+  --mh-size-title: 26px;       /* page title: 34px from 768px */
   /* Corners. Cards keep --mh-radius (16px, home.css). */
   --mh-radius-control: 999px;  /* buttons, chips, badges, tabs, search */
   --mh-radius-nested: 999px;   /* a control inside a control */
@@ -41,6 +44,8 @@
 
   --mh-scrim: rgba(15, 26, 22, .2);
 }
+@media (min-width: 768px) { :root { --mh-size-figure: 48px; --mh-size-title: 34px; } }
+
 :root.dark {
   --mh-soft: #26332D;
   --mh-soft-hover: #33443B;
@@ -114,7 +119,7 @@ html :is(.zk-menu-item, .ai-menu-item, .gl-mitem, .st-menu-item, .ep-menu-item, 
    One raised inside a side panel stays in it, under the panel's header. */
 html .mh-toast {
   display: flex; align-items: flex-start; gap: 8px; box-sizing: border-box; width: 380px; max-width: calc(100vw - 32px); min-height: 48px;
-  padding: 12px 8px 12px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 14.5px/22px var(--mh-sans);
+  padding: 12px 8px 12px 16px; border: 0; border-radius: var(--mh-radius-menu); color: var(--mh-ink); font: 400 15px/22px var(--mh-sans);
   background: var(--mh-glass-panel); -webkit-backdrop-filter: var(--mh-glass-panel-filter); backdrop-filter: var(--mh-glass-panel-filter);
   box-shadow: var(--mh-glass-panel-edge);
 }
@@ -127,7 +132,7 @@ html .mh-toast {
 .mh-toast-sub { font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .mh-toast-action {
   order: 8; flex: none; min-height: 28px; margin: -3px 0; padding: 0 12px; border: 0; border-radius: var(--mh-radius-control);
-  background: var(--mh-soft); color: var(--mh-ink); font: 500 13.5px/1 var(--mh-sans); cursor: pointer;
+  background: var(--mh-soft); color: var(--mh-ink); font: 500 13px/1 var(--mh-sans); cursor: pointer;
 }
 .mh-toast-action:hover { background: var(--mh-soft-hover); }
 .mh-toast .mh-toast-x {
