@@ -64,5 +64,7 @@ development keys.
 
 ## Deployment
 
-Configured for Render via `render.yaml`. `npm run build` runs migrations on
-deploy.
+Render today, moving to DigitalOcean (`.do/app.yaml`,
+`docs/migration-digitalocean.md`). `npm run migrate` runs migrations on deploy.
+`npm run build` does nothing on purpose: DigitalOcean calls it on every build,
+where there is no database, and the client bundle is committed.

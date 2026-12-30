@@ -1,7 +1,7 @@
 /**
  * Database Migration Runner
  *
- * Runs on every deploy via `npm run build`.
+ * Runs on every deploy via `npm run migrate` (a pre-deploy job on DigitalOcean).
  *
  * How it works:
  * 1. Creates core tables (users, _migrations) - always runs, idempotent

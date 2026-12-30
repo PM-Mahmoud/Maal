@@ -83,3 +83,36 @@ test('the visitor host comes from Cloudflare only when the origin secret checks 
   assert.equal(pass(createOriginLock(''), open), true);
   assert.equal(visitorHost(open), 'hellomaal.com', 'an unverified header is ignored');
 });
+
+test('VISITOR_IP_HEADER replaces CF-Connecting-IP, and only behind the origin secret', () => {
+  const make = (secret) => ({
+    path: '/app', method: 'GET', ip: '192.0.2.10',
+    get(name) { return { [ORIGIN_HEADER]: secret, 'CF-Connecting-IP': '203.0.113.9', 'X-Maal-Client-IP': '198.51.100.10' }[name]; },
+  });
+  const res = { status() { return this; }, json() {} };
+  const lock = createOriginLock(fixtureSecret, 'X-Maal-Client-IP');
+  const good = make(fixtureSecret);
+  lock(good, res, () => {});
+  assert.equal(clientIP(good), '198.51.100.10');
+  const forged = make('invalid');
+  lock(forged, res, () => {});
+  assert.equal(clientIP(forged), '192.0.2.10');
+  const unset = make(fixtureSecret);
+  createOriginLock(fixtureSecret, '')(unset, res, () => {});
+  assert.equal(clientIP(unset), '203.0.113.9', 'unset: a visitor cannot send the header themselves');
+});
+
+test('/health through Cloudflare keeps the visitor hostname, so public hostnames can hide it', () => {
+  const { visitorHost } = require('../lib/origin-lock');
+  const make = (secret) => ({
+    path: '/health', method: 'GET', ip: '192.0.2.10',
+    get(name) { return { host: 'maal-x1.ondigitalocean.app', [ORIGIN_HEADER.toLowerCase()]: secret, 'x-maal-host': 'app.hellomaal.com' }[name.toLowerCase()]; },
+  });
+  for (const [secret, host] of [[fixtureSecret, 'app.hellomaal.com'], [undefined, 'maal-x1.ondigitalocean.app'], ['invalid', 'maal-x1.ondigitalocean.app']]) {
+    const req = make(secret);
+    let passed = false;
+    createOriginLock(fixtureSecret)(req, {}, () => { passed = true; });
+    assert.equal(passed, true);
+    assert.equal(visitorHost(req), host);
+  }
+});
