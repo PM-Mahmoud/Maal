@@ -13,8 +13,6 @@
 .eq-error-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; }
 .eq-error-card p { margin: 0; }
 
-/* ---------- Empty-state glass card ---------- */
-
 /* ---------- Overview ---------- */
 .eq-card-top { margin-bottom: 20px; }
 .eq-company-select { max-width: 370px; }

@@ -162,8 +162,6 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
 .sp-switch:disabled { opacity: .5; cursor: default; }
 .sp-switch:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
-/* The other way in, beside the one button. */
-
 /* ---------- Dialogs (Create rule …): bg/elevated, 16px; bottom sheet on phones ---------- */
 .sp-scrim { position: fixed; inset: 0; z-index: 70; background: var(--mh-scrim); animation: sp-fade var(--mh-dur-base) var(--mh-ease-in); }
 .sp-dialog {

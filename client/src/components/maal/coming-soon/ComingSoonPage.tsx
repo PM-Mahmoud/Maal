@@ -23,7 +23,7 @@ export function ComingSoonPage({ feature }: { feature: ComingSoonKey }) {
           <h2 id={`cs-${f.key}-faq`} className="mh-title">Questions</h2>
           {f.faqs.map((faq) => (
             <details key={faq.q}>
-              <summary>{faq.q}<ChevronDown aria-hidden strokeWidth={1.75} /></summary>
+              <summary><h3>{faq.q}</h3><ChevronDown aria-hidden strokeWidth={1.75} /></summary>
               <p>{faq.a}</p>
             </details>
           ))}
