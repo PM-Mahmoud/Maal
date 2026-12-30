@@ -42,6 +42,7 @@ declare module "*home-accounts.mjs" {
     accountHistory?: SeriesPoint[],
   ): SeriesPoint[];
   export function rangeStart(range: HomeRange, now?: Date): string | null;
+  export function rangePhrase(range: string, points?: Array<{ date: string }>, now?: Date): string;
   export function sliceSeries(series: SeriesPoint[], range: HomeRange, now?: Date): SeriesPoint[];
   export function changeTone(change: number, opts?: { favourable?: "up" | "down" }): ChangeTone;
   export function seriesChange(series: Array<{ value: number }>): { change: number; pct: number | null };

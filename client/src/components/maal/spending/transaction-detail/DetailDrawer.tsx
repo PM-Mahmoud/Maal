@@ -3,7 +3,6 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronDown, ChevronRight, CircleCheck, EyeOff, Pencil } from "lucide-react";
 import { deleteOwnTransactions, updateOwnTransaction } from "@/lib/transactions.functions";
 import { audCents, signedCents } from "@/components/maal/home/format";
-import { accountEnding } from "../../../../../../shared/transactions-list.mjs";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { iconForGroup } from "../overview/categoryIcons";
 import { AssetLogo } from "@/components/maal/AssetLogo";
@@ -219,6 +218,9 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
   const [confirming, setConfirming] = useState(false);
   useEffect(() => { setSel(txn.tags.map((t) => t.id)); }, [txn.tags]);
   const split = txn.splits.length >= 2;
+  const sourceNote = [
+    txn.account_label && txn.account_label !== txn.institution_name && txn.institution_name, txn.account_ending && `••${txn.account_ending}`,
+  ].filter(Boolean).join(" ");
 
   return (
     <>
@@ -365,9 +367,9 @@ function DetailPanel({ txn, merchant, tags, tagsError, busy, error, onDismissErr
             </p>
           ) : txn.institution_name ? (
             <p className="td-source-acct"><InstitutionLogo name={txn.institution_name} size={22} />{txn.account_label || txn.institution_name}
-              {txn.account_reference ? <span className="td-muted"> ({txn.account_label && txn.account_label !== txn.institution_name ? `${txn.institution_name} ` : ""}••{accountEnding(txn.account_reference)})</span> : null}</p>
+              {sourceNote && <span className="td-muted"> ({sourceNote})</span>}</p>
           ) : txn.account_reference ? (
-            <p className="td-source-acct td-muted">{txn.account_label || "Account"} ••{accountEnding(txn.account_reference)}</p>
+            <p className="td-source-acct td-muted">{txn.account_label || "Bank account"}{txn.account_ending && ` ••${txn.account_ending}`}</p>
           ) : (
             <p className="td-source-acct td-muted">Added manually</p>
           )}

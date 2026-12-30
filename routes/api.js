@@ -1723,12 +1723,19 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
       keyById.set(String(p.id), key);
       if (!key) continue; // too generic to name a merchant ("EFTPOS 99")
       if (!idsByMerchant.has(key)) idsByMerchant.set(key, []);
-      idsByMerchant.get(key).push(String(p.id));
+      idsByMerchant.get(key).push({ id: String(p.id), account: p.account_reference });
     }
+    // A merchant found in two accounts is two rows, each with its own payments.
+    const paymentsOf = (r) => {
+      const byAccount = r.account_reference !== undefined;
+      const key = byAccount ? normaliseMerchantIdentity(r.description)
+        : r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant);
+      return idsByMerchant.get(key)?.filter((p) => !byAccount || (p.account || null) === r.account_reference).map((p) => p.id);
+    };
     res.json({ subscriptions: recurring.filter((r) => r.kind === 'subscription').map((r) => ({
       merchant: r.merchant, amount: r.averageAmount, cadence: r.cadence, occurrences: r.occurrences,
       lastDate: r.lastDate, nextEstimate: r.nextEstimate,
-      transaction_ids: idsByMerchant.get(r.merchant_key || keyById.get(String(r.transaction_id)) || normaliseMerchantIdentity(r.merchant))
+      transaction_ids: paymentsOf(r)
         || (keyById.has(String(r.transaction_id)) ? [String(r.transaction_id)] : []),
     })) });
   } catch (e) {

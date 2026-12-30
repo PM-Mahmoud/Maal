@@ -70,9 +70,9 @@ async function main() {
     // The member renames it, hides it and fills in the loan's rate. The next import keeps all of that.
     await setAccountPreference(me, 'cash_accounts', cash.id, { displayName: 'Bills', include: false });
     await pool.query('UPDATE debts SET interest_rate = 6.1, min_payment = 3000 WHERE id = $1', [debt.id]);
-    await store.replaceAccounts(me, [{ ...everyday, balance: 50, label: 'New bank name' }, { ...loan, balance: -499000 }]);
+    await store.replaceAccounts(me, [{ ...everyday, balance: 50, label: 'New bank name', account_ending: '1041' }, { ...loan, balance: -499000 }]);
     const [after] = (await rowsOf('cash_accounts', me)).filter((row) => row.account_reference);
-    assert.deepEqual([after.id, after.label, Number(after.balance), after.include_in_net_worth], [cash.id, 'Bills', 50, false]);
+    assert.deepEqual([after.id, after.label, Number(after.balance), after.include_in_net_worth, after.account_ending], [cash.id, 'Bills', 50, false, '1041']);
     const [loanAfter] = await rowsOf('debts', me);
     assert.deepEqual([loanAfter.id, Number(loanAfter.balance), Number(loanAfter.interest_rate), Number(loanAfter.min_payment)], [debt.id, 499000, 6.1, 3000]);
     // Accounts no longer shared go. The typed-in one and the other member's stay.
@@ -137,7 +137,17 @@ async function main() {
     const [mine] = await rowsOf('transactions', me);
     const { getDetail } = require('../db/transaction-detail');
     assert.equal((await getDetail(me, mine.id)).account_label, 'Bills', 'a transaction shows its account by name');
+    assert.equal((await getDetail(me, mine.id)).account_ending, '1041');
     assert.equal(await getDetail(other, mine.id), null);
+    // Money onto the loan is a repayment. The same move onto a card isn't one.
+    const txns = require('../db/transactions');
+    await store.upsertTransactions(me, [transaction('t1'), { ...transaction('out'), description: 'Transfer to loan', amount: -4000 },
+      { ...transaction('in'), description: 'Transfer from offset', amount: 4000, account_reference: loan.account_reference }]);
+    const repayments = async () => (await txns.withRelationships(me, await txns.getTransactionsWithCategory(me))).filter((row) => row.loan_repayment).map((row) => Number(row.amount));
+    assert.deepEqual(await repayments(), [-4000]);
+    await pool.query("UPDATE debts SET kind = 'credit_card', label = 'Platinum' WHERE user_id = $1", [me]);
+    assert.deepEqual(await repayments(), []);
+    assert.ok((await txns.getPaymentsOut(me)).every((row) => row.account_reference === everyday.account_reference));
     await pool.query(`INSERT INTO transactions (user_id, description, amount, post_date) VALUES ($1, 'Typed in', -9, '2026-12-01')`, [me]);
     await pool.query(`INSERT INTO account_net_worth_snapshots (user_id, account_key, snap_date, net_worth) VALUES ($1, $2, '2026-12-01', 5), ($1, 'cash:1', '2026-12-01', 5)`, [me, everyday.account_reference]);
     assert.deepEqual(await store.listBanks(me), [{ name: 'NAB', accounts: 2 }]);

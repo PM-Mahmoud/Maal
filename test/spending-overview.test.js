@@ -206,6 +206,14 @@ async function test(name, fn) {
     assert.strictEqual(m.upcomingThisMonth(recurring, new Date(2026, 10, 30)), 0);
   });
 
+  await test('upcomingThisMonth leaves out a loan repayment, which spending never counts', () => {
+    const bill = { kind: 'bill', cadence: 'monthly', nextEstimate: '2026-11-25', averageAmount: 100 };
+    const total = (rows) => m.upcomingThisMonth(rows, new Date(2026, 10, 15));
+    assert.strictEqual(total([bill, { ...bill, averageAmount: 4000, loan_repayment: true }]), 100);
+    // It still shows on the calendar of payments.
+    assert.strictEqual(m.projectRecurring([{ ...bill, loan_repayment: true }], '2026-11-01', '2026-11-30').length, 1);
+  });
+
   await test('twoWeekWindow starts on Sunday', () => {
     const w = m.twoWeekWindow(today); // Tue 10 Nov 2026
     assert.strictEqual(w.length, 14);

@@ -2,6 +2,7 @@
 // Transaction queries: listing, categories, rules and quality inputs.
 
 const { pool } = require('./auth');
+const { debtKind } = require('../shared/debt-kind.cjs');
 const { isoDate } = require('../lib/invest-holdings');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
@@ -37,6 +38,7 @@ async function getCashFlowTransactions(userId, days = 30) {
 
 // Days read around a range, as a refund can come 90 days after its payment.
 const RELATIONSHIP_DAYS = 90;
+const LOAN_KINDS = new Set(['mortgage', 'loans', 'hecs']);
 /**
  * The member's transfers, card repayments, refunds and reversals: a Map of
  * transaction id → relationship. Reads every account, also those left out of
@@ -48,10 +50,11 @@ async function getRelationships(userId, { from = null, to = null } = {}) {
   const { onDebtSql } = require('../lib/account-settings');
   const { rows } = await pool.query(
     `SELECT t.id, t.post_date, t.amount, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
-            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt
+            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt, debt.kind AS debt_kind, debt.label AS debt_label
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
        LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+       LEFT JOIN debts debt ON debt.user_id = $1 AND debt.account_reference = pd.account_reference
       WHERE t.user_id = $1
         AND ($2::date IS NULL OR t.post_date >= $2::date - ${RELATIONSHIP_DAYS})
         AND ($3::date IS NULL OR t.post_date <= $3::date + ${RELATIONSHIP_DAYS})
@@ -59,15 +62,24 @@ async function getRelationships(userId, { from = null, to = null } = {}) {
       LIMIT 20000`,
     [userId, from, to]
   );
-  return indexRelationships(detectTransactionRelationships(rows));
+  // A card is a debt too, but what it is paid is not a loan repayment.
+  const isLoan = (row) => row.on_debt && LOAN_KINDS.has(debtKind({ kind: row.debt_kind, label: row.debt_label }));
+  return indexRelationships(detectTransactionRelationships(rows.map((row) => ({ ...row, on_loan: isLoan(row) }))));
 }
 
-/** `rows` with `relationship_type` on those that have one. */
+/**
+ * `rows` with `relationship_type` on those that have one, and `loan_repayment`
+ * on money that left an account to pay one of the member's own loans.
+ */
 async function withRelationships(userId, rows, range) {
   if (!rows.length) return rows;
   const relationships = await getRelationships(userId, range);
-  return rows.map((row) => (relationships.has(String(row.id))
-    ? { ...row, relationship_type: relationships.get(String(row.id)).type } : row));
+  return rows.map((row) => {
+    const found = relationships.get(String(row.id));
+    if (!found) return row;
+    return { ...row, relationship_type: found.type,
+      ...(found.loan_payment_id !== undefined && String(found.loan_payment_id) === String(row.id) && { loan_repayment: true }) };
+  });
 }
 
 async function getTransactionsForQuality(userId) {
@@ -133,13 +145,16 @@ async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly =
   return r.rows;
 }
 
-// Id and description of every payment out, to find the ones that belong to a
+// Id, description and account of every payment out, to find the ones that belong to a
 // recurring merchant.
 async function getPaymentsOut(userId, limit = 20000) {
   const r = await pool.query(
-    `SELECT id, description FROM transactions
-      WHERE user_id = $1 AND amount < 0
-      ORDER BY post_date DESC NULLS LAST, id DESC
+    `SELECT t.id, t.description, ${ACCOUNT_REF_SQL} AS account_reference
+       FROM transactions t
+       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
+       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+      WHERE t.user_id = $1 AND t.amount < 0
+      ORDER BY t.post_date DESC NULLS LAST, t.id DESC
       LIMIT $2`,
     [userId, limit]
   );

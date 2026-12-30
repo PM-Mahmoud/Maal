@@ -19,6 +19,8 @@ export type RecurringItem = {
   merchant: string;
   /** The bank's own words for a detected item; `merchant` leaves out reference numbers. */
   description?: string;
+  /** Set when the same words were found in two accounts: the account this one is in. */
+  account_reference?: string | null;
   merchant_key?: string | null;
   averageAmount: number;
   cadence: Frequency;
