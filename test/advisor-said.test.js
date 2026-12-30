@@ -4,7 +4,7 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { savedFactsFor, whatTheySaid } = require('../lib/advisor-said');
+const { savedFactsFor, whatTheySaid, isGeneralQuestion } = require('../lib/advisor-said');
 const { promptLines } = require('../lib/financial-profile');
 
 const user = (content) => ({ role: 'user', content });
@@ -128,4 +128,45 @@ test('the inputs are not changed, and missing or odd ones are safe', () => {
   const started = Date.now();
   for (const piece of ["i'm ", 'i rent a ', 'my own own ', 'runs a b-']) said(piece.repeat(20000));
   assert.ok(Date.now() - started < 500, 'long text is quick');
+});
+
+// HEL-422: both live answers on 30 Dec 2026 applied a saved detail to a question that wasn't about the member.
+test('a general question reaches the advisor without memories, household or work', () => {
+  const saved = { ...RENTER, dependants: 1, tax_residency: 'resident', financial_profile: { ...RENTER.financial_profile, has_dependants: true, dependant_ages: [13], partner_employment_status: 'full_time', private_hospital: true } };
+  for (const question of [
+    'When does Parenting Payment Single stop?',
+    "Does a partner's income or having kids change a compulsory HECS repayment?",
+    'How is HECS indexed?', 'What is the tax-free threshold?', "What's the difference between an ETF and a share?",
+    'In NSW, does an adult child have a right to see a parent’s will after the parent dies?',
+    'If a pay rise is 3% and inflation is 4%, is the person ahead?', 'How are US shares taxed?',
+    'How does the First Home Super Saver scheme work, and what are the deadlines?',
+  ]) {
+    assert.equal(isGeneralQuestion([user(question)]), true, question);
+    assert.deepEqual(facts(question, saved), { profile: '- Health cover: has private hospital cover', memory: '' }, question);
+  }
+  const kept = savedFactsFor([user('How is HECS indexed?')], { onboarding: saved, memory: MEMORY }).onboarding;
+  assert.equal(kept.tax_residency, 'resident');
+  assert.equal(saved.partner.name, 'Alex', 'the input is not changed');
+  assert.deepEqual(savedFactsFor([user('How is HECS indexed?')], {}), { onboarding: undefined, memory: undefined });
+});
+
+test('a question about the member, a choice or an unclear message keeps the saved facts', () => {
+  const all = promptLines(RENTER).join('\n');
+  for (const question of [
+    'When does my Parenting Payment stop?', 'Can we get Rent Assistance?', 'What payments are available to us?', 'What do you remember about me?',
+    'Is it worth fixing the home loan?', 'Should the car loan be paid off first?', 'Which is better, paying off HECS or investing?',
+    'Help to Buy eligibility', 'Yes please', 'Eligible for Youth Allowance?', 'Two kids and renting. What payments are there?', 'What is saved on file?',
+    'How would you split this income?', 'Rent is due. How does Rent Assistance work?', 'x'.repeat(2001) + ' What is GST?',
+  ]) {
+    assert.equal(isGeneralQuestion([user(question)]), false, question);
+    assert.deepEqual(facts(question), { profile: all, memory: MEMORY }, question);
+  }
+  // One personal message makes the whole chat personal, whatever comes after it.
+  assert.equal(isGeneralQuestion([user('Can I get Youth Allowance?'), { role: 'assistant', content: 'Possibly.' }, user('When does it stop?')]), false);
+  assert.equal(isGeneralQuestion([user('How is HECS indexed?'), { role: 'assistant', content: 'On 1 June. Do you have a debt?' }, user('When is it repaid?')]), true);
+  assert.equal(isGeneralQuestion([]), false);
+  assert.equal(isGeneralQuestion([user(null)]), false);
+  const started = Date.now();
+  for (const piece of ['what ', ', what', 'is, ', '. how ']) isGeneralQuestion([user(piece.repeat(500).slice(0, 2000))]);
+  assert.ok(Date.now() - started < 200, 'long text is quick');
 });
