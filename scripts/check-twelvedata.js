@@ -2,7 +2,7 @@
 // Checks TWELVE_DATA_API_KEY with four small calls and says what the plan
 // covers. Run it on the host, where the key is: node scripts/check-twelvedata.js
 // It never prints the key, and works before TWELVE_DATA_ENABLED is set.
-const { hasKey, listing, request } = require('../services/twelvedata');
+const { hasKey, listing, isFor, request } = require('../services/twelvedata');
 
 const CHECKS = [
   ['US price (Apple)', 'AAPL', '/quote', {}],
@@ -19,7 +19,7 @@ const REASONS = {
 
 async function main() {
   if (!hasKey()) {
-    console.log('TWELVE_DATA_API_KEY is not set here.');
+    console.log('TWELVE_DATA_API_KEY is not set here, or has a space or line break inside it.');
     process.exitCode = 1;
     return;
   }
@@ -29,17 +29,16 @@ async function main() {
       const r = await request(path, { symbol: l.symbol, ...l.where, ...extra });
       const about = r.meta || r;
       const latest = r.values ? r.values[0] : r;
-      const right = about.currency === l.currency && (!l.mic || about.mic_code === l.mic);
       const price = latest && Number(latest.close);
-      if (right && price > 0) console.log(`OK    ${label}: ${price} ${about.currency} on ${about.exchange}, ${latest.datetime}`);
+      if (isFor(about, l) && price > 0) console.log(`OK    ${label}: ${price} ${about.currency} on ${about.exchange}, ${latest.datetime}`);
       else {
-        console.log(`WRONG ${label}: got ${about.currency || 'no currency'} on ${about.exchange || 'no exchange'}`);
+        console.log(`WRONG ${label}: got ${about.symbol || 'no symbol'} in ${about.currency || 'no currency'} on ${about.exchange || 'no exchange'} (${about.mic_code || 'no code'})`);
         process.exitCode = 1;
       }
     } catch (e) {
       console.log(`NO    ${label}: ${REASONS[e.code] || 'no answer from Twelve Data'}`);
       // The free plan has few ASX listings, so only a missing US price is a failure.
-      if (!l.mic) process.exitCode = 1;
+      if (!l.asx) process.exitCode = 1;
     }
   }
 }

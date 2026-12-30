@@ -25,8 +25,14 @@ function answer(reply) {
     const u = new URL(url);
     if (u.hostname === 'finnhub.io') return { ok: true, status: 200, json: async () => ({ c: 10, d: 1, dp: 11, h: 11, l: 9, pc: 9 }) };
     assert.equal(u.hostname, 'api.twelvedata.com');
+    if (reply === 'down') { asked.push({}); throw new Error('timeout'); }
     asked.push({ path: u.pathname, params: Object.fromEntries(u.searchParams), auth: opts.headers.Authorization, url: String(url) });
-    return { ok: true, status: 200, json: async () => reply(Object.fromEntries(u.searchParams), u.pathname) };
+    // Answers name the symbol asked for, unless a test says otherwise.
+    const p = Object.fromEntries(u.searchParams);
+    const body = reply(p, u.pathname);
+    if (body.symbol === 'AAPL') body.symbol = p.symbol;
+    if (body.meta && body.meta.symbol === 'AAPL') body.meta.symbol = p.symbol;
+    return { ok: true, status: 200, json: async () => body };
   };
 }
 
@@ -69,6 +75,13 @@ test('an ASX share is asked for on the ASX, and an answer for another company is
   assert.equal(await td.getQuote('CSL'), null, 'an AUD answer is not the US listing');
   assert.equal(await td.getQuote('BINANCE:BTCUSDT'), null);
   assert.equal(await td.getQuote('BHP.L'), null);
+  for (const wrong of [{ mic_code: 'XLON' }, { symbol: 'OTHER' }]) {
+    td.reset();
+    answer(() => quote(wrong));
+    assert.equal(await td.getQuote('CSL'), null, JSON.stringify(wrong));
+    answer(() => quote({ ...ASX, ...wrong }));
+    assert.equal(await td.getQuote('CSL.AX'), null, JSON.stringify(wrong));
+  }
 });
 
 test('a missing or zero price is no price', async () => {
@@ -130,6 +143,61 @@ test('a 429 rests for the minute, or for the day when the day is used up', async
   assert.ok(await td.getQuote('A'));
 });
 
+test('an outage or a refused key is met once, not once per holding', async (t) => {
+  process.env.FINNHUB_API_KEY = 'fh';
+  answer('down');
+  assert.equal((await marketdata.getQuote('OUT1')).price, 10);
+  assert.equal((await marketdata.getQuote('OUT2')).price, 10);
+  assert.equal(asked.length, 1);
+  t.mock.timers.tick(60 * 1000);
+  answer(() => fails(401));
+  await td.getQuote('OUT1');
+  t.mock.timers.tick(59 * 60 * 1000);
+  await td.getQuote('OUT1');
+  assert.equal(asked.length, 2);
+  assert.equal(logged.length, 2);
+  t.mock.timers.tick(60 * 1000);
+  answer(() => quote());
+  assert.equal((await td.getQuote('OUT1')).price, 150.5);
+});
+
+test('quotes leave part of the day for charts, and a chart keeps its last good history', async (t) => {
+  process.env.TWELVE_DATA_PER_MINUTE = '100';
+  process.env.TWELVE_DATA_PER_DAY = '10';
+  answer((p, path) => (path === '/quote' ? quote() : { meta: quote(), values: [{ datetime: '2026-12-29', close: '7' }] }));
+  for (let i = 0; i < 12; i += 1) await td.getQuote(`Q${String.fromCharCode(65 + i)}`);
+  assert.equal(asked.length, 8);
+  assert.equal((await td.getDailyCloses('SPY', '2026-12-01')).length, 1);
+  await td.getDailyCloses('VT', '2026-12-01');
+  t.mock.timers.tick(2 * 60 * 60 * 1000);
+  assert.deepEqual(await td.getDailyCloses('SPY', '2026-12-01'), [{ date: '2026-12-29', close: 7 }]);
+  assert.equal(asked.length, 10);
+  answer('down');
+  t.mock.timers.tick(3 * 24 * 60 * 60 * 1000);
+  assert.equal(await td.getDailyCloses('SPY', '2026-12-01'), null);
+});
+
+test('two requests at once share one call', async () => {
+  answer(() => quote());
+  const both = await Promise.all([td.getQuote('AAPL'), td.getQuote('AAPL')]);
+  assert.deepEqual(both.map((q) => q.price), [150.5, 150.5]);
+  assert.equal(asked.length, 1);
+});
+
+test('without a Finnhub key, Finnhub is never called', async () => {
+  answer(() => fails(404));
+  const inner = global.fetch;
+  global.fetch = async (url, o) => { assert.ok(!String(url).includes('finnhub')); return inner(url, o); };
+  assert.equal(await marketdata.getQuote('NOFH'), null);
+  assert.deepEqual(await marketdata.getCompanyNews('NOFH'), []);
+});
+
+test('a key with a line break inside counts as not set', () => {
+  process.env.TWELVE_DATA_API_KEY = 'abc\ndef';
+  assert.equal(td.hasKey(), false);
+  assert.equal(td.isEnabled(), false);
+});
+
 test('one history call serves every range, and older dates get the full history', async () => {
   answer((p) => ({
     meta: quote(), status: 'ok',
@@ -150,8 +218,8 @@ test('pages read Twelve Data first and fall back to Finnhub when it has nothing'
     return path === '/quote' ? quote() : { meta: quote(), values: [{ datetime: '2026-12-29', close: '680.5' }] };
   });
   assert.equal((await marketdata.getQuote('NVDA')).price, 150.5);
-  assert.equal((await marketdata.getQuote('ORCL')).price, 10);
   assert.deepEqual(await investMarket.getDailyCloses('SPY', '2026-12-01'), [{ date: '2026-12-29', value: 680.5 }]);
+  assert.equal((await marketdata.getQuote('ORCL')).price, 10);
   assert.ok(logged.length === 1 && !/secret/.test(logged[0]), logged[0]);
 });
 
