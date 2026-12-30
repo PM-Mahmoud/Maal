@@ -5,11 +5,12 @@
    column, public/css/hm/auth.css) on the .hm-site tokens from site/site.css.
    Prefix .co-. Cards 20px, every control 10px. */
 
-.co { display: flex; min-height: 100vh; min-height: 100dvh; }
+/* --co-panel: the panel's width, shared with .co-confirm, which centres on the column beside it. */
+.co { --co-panel: 600px; display: flex; min-height: 100vh; min-height: 100dvh; }
 
 /* ── Forest panel ─────────────────────────────────────────────────── */
 .co-panel {
-  position: relative; flex: 0 0 600px; align-self: stretch;
+  position: relative; flex: 0 0 var(--co-panel); align-self: stretch;
   overflow: clip; background: var(--hs-forest); color: var(--hs-on-forest);
 }
 .co-guilloche {
@@ -121,7 +122,7 @@
 /* ── Confirming (504:820): scrim over the page, small dialog over the card ── */
 .co-scrim { position: fixed; inset: 0; z-index: 40; background: var(--mh-scrim); animation: co-fade var(--co-dur, .2s) cubic-bezier(.2, 0, 0, 1); }
 .co-confirm {
-  position: fixed; z-index: 41; top: 50%; left: calc(600px + (100vw - 600px) / 2); transform: translate(-50%, -50%);
+  position: fixed; z-index: 41; top: 50%; left: calc(var(--co-panel) + (100vw - var(--co-panel)) / 2); transform: translate(-50%, -50%);
   width: min(calc(100vw - 32px), 400px); padding: 28px 24px; border-radius: var(--mh-radius-panel); text-align: center;
   background: var(--hs-card); border: 1px solid var(--hs-line); box-shadow: 0 12px 32px -8px rgba(25, 44, 38, .16);
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -133,6 +134,15 @@
 .co-spinner svg { animation: co-spin 1s linear infinite; }
 @keyframes co-spin { to { transform: rotate(360deg); } }
 @keyframes co-fade { from { opacity: 0; } }
+
+/* ── Small laptops: the panel gives up width so the 460px card (plus 32px
+   either side) keeps its full size and the plan prices fit beside the badge. ── */
+@media (min-width: 961px) and (max-width: 1187px) {
+  .co { --co-panel: min(600px, 100vw - 524px); }
+  .co-panel-inner { padding: 48px 40px; }
+  .hm-site .co-pitch-h { font-size: 36px; line-height: 42px; }
+  .co-main { padding: 40px 32px; }
+}
 
 /* ── Mobile (503:538): Forest header, card overlapping it ──────────── */
 @media (max-width: 960px) {
@@ -176,7 +186,7 @@
 .co-plan-title { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 .co-plan-badge {
   display: inline-flex; padding: 2px 8px; border-radius: var(--mh-radius-control); background: var(--hs-accent); color: var(--hs-card);
-  font: 500 12px/16px var(--hs-sans);
+  font: 500 12px/16px var(--hs-sans); white-space: nowrap;
 }
 .co-plan-note { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .co-plan-price { flex: none; text-align: right; }
@@ -184,3 +194,10 @@
 .co-plan-price .co-per { display: block; font-size: 13px; line-height: 18px; }
 /* Small grey text on the selected (tinted) card: nudge towards ink so it stays above AA 4.5:1 (5.5:1 light). */
 .co-plan.is-on .co-plan-note, .co-plan.is-on .co-per { color: color-mix(in srgb, var(--hs-ink-2) 75%, var(--hs-ink)); }
+/* Narrow phones: tighter insets so the badge stays on one line, clear of the price. */
+@media (max-width: 374px) {
+  .co-card { padding: 20px 16px; }
+  .co-plan { gap: 8px; padding: 14px 12px; }
+  .co-plan-badge { padding: 2px 6px; }
+  .hm-site .co-plan-amount { font-size: 20px; line-height: 24px; }
+}
