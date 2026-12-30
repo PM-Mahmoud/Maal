@@ -20,6 +20,8 @@ const { sessionStore } = require('./db/auth');
 const app = express();
 // Reports a caught error when its request ends in a 5xx (lib/monitoring.js).
 app.use(monitoring.requestMiddleware);
+// Before every body parser: an empty request still gets a req.body object.
+app.use(require('./lib/empty-body').emptyBody);
 // HEL-228: log heap size + in-flight request paths when memory spikes.
 const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
 app.use(memoryWatchdog.middleware);
@@ -39,6 +41,9 @@ require('./lib/security-headers').applySecurityHeaders(app, {
 // Trust the host's reverse proxy in production, so req.secure is correct (needed
 // for secure cookies), and nobody's forwarding headers elsewhere.
 app.set('trust proxy', require('./lib/origin-lock').trustProxySetting());
+// Express 5 reads nested query strings (?a[b]=1) as plain text unless told to.
+// GET /api/v1/planning takes them.
+app.set('query parser', 'extended');
 
 if (!process.env.DATABASE_URL) {
   console.error('ERROR: DATABASE_URL environment variable is required');
@@ -436,7 +441,7 @@ function sendNotFound(req, res) {
 // paths get a plain 404. No manifest → the old behaviour (200), logged once.
 const reactBuild = path.join(__dirname, 'public', 'app', 'index.html');
 const fs = require('fs');
-app.use('*', (req, res, next) => {
+app.use('/{*splat}', (req, res, next) => {
   // Skip API, dashboard (EJS), billing, score, onboarding, admin paths
   const skip = ['/api/', '/dashboard', '/billing', '/onboarding', '/score', '/login', '/signup', '/logout', '/forgot-password', '/reset-password', '/verify-email', '/admin', '/health', '/feedback', '/internal'];
   if (skip.some(p => req.originalUrl.startsWith(p))) return next();
@@ -463,7 +468,7 @@ app.use('*', (req, res, next) => {
 
 // ─── Global error handler ─────────────────────────────────────────────────
 // Must be registered after all routes. Catches any error passed to next(err)
-// or thrown in a synchronous route handler.
+// or thrown in a route handler, async ones included.
 app.use((err, req, res, next) => {
   console.error('Unhandled error:', safeError(err));
   monitoring.captureRequestError(err, req); // skips 4xx errors such as bad JSON
@@ -475,7 +480,10 @@ app.use((err, req, res, next) => {
   res.status(500).render('error', { layout: false });
 });
 
-const server = app.listen(port, () => {
+const server = app.listen(port, (err) => {
+  // Express 5 also calls this when the port can't be opened. Crash, so the host
+  // sees a failed start, instead of running the jobs below with no server.
+  if (err) throw err;
   console.log(`Server running on port ${port}`);
   monitoring.markReady();
   require('./services/advisor-analytics').preload();
