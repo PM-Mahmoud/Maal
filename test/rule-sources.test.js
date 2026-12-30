@@ -11,7 +11,7 @@ for (const key of ['AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_API_KEY', 'AZURE_OPENA
   delete process.env[key];
 }
 
-const { ruleSources, mergeSources, ruleMatches, sourceLinks, ruleChip, MAX_CHIPS } = require('../lib/rule-sources');
+const { ruleSources, namedIn, mergeSources, ruleMatches, sourceLinks, ruleChip, MAX_CHIPS } = require('../lib/rule-sources');
 const { getConstants } = require('../lib/au-constants');
 
 const D = '2026-12-21';
@@ -384,6 +384,28 @@ test('each 30 Dec benchmark topic shows its own official page (HEL-417)', () => 
   }
 });
 
+test('questions about someone, not "me", show the rule page too (HEL-423)', () => {
+  for (const [q, page] of [
+    ['When someone dies, is there one place to tell all the banks?', 'cancel-or-transfer-services'],
+    ['If a person dies, who has to tell the bank?', 'cancel-or-transfer-services'],
+    ['After a death, does the family notify each bank separately?', 'cancel-or-transfer-services'],
+    ["In NSW, if a child dies before their parent, do the grandchildren get that child's share under the parent's will?", 'act-2006-080'],
+    ['What happens under the will when a daughter died before the parent?', 'act-2006-080'],
+  ]) assert.ok(ruleSources(q, '2026-12-30').some((c) => c.url.includes(page)), q);
+  for (const q of ['What happens to a joint bank account when someone dies?', 'Does super go to the parents if a child dies?', 'Is there a tax on death benefits paid to a bank account?',
+    'If a child dies before their parents, who will get their super?', 'What is the best bank for life cover on death?']) {
+    assert.ok(!ruleSources(q, '2026-12-30').some((c) => /cancel-or-transfer-services|act-2006-080/.test(c.url)), q);
+  }
+});
+
+test('a library page counts as named only by its whole title of three words or more', () => {
+  const chips = [{ label: 'ATO: Payments from super', url: 'https://www.ato.gov.au/a' }, { label: 'Services Australia: Age Pension', url: 'https://www.servicesaustralia.gov.au/b' }];
+  assert.deepEqual(namedIn(chips, 'See “Payments from super” on the ATO site.'), [chips[0]]);
+  assert.deepEqual(namedIn(chips, 'The Age Pension is separate from any payments from superannuation.'), []);
+  assert.deepEqual(namedIn(null, 'Text'), []);
+  assert.deepEqual(namedIn([null, { url: 'https://www.ato.gov.au/x' }], null), []);
+});
+
 test('the chip is the first address in the source unless chipUrl names another one in it', () => {
   const source = 'ATO: First page https://www.ato.gov.au/a; ATO: Second page https://www.ato.gov.au/b, ok';
   assert.deepEqual(ruleChip({ source }), { label: 'ATO: First page', url: 'https://www.ato.gov.au/a' });
@@ -420,7 +442,7 @@ test('every rule keyword set and chipUrl is well formed', () => {
   }
 });
 
-test('the advisor answer puts the matching rule chip first and keeps at most 3 chips', async () => {
+test('the advisor answer shows the matching rule page, and a library page only when it is named', async () => {
   const gateway = require('../services/gateway');
   const advisor = require('../services/advisor');
   const saved = { hasAnyProvider: gateway.hasAnyProvider, completeAs: gateway.completeAs, verifyAndRevise: gateway.verifyAndRevise };
@@ -436,7 +458,15 @@ test('the advisor answer puts the matching rule chip first and keeps at most 3 c
   try {
     const rich = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: REDUNDANCY_Q }], [], {}, { knowledge });
     const links = rich.citations.filter((c) => c.url);
-    assert.deepEqual(links.map((c) => c.url), [REDUNDANCY_URL, library[0].url, library[1].url]);
+    // HEL-423: pages that were only near the question used to follow the rule page.
+    assert.deepEqual(links.map((c) => c.url), [REDUNDANCY_URL]);
+
+    gateway.completeAs = async () => 'The ATO’s page on payments from super says more about the super side.';
+    const ask = async (extra) => (await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: REDUNDANCY_Q }], [], {},
+      { knowledge: Promise.resolve({ section: '', sources: library, ...extra }) })).citations.filter((c) => c.url).map((c) => c.url);
+    assert.deepEqual(await ask({}), [REDUNDANCY_URL, library[0].url], 'a page the reply names');
+    const live = [{ title: 'Payments', url: library[0].url, text: 'Page text.' }];
+    assert.deepEqual(await ask({ live }), [REDUNDANCY_URL, library[0].url, library[1].url], 'live search pages stay, at most 3 in all');
 
     const other = await advisor.chatRich({ name: 'Sam' }, {}, null, [{ role: 'user', content: 'How does salary sacrifice work?' }], [], {},
       { knowledge: Promise.resolve({ section: '', sources: library }) });

@@ -15,7 +15,7 @@
 const { safeError } = require('../lib/safe-log');
 const gateway = require('./gateway');
 const { buildConstantsPrompt } = require('../lib/au-constants');
-const { ruleSources, mergeSources } = require('../lib/rule-sources');
+const { ruleSources, mergeSources, namedIn } = require('../lib/rule-sources');
 const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
 const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { needsSecondLook } = require('../lib/advisor-second-look');
@@ -442,10 +442,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   var knowledgeResult = await (knowledge || fetchKnowledge(messages, signal));
   var knowledgeSection = typeof knowledgeResult === 'string' ? knowledgeResult : (knowledgeResult?.section || '');
   var knowledgeSources = typeof knowledgeResult === 'string' ? [] : (knowledgeResult?.sources || []);
-  // HEL-335: the official page of each reviewed rule that matches the
-  // question (by the rule's stored keywords) leads the source chips.
   var questionText = (messages.slice().reverse().find(function(m) { return m.role === 'user'; }) || {}).content;
-  knowledgeSources = mergeSources(ruleSources(questionText), knowledgeSources);
   signal?.throwIfAborted();
   onStep?.('retrieving_data', 'end', extra?.readSummary);
   onStep?.('checking_constants', 'start');
@@ -600,7 +597,13 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const replaced = guarded.replaced || sealed.replaced;
   if (!replaced) reportFigures(sealed.text, { grounding: promptMessages[0].content, basePrompt }, messages);
   const liveSources = web.sources(web.usedIn(liveResults, sealed.text));
-  if (liveSources.length) knowledgeSources = mergeSources(ruleSources(questionText), liveSources.concat(knowledgeSources));
+  // HEL-335: the official page of each reviewed rule that matches the question
+  // (by the rule's stored keywords) leads the source chips. HEL-423: the rule is
+  // then what the answer rests on, so a library page joins it only when the reply
+  // names it. Pages from a live search were fetched for this question and stay.
+  const rulePages = ruleSources(questionText);
+  if (rulePages.length && !knowledgeResult?.live?.length) knowledgeSources = namedIn(knowledgeSources, sealed.text);
+  knowledgeSources = mergeSources(rulePages, liveSources.concat(knowledgeSources));
   // What lib/training-pairs.js needs to decide whether this answer may become
   // a training pair: only a draft the checker passed as written, unchanged.
   const check = {
