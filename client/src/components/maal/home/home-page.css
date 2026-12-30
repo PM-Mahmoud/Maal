@@ -113,7 +113,10 @@
 /* ---------- Net worth ---------- */
 .hp-nw-top { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
 .hp-nw-top .hp-stack { min-width: 0; }
-.hp-nw-top .hp-seg { margin-left: auto; }
+.hp-nw-top .hp-stack { margin-right: auto; }
+.hp-who button { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.hp-who button::after { content: ""; position: absolute; inset: -6px 0; }
+.hp-who svg { width: 15px; height: 15px; stroke-width: 1.75; }
 .hp .mh-chart { margin-top: 12px; }
 .hp-startdate { width: min(320px, calc(100vw - 32px)); padding: 16px; display: grid; gap: 12px; }
 .hp-startdate label { font-size: 13px; color: var(--mh-muted); display: grid; gap: 6px; }
@@ -129,24 +132,6 @@
 
 /* ---------- Spending calendar ---------- */
 .hp-spend-top { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.hp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1cqi, 8px); margin-top: 16px; }
-.hp-cal-dow { text-align: center; font: 600 11px/14px var(--mh-sans); letter-spacing: .06em; color: var(--mh-muted); padding-bottom: 4px; }
-.hp-day {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  min-height: clamp(44px, 8cqi, 56px); padding: 4px 2px; border: 1px solid var(--mh-line); border-radius: 10px;
-  background: var(--mh-card); font-size: clamp(10.5px, 1.6cqi, 12px); line-height: 1.25; color: var(--mh-ink);
-  font-variant-numeric: tabular-nums; min-width: 0;
-}
-.hp-day b { font-weight: 400; color: var(--mh-muted); overflow: hidden; text-overflow: clip; white-space: nowrap; max-width: 100%; }
-.hp-day[data-heat] { border-color: transparent; }
-.hp-day[data-heat] b { color: inherit; }
-.hp-day[data-heat="1"] { background: var(--mh-heat-1); }
-.hp-day[data-heat="2"] { background: var(--mh-heat-2); }
-.hp-day[data-heat="3"] { background: var(--mh-heat-3); }
-.hp-day[data-heat="4"] { background: var(--mh-heat-4); color: var(--mh-on-heat); }
-.hp-day[data-today="true"] { box-shadow: inset 0 0 0 1.5px var(--mh-ink); }
-.hp-day-blank { visibility: hidden; }
-html.dark .hp-day[data-heat="3"] { color: #F2F5F3; }
 
 /* ---------- Investments table ---------- */
 .hp-table { width: 100%; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); border-collapse: separate; border-spacing: 0; overflow: hidden; font-size: 13px; }
@@ -271,7 +256,6 @@ a.hp-list-row:hover { background: var(--mh-hover); }
 html[data-privacy="on"] .hp .hp-num-l.mh-amount,
 html[data-privacy="on"] .hp .hp-num-xl.mh-amount { filter: blur(9px); }
 html[data-privacy="on"] .hp .hp-change.mh-amount,
-html[data-privacy="on"] .hp .hp-day .mh-amount,
 html[data-privacy="on"] .hp .hp-table .mh-amount,
 html[data-privacy="on"] .hp .hp-acc-amt.mh-amount,
 html[data-privacy="on"] .hp .hp-small .mh-amount,
@@ -282,7 +266,7 @@ html .hp .mh-amount { transition: filter var(--mh-dur-base) var(--mh-ease-in); }
 }
 
 /* Phones (Figma 114:949): the Net worth card drops the Net worth / Assets / Debt switch. */
-@container (max-width: 420px) { .hp-nw-top .hp-seg { display: none; } }
+@container (max-width: 420px) { .hp-nw-top .hp-seg:not(.hp-who) { display: none; } }
 /* HEL-324: holding logo before the ticker. */
 .hp-sym { display: inline-flex; align-items: center; gap: 8px; }
 /* Account rows start and end on the section's edge. */

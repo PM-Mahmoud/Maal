@@ -20,6 +20,8 @@ declare module "*spending-overview.mjs" {
   export function monthCumulative(txns: Txn[], year: number, month: number, excluded: string[] | undefined, today?: Date): MonthSeries;
   export function shiftMonth(year: number, month: number, offset: number): { year: number; month: number };
   export function budgetUsage(input: { spent: number; budget: number | string | null | undefined; upcoming?: number; includeUpcoming?: boolean }): BudgetUsage | null;
+  export function subcategoryBreakdown(txns: Txn[], year: number, month: number, group: string, excluded?: string[]): Array<{ sub: string | null; amount: number }>;
+  export function monthSpend(txns: Txn[], year: number, month: number, excluded?: string[]): Txn[];
   export function categoryBreakdown(txns: Txn[], year: number, month: number, excluded: string[] | undefined): CategoryRow[];
   export function budgetMove(
     txns: unknown[], budgets: { category_group: string | null; monthly_amount: number | string }[], id: string | number, today: Date, excluded?: string[], upcoming?: number,

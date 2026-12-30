@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { EyeOff, Repeat } from "lucide-react";
+import { ArrowLeftRight, EyeOff, Repeat } from "lucide-react";
 import {
   countsAsSpend, groupOf, isIncome, isoDay, projectRecurring, twoWeekWindow,
 } from "../../../../../../shared/spending-overview.mjs";
@@ -18,42 +18,25 @@ import { catVars } from "../categoryColour";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
 import type { Recurring, SpendTxn } from "./useSpendingData";
 
-/** Latest transactions: category icon, merchant, date, amount. Money that doesn't count as spending is greyed. */
-export function LatestTransactionsCard({ transactions, excluded, loading, error }: {
-  transactions: SpendTxn[];
-  excluded: string[] | undefined;
-  loading: boolean;
-  error?: boolean;
-}) {
+/** Newest first: icon, merchant, date, amount. Money that doesn't count as spending is greyed. */
+export function TxnRows({ transactions, excluded, limit }: { transactions: SpendTxn[]; excluded: string[] | undefined; limit: number }) {
   const privacy = usePrivacy();
-  const recent = useMemo(
-    () => [...transactions]
-      .sort((a, b) => String(b.post_date || "").localeCompare(String(a.post_date || "")))
-      .slice(0, 5),
-    [transactions],
+  const rows = useMemo(
+    () => [...transactions].sort((a, b) => String(b.post_date || "").localeCompare(String(a.post_date || ""))).slice(0, limit),
+    [transactions, limit],
   );
   return (
-    <HomeCard label="Latest" labelId="so-latest-label"
-      actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}
-      bodyClassName="so-list-body">
-      {loading ? (
-        <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
-      ) : error ? (
-        <p className="sp-muted sp-small py-4 m-0">Transactions couldn’t load right now.</p>
-      ) : recent.length === 0 ? (
-        <p className="sp-muted sp-small py-4 m-0">No transactions yet.</p>
-      ) : (
-        <ul className="list-none m-0 p-0">
-          {recent.map((t, i) => {
+        <ul className="so-txns list-none m-0 p-0">
+          {rows.map((t, i) => {
             const amt = Number(t.amount) || 0;
             const group = groupOf(t);
             // Hidden in Transaction detail (HEL-100) → greyed like excluded money.
             const counted = !(t as SpendTxn & { hidden?: boolean }).hidden && (countsAsSpend(t, excluded) || isIncome(t));
             const Icon = iconForGroup(group);
             return (
-              <li key={t.id ?? i} className="so-txn" data-muted={!counted}>
+              <li key={`${t.id}-${i}`} className="so-txn" data-muted={!counted}>
                 <button type="button" className="td-txn-open" disabled={t.id == null}
-                  onClick={() => t.id != null && openTransactionDetail(t.id)}>
+                  onClick={() => t.id != null && openTransactionDetail(t.split_of ?? t.id!)}>
                 <span className="so-txn-icon cat-chip" style={catVars(group)} aria-hidden>
                   <AssetLogo kind="merchant" symbol={t.merchant || t.description} className="mh-alogo-fill" fallback={<Icon />} />
                 </span>
@@ -72,7 +55,27 @@ export function LatestTransactionsCard({ transactions, excluded, loading, error 
             );
           })}
         </ul>
-      )}
+  );
+}
+
+/** The latest transactions, in the page panel. */
+export function LatestTransactionsCard({ transactions, excluded, loading, error }: {
+  transactions: SpendTxn[];
+  excluded: string[] | undefined;
+  loading: boolean;
+  error?: boolean;
+}) {
+  return (
+    <HomeCard label="Latest" icon={ArrowLeftRight} to="/app/transactions" labelId="so-latest-label" bodyClassName="so-list-body"
+      fold={{ id: "spend-latest", short: "Latest", open: true }}
+      actions={<AskSparkButton label="Ask HelloMaal about your latest transactions" question="Can you walk me through my latest transactions? Anything unusual or worth a second look?" />}>
+      {loading ? (
+        <div className="space-y-3 py-4">{[0, 1, 2, 3].map((k) => <div key={k} className="mh-skel" style={{ height: 44 }} />)}</div>
+      ) : error ? (
+        <p className="sp-muted sp-small py-4 m-0">Transactions couldn’t load right now.</p>
+      ) : transactions.length === 0 ? (
+        <p className="sp-muted sp-small py-4 m-0">No transactions yet.</p>
+      ) : <TxnRows transactions={transactions} excluded={excluded} limit={5} />}
     </HomeCard>
   );
 }

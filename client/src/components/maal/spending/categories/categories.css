@@ -10,11 +10,6 @@
 /* Time period strip: sage bars, chosen month on a sage tile with an ink bar. */
 .sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 14px; }
 .sp .bd-pcol { border-radius: var(--mh-radius-sm); padding: 8px 2px 8px; }
-.sp .bd-pcol[aria-pressed="true"] { background: var(--mh-badge); color: var(--mh-badge-ink); box-shadow: none; }
-.sp .bd-pbar { fill: var(--mh-heat-2); fill-opacity: 1; }
-html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
-.sp .bd-pbar[data-sel="true"] { fill: var(--mh-accent); }
-.sp .bd-pbase { stroke: var(--mh-heat-2); stroke-width: 2; }
 .sp .bd-plabel { font-size: 13px; }
 .sp .bd-pstrip .ss-iconbtn { width: 28px; height: 28px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card); }
 .sp .bd-ptip { background: var(--mh-glass-menu); -webkit-backdrop-filter: var(--mh-glass-menu-filter); backdrop-filter: var(--mh-glass-menu-filter); border-color: var(--mh-line); border-radius: var(--mh-radius-field); box-shadow: var(--mh-glass-menu-edge); }
@@ -47,8 +42,6 @@ html.dark .sp .bd-pbar { fill: var(--mh-heat-3); }
 /* Side cards */
 .sp .bd-cf-list { gap: 14px; }
 .sp .bd-cf-bar { height: 6px; }
-.sp .bd-cf-net dt { font-weight: 500; }
-.sp .bd-cf-net { padding-top: 12px; }
 .bd-rows-body { padding-top: 6px !important; padding-bottom: 8px !important; }
 .sp .bd-txn { min-height: 64px; padding: 10px 0; border-radius: 0; }
 .sp .bd-txn:hover { background: none; }

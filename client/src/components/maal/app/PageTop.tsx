@@ -4,22 +4,25 @@ import { useLocation } from "@tanstack/react-router";
 import { usePaywallLock } from "@/components/maal/checkout/useMembership";
 import { pageTitleFor, pageTitleOverrideFor, subscribePageTitle } from "@/components/maal/nav/sections";
 import { useSectionTabs } from "@/components/maal/nav/SectionTabs";
+import { DockFigure } from "./DockFigure";
 import { GlassBar } from "./GlassBar";
 import { TopBarActions } from "./TopBar";
 
 /**
  * Glass capsules that stay as the page scrolls under them: the section's tabs
- * on the left, the shell actions on the right. Phones show the tabs only (the
+ * on the left, the page's main figure once it has scrolled away (DockFigure)
+ * and the shell actions on the right. Phones show the tabs only (the
  * actions are in the mobile top bar) and let them scroll away.
  */
-export function HeaderDock({ tabs, showAi }: { tabs?: ReactNode; showAi?: boolean }) {
+export function HeaderDock({ tabs }: { tabs?: ReactNode }) {
   return (
     <div className="as-dock">
       <div className="as-dock-left">
         {tabs && <GlassBar className="as-dock-tabs">{tabs}</GlassBar>}
       </div>
       <div className="as-dock-right">
-        <GlassBar className="as-dock-actions"><TopBarActions showAi={showAi} /></GlassBar>
+        <DockFigure />
+        <GlassBar className="as-dock-actions"><TopBarActions /></GlassBar>
       </div>
     </div>
   );

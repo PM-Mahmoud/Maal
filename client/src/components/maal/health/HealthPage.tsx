@@ -394,7 +394,7 @@ function ScoreHistory({ history }: { history: HealthData["score"]["history"] }) 
   const max = points.length ? points[points.length - 1].at : null;
   if (!enough) return null;
   return (
-    <PanelSection id="health.history" title="Score history" short="Score" icon={TrendingUp} figure={Math.round(Number(points[points.length - 1]?.value) || 0)} privateFigure={false} open>
+    <PanelSection id="health.history" title="Score history" short="Score" icon={TrendingUp} open>
       <div className="fh-card-top">
         <div className="hp-seg" role="group" aria-label="Group score history by">
           <button type="button" aria-pressed={by === "week"} onClick={() => setBy("week")}>Weekly</button>

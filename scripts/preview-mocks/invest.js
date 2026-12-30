@@ -17,6 +17,7 @@ module.exports = function register(app) {
     row(5, 'Betashares Nasdaq 100 ETF', 'etf', 'NDQ.AX', 210, 38.9, 51.06, 'SelfWealth', '2024-05-07'),
     row(6, 'Bitcoin', 'crypto', 'BTC', 0.0815, 61250, 139820, 'Crypto wallet', '2024-11-21'),
     row(7, 'Ethereum', 'crypto', 'ETH', 1.6, 3910, 5228, 'Crypto wallet', '2025-02-10'),
+    row(8, 'Unlisted co-op shares', 'other', 'COOP', 50, null, 24, 'SelfWealth', null),
   ];
   const quotes = {
     'VAS.AX': { price: 104.55, percent: 0.84, currency: 'AUD' },
@@ -36,9 +37,9 @@ module.exports = function register(app) {
   function row(id, name, kind, symbol, units, unitCost, price, account, date) {
     const value = Math.round(units * price);
     return {
-      id, name, kind, ticker: symbol, units: String(units), value: String(value), cost_basis: String(Math.round(units * unitCost)),
+      id, name, kind, ticker: symbol, units: String(units), value: String(value), cost_basis: unitCost === null ? null : String(Math.round(units * unitCost)),
       currency: 'AUD', source: 'manual', manual_symbol: symbol, manual_account: account,
-      manual_unit_cost: String(unitCost), manual_last_price: String(price), manual_purchase_date: date,
+      manual_unit_cost: unitCost === null ? null : String(unitCost), manual_last_price: String(price), manual_purchase_date: date,
       institution: account === 'Crypto wallet' ? null : account, updated_at: new Date(Date.now() - id * 7 * 60000).toISOString(),
     };
   }
@@ -84,6 +85,13 @@ module.exports = function register(app) {
       db: {
         listHoldingRows: async () => list,
         listInvestSeries: async (_u, days) => (list.length ? history(total).slice(-days) : []),
+        // Holdings join the record one after another over 400 days, so money paid in steps up.
+        listInvestAccountSeries: async (_u, _refs, days) => Object.fromEntries((list.length ? history(total).slice(-days) : []).map((p, i, all) => {
+          const day = 400 - (all.length - i);
+          const held = list.filter((r, k) => day >= Math.max(0, k - 2) * 60);
+          const share = p.value / total;
+          return [p.date, Object.fromEntries(held.map((r) => [`investment:${r.id}`, Math.round(Number(r.value) * share)]))];
+        })),
         listManualAccountNames: async () => [...new Set(list.map((r) => r.manual_account))].sort(),
         createManualHolding: async (_u, h, f) => {
           const id = nextId++;

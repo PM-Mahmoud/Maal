@@ -17,7 +17,7 @@ export function CashFlowCard({ transactions, excluded, year, month, loading, err
   const cf = useMemo(() => monthCashFlow(transactions, year, month, excluded), [transactions, year, month, excluded]);
   const max = Math.max(cf.income, cf.expenses, 1);
   return (
-    <HomeCard label="Cash flow" labelId="bd-cf-label" className="bd-cf" icon={ArrowLeftRight}
+    <HomeCard label="Cash flow" labelId="bd-cf-label" className="bd-cf" icon={ArrowLeftRight} to="/app/spending/reports"
       fold={{ id: "categories.cashflow", short: "Net", figure: loading || error ? undefined : signedWhole(cf.net), open: true }}
       actions={<AskSparkButton label="Ask HelloMaal about this month’s cash flow" question={`How did my income compare with my spending in ${monthLabel(year, month)}, and what could I do differently next month?`} />}>
       {loading ? <div className="mh-skel" style={{ height: 120 }} /> : error ? (
@@ -28,7 +28,6 @@ export function CashFlowCard({ transactions, excluded, year, month, loading, err
             <dd className="mh-bar bd-cf-bar" aria-hidden="true"><i data-alt="true" style={{ width: `${(cf.income / max) * 100}%` }} /></dd></div>
           <div><dt>Expenses</dt><dd className="mh-amount">{signedCents(-cf.expenses)}</dd>
             <dd className="mh-bar bd-cf-bar" aria-hidden="true"><i style={{ width: `${(cf.expenses / max) * 100}%` }} /></dd></div>
-          <div className="bd-cf-net"><dt>Net cash flow</dt><dd className="mh-amount" data-neg={cf.net < 0}>{signedCents(cf.net)}</dd></div>
         </dl>
       )}
     </HomeCard>
@@ -40,7 +39,7 @@ export function LargestCard({ transactions, excluded, year, month, loading, erro
   const list = useMemo(() => largestExpenses(transactions, year, month, excluded, 3), [transactions, year, month, excluded]);
   return (
     <HomeCard label="Largest transactions" labelId="bd-big-label" className="bd-big" icon={Receipt}
-      fold={{ id: "categories.largest", short: "Largest", figure: list.length ? aud(Number(list[0].spend)) : undefined, open: true }} bodyClassName="mh-card-body bd-rows-body">
+      fold={{ id: "categories.largest", short: "Largest", figure: list.length ? aud(Number(list[0].spend)) : undefined, figureInBody: true, open: true }} bodyClassName="mh-card-body bd-rows-body">
       {loading ? <div className="mh-skel" style={{ height: 90 }} /> : error ? (
         <p className="sp-muted sp-small m-0">Transactions couldn’t load right now.</p>
       ) : list.length === 0 ? (
@@ -64,7 +63,7 @@ export function FrequentCard({ transactions, excluded, year, month, loading, err
   const list = useMemo(() => frequentExpenses(transactions, year, month, excluded, 3), [transactions, year, month, excluded]);
   return (
     <HomeCard label="Most frequent" labelId="bd-freq-label" className="bd-freq" icon={Repeat}
-      fold={{ id: "categories.frequent", short: "Frequent", figure: list.length || undefined, privateFigure: false, open: true }} bodyClassName="mh-card-body bd-rows-body">
+      fold={{ id: "categories.frequent", short: "Frequent", figure: list.length || undefined, figureInBody: true, privateFigure: false, open: true }} bodyClassName="mh-card-body bd-rows-body">
       {loading ? <div className="mh-skel" style={{ height: 90 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Transactions couldn’t load right now.</p>
       ) : list.length === 0 ? (
