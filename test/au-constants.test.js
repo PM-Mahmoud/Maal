@@ -324,6 +324,8 @@ test('2026-27 reviewed rules carry the benchmark fixes, each with a source', () 
   assert.ok(/\$300 a fortnight/.test(all) && /\$11,800/.test(all), 'Work Bonus');
   assert.ok(/\$10,000 a financial year/.test(all) && /\$30,000 over five financial years/.test(all), 'gifting limits');
   assert.ok(/\$15,000 a financial year and \$50,000/.test(all), 'FHSS caps');
+  const fhss = rules.find(r => r.topic === 'First Home Super Saver').text;
+  assert.match(fhss, /determination from the ATO BEFORE settlement[\s\S]*within 60 days of the determination[\s\S]*within 90 DAYS of signing[\s\S]*14 days to ask, 28 to notify\) apply only to determinations made before 15 September 2024/, 'FHSS timing (HEL-416)');
   assert.ok(/\$540/.test(all) && /\$37,000/.test(all) && /\$40,000/.test(all), 'spouse offset');
   assert.ok(/\$75,000/.test(all), 'GST threshold');
 });

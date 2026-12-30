@@ -7,6 +7,7 @@
 
 const pool = require('./pool');
 const { PROVIDER_SOURCES } = require('../lib/data-quality');
+const { sharedRead } = require('../lib/shared-reads');
 
 // ─── cash_accounts ──────────────────────────────────────────────────────────
 
@@ -260,10 +261,9 @@ function summarizeWithDetail(accounts) {
   return withScoreDetail(summarizeAssets(accounts), require('../lib/score-inputs').accountDetail(accounts));
 }
 
-// Fetches all 7 tables for a user and summarizes them in one call. Thin
-// wrapper around summarizeAssets() — keep new calculation logic in the pure
-// function above, not here, so it stays testable without a DB.
-async function getLegacyAssetSummary(userId) {
+// All 7 tables' rows for a user in one statement, keyed as summarizeAssets()
+// takes them. The rows come back as JSON: BIGINTs are numbers, dates are text.
+const listAccountRows = sharedRead('accountRows', async (userId) => {
   const tables = [
     ['cashAccounts', 'cash_accounts'],
     ['investments', 'investments'],
@@ -280,8 +280,13 @@ async function getLegacyAssetSummary(userId) {
     ).join(' UNION ALL '),
     [userId]
   );
-  const accounts = Object.fromEntries(rows.map((row) => [row.key, row.accounts]));
-  return summarizeWithDetail(accounts);
+  return Object.fromEntries(rows.map((row) => [row.key, row.accounts]));
+});
+
+// Thin wrapper around summarizeAssets() — keep new calculation logic in the
+// pure function above, not here, so it stays testable without a DB.
+async function getLegacyAssetSummary(userId) {
+  return summarizeWithDetail(await listAccountRows(userId));
 }
 
 function canonicalSummaryMatchesLegacy(canonical, legacy) {
@@ -300,19 +305,18 @@ function withVisibleEquity(summary, equityTotal) {
   return summary;
 }
 
-async function getAssetSummary(userId) {
+const getAssetSummary = sharedRead('assetSummary', async (userId) => {
   const equity = require('./equity').visibleEquityTotal(userId);
-  const typed = pool.query(`SELECT ${TYPED_COLUMNS} FROM user_profiles WHERE user_id = $1`, [userId]);
+  const typed = require('./profiles').getProfileByUserId(userId);
   // Awaited below; avoids an unhandled rejection meanwhile.
   equity.catch(() => {});
   typed.catch(() => {});
   const summary = withVisibleEquity(await getRegisterAssetSummary(userId), await equity);
   // Amounts typed in Financial health, where no account holds them.
-  const { rows } = await typed;
-  summary.typed = typedAmounts(rows[0], summary);
+  summary.typed = typedAmounts(await typed, summary);
   summary.typedHecsTotal = summary.typed.hecs;
   return summary;
-}
+});
 
 async function getRegisterAssetSummary(userId) {
   // Start the canonical read alongside the legacy one (each DB round-trip is
@@ -354,5 +358,5 @@ module.exports = {
   listOtherAssets,
   listProviderAccountsForQuality,
   summarizeAssets, summarizeWithDetail, typedAmounts, TYPED_COLUMNS, wealthTotalsFromSummary, canonicalSummaryMatchesLegacy,
-  getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
+  listAccountRows, getLegacyAssetSummary, getAssetSummary, mergeAssetSummaryIntoProfile, withVisibleEquity,
 };
