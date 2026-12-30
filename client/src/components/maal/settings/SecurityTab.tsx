@@ -5,7 +5,7 @@
 // activity, reset all data (keeps the login and membership; same dialog
 // pattern as delete), delete account (493:4181 dialog, then /account-deleted 493:4373).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CircleCheck, Circle, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { AlertTriangle, CircleCheck, Check, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 import {
@@ -44,7 +44,7 @@ export function SecurityTab() {
       <YourDataCard />
       <ActivityCard />
       <section className="st-danger-zone" aria-labelledby="st-danger-zone">
-        <h2 id="st-danger-zone" className="st-danger-title">Danger zone</h2>
+        <h2 id="st-danger-zone" className="mh-title">Danger zone</h2>
         <p className="st-hint st-danger-hint">These actions permanently remove data and can’t be undone.</p>
         <ResetCard />
         <DeleteCard />
@@ -101,8 +101,8 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
           <ul className="st-rules" aria-label="Password rules">
             {RULES.map((r, i) => (
               <li key={r.label} data-ok={passes[i]}>
-                {passes[i] ? <CircleCheck aria-hidden /> : <Circle aria-hidden />}
                 <span>{r.label}<span className="sr-only">{passes[i] ? " (met)" : " (not met yet)"}</span></span>
+                {passes[i] && <Check aria-hidden />}
               </li>
             ))}
           </ul>

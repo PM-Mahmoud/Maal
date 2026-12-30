@@ -23,7 +23,7 @@ import {
 } from "./api";
 import { ConfirmDialog, DocDrawer, FiguresDialog, MoveDialog, NameDialog, renameFileInitial } from "./dialogs";
 import {
-  AskCard, FileRow, FolderMenu, FolderTile, HmDocRow, NewFolderTile, PrivateCard, UploadCard, type FileAction, type FolderAction,
+  AskCard, FileRow, FolderMenu, FolderTile, HmDocRow, PrivateCard, UploadCard, type FileAction, type FolderAction,
   type UploadItem,
 } from "./parts";
 import { Notices } from "@/components/maal/app/Notice";
@@ -247,7 +247,6 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
           <>
             <ul className="vt-folders" aria-label="Folders">
               {summaries.map((s) => <FolderTile key={s.id ?? "mine"} folder={s} onOpen={() => onView({ kind: "folder", id: s.id })} />)}
-              <NewFolderTile onClick={() => setNewFolder(true)} />
             </ul>
             <ListHead title="Recent files" sort={sort} onSort={setSort} />
             {recent.length
@@ -319,6 +318,8 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     </section>
   );
 
+  // An empty Vault or folder has its own Upload files button.
+  const ownUpload = view.kind === "folder" ? filesIn(files ?? [], folders ?? [], view.id).length === 0 : view.kind === "overview" && files?.length === 0 && folders?.length === 0;
   const emptyVault = !!files && files.length === 0;
   const suggestions = files && folders ? askSuggestions(files, folders, view.kind === "folder" ? view.id : undefined) : [];
 
@@ -337,7 +338,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
           <div className="vt-head">
             <div className="vt-head-actions">
               <button type="button" className="hp-btn" onClick={() => setNewFolder(true)}><FolderPlus aria-hidden className="vt-phone-only" />New folder</button>
-              <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>
+              {!ownUpload && <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden className="vt-phone-only" />Upload files</button>}
             </div>
           </div>
           {main}

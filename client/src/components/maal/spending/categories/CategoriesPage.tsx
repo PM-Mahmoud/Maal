@@ -73,7 +73,7 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
             <Link to="/app/spending/categories" search={{ view: "settings" }} className="sp-iconbtn sp-iconbtn--lg"
               aria-label="Category settings and rules" title="Settings and rules"><Settings aria-hidden /></Link>
           </div>
-          <div className="ct-period">
+          <div>
             <PeriodCard {...common} today={today}
               onPick={(y, mo) => setSearch({ month: monthKey(y, mo) === curKey ? undefined : monthKey(y, mo) })} />
           </div>

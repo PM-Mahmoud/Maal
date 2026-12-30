@@ -9,7 +9,6 @@
 .sv-intro { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .sv-intro-actions { display: flex; align-items: center; gap: 12px; }
 .sv-display { margin: 16px 0 0; font-family: var(--mh-serif); font-weight: 500; font-size: 32px; line-height: 38px; letter-spacing: -.035em; color: var(--mh-ink); }
-.sv-h2s { margin: 0; font-family: var(--mh-sans); font-size: 18px; line-height: 24px; font-weight: 600; color: var(--mh-ink); }
 .sv-h3 { margin: 0; font-family: var(--mh-sans); font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -.003em; color: var(--mh-ink); }
 .sv-h3l { margin: 0; font-family: var(--mh-sans); font-size: 18px; line-height: 24px; font-weight: 600; color: var(--mh-ink); }
 .sv-lead { margin: 12px 0 0; max-width: 560px; font-size: 15px; line-height: 22px; color: var(--mh-muted); }
