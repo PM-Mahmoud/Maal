@@ -106,9 +106,9 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
     case "growth":
       return (
         <>
-          <p className="fc-lead">The yearly return before inflation for your investments and super. We use {growthDefault(setup)}% by default, a long-run figure for a diversified mix.</p>
+          <p className="fc-lead">For investments and super, before inflation. {growthDefault(setup)}% is a long-run figure for a diversified mix.</p>
           <NumberField label="Portfolio growth" suffix="% a year" decimals negative error={error} value={s(draft.portfolioGrowthPct ?? growthDefault(setup))} onChange={(v) => set("portfolioGrowthPct", numOrNull(v))}
-            hint="Between -5% and 15%. Higher growth isn't guaranteed and usually comes with more ups and downs." />
+            hint="Between -5% and 15%. Higher growth isn't guaranteed." />
           {draft.portfolioGrowthPct != null && <button type="button" className="fc-link" onClick={() => set("portfolioGrowthPct", null)}>Use the default ({growthDefault(setup)}%)</button>}
         </>
       );
@@ -116,16 +116,16 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
       return (
         <>
           <NumberField label="Annual income (before tax)" money prefix="$" value={s(draft.annualIncome)} onChange={(v) => set("annualIncome", Number(v) || 0)} />
-          <NumberField label="Income growth" suffix="% a year" decimals negative error={error} value={s(draft.incomeGrowthPct)} onChange={(v) => set("incomeGrowthPct", Number(v) || 0)} hint="How much your pay rises each year before inflation." />
+          <NumberField label="Income growth" suffix="% a year" decimals negative error={error} value={s(draft.incomeGrowthPct)} onChange={(v) => set("incomeGrowthPct", Number(v) || 0)} hint="Before inflation." />
         </>
       );
     case "expenses":
       return <NumberField label="Expenses" money prefix="$" suffix="a month" value={s(draft.monthlyExpenses)} onChange={(v) => set("monthlyExpenses", Number(v) || 0)}
-        hint="Your everyday spending today. Events like a home purchase add their own costs on top." />;
+        hint="Events add their own costs on top." />;
     case "liabilities":
       return (
         <>
-          <p className="fc-lead">Your debts come from your linked and manual accounts. Change a balance, rate or minimum repayment in Accounts.</p>
+          <p className="fc-lead">Change a balance, rate or minimum repayment in Accounts.</p>
           <ul className="fc-clist">
             {setup.liabilities.length === 0 && <li className="fc-crow"><span className="fc-crow-label">No debts in your accounts</span></li>}
             {setup.liabilities.map((l) => (
@@ -139,11 +139,11 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         </>
       );
     case "birth":
-      return <DateField label="Birth date" value={draft.dateOfBirth} onChange={(v) => set("dateOfBirth", v || null)} hint="Used for your age, super access and the Age Pension." />;
+      return <DateField label="Birth date" value={draft.dateOfBirth} onChange={(v) => set("dateOfBirth", v || null)} hint="For super access and the Age Pension." />;
     case "planning":
       return (
         <NumberField label="Planning age" error={error} value={s(draft.lifeExpectancy)} onChange={(v) => set("lifeExpectancy", Number(v) || 0)}
-          hint={`The forecast runs to this age. Many plans use ${setup.lifeExpectancy.default} so savings last if you live longer than average.`} />
+          hint={`Many plans use ${setup.lifeExpectancy.default}, in case you live longer than average.`} />
       );
     case "location":
       return (
@@ -157,7 +157,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         <>
           <Segmented label="Relationship status" value={draft.partner ? "partnered" : "single"} onChange={(v) => set("partner", v === "partnered")}
             options={[{ value: "single", label: "Single" }, { value: "partnered", label: "Partnered" }]} />
-          <p className="fc-fine">Partnered uses couple retirement standards, couple Age Pension rates and family thresholds for the Medicare levy surcharge. Your partner's own super and assets aren't added yet.</p>
+          <p className="fc-fine">Partnered uses couple rates and thresholds. Your partner's own super and assets aren't added yet.</p>
         </>
       );
     case "hospital":
@@ -165,7 +165,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
         <>
           <Segmented label="Private hospital cover" value={draft.privateHospitalCover ? "yes" : "no"} onChange={(v) => set("privateHospitalCover", v === "yes")}
             options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No" }]} />
-          <p className="fc-fine">Without private hospital cover, the Medicare levy surcharge applies once your income is above the threshold.</p>
+          <p className="fc-fine">Without it, the Medicare levy surcharge applies above the income threshold.</p>
         </>
       );
     case "dependants": {
@@ -176,7 +176,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
       const put = (next: string[]) => setDraft({ ...draft, dependantsDob: next, dependants: next.length });
       return (
         <>
-          <p className="fc-lead">Children or others who rely on you. Use a Have a child or Education costs event to add their costs.</p>
+          <p className="fc-lead">Add their costs with a Have a child or Education costs event.</p>
           {list.map((d, i) => (
             <div key={i} className="fc-dep">
               <DateField label={`Dependant ${i + 1} · date of birth`} value={d} onChange={(v) => put(list.map((x, xi) => (xi === i ? v : x)))} />
@@ -190,7 +190,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
     case "target":
       return (
         <>
-          <ToggleRow label="Leave a legacy" checked={draft.legacy} onChange={(v) => set("legacy", v)} hint="Count a market scenario as a success only if this amount is left at your planning age." />
+          <ToggleRow label="Leave a legacy" checked={draft.legacy} onChange={(v) => set("legacy", v)} hint="A plan then succeeds only if this amount is left." />
           {draft.legacy && <NumberField label="Net worth target" money prefix="$" value={s(draft.legacyAmount)} onChange={(v) => set("legacyAmount", Number(v) || 0)} />}
         </>
       );
@@ -198,7 +198,7 @@ export function CustomiseEdit({ k, draft, setDraft, setup }: { k: CustomKey; dra
       return (
         <>
           <NumberField label="Inflation" suffix="% a year" decimals error={error} value={s(draft.inflationPct ?? inflationDefault(setup))} onChange={(v) => set("inflationPct", numOrNull(v))}
-            hint="The Reserve Bank targets 2 to 3%. Used to show figures in today's dollars." />
+            hint="The Reserve Bank targets 2 to 3%." />
           {draft.inflationPct != null && <button type="button" className="fc-link" onClick={() => set("inflationPct", null)}>Use the default ({inflationDefault(setup)}%)</button>}
         </>
       );

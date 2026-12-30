@@ -178,7 +178,7 @@ function BuyHome(c: FormCtx) {
   return (
     <>
       <TextField label="Title" value={str(e.title)} onChange={(v) => set("title", v)} error={c.err("title")} />
-      <Money c={c} k="price" label="Home price" info="The price you expect to pay, in today's dollars." />
+      <Money c={c} k="price" label="Price (today’s dollars)" />
       <SelectField label="Payment type" value={str(e.paymentType)} onChange={(v) => set("paymentType", v)} options={[
         { value: "cash", label: "Pay in full from savings" }, { value: "loan", label: "Home loan" },
         { value: "interest_free", label: "Interest-free home finance (coming soon)", disabled: true },
@@ -187,7 +187,7 @@ function BuyHome(c: FormCtx) {
         <>
           <Note>HelloMaal doesn't recommend taking on interest-bearing debt. This models a loan you've already chosen so you can see its full cost.</Note>
           <NumberField label="Deposit" suffix="%" decimals value={str(e.depositPct)} onChange={(v) => set("depositPct", v)} error={c.err("depositPct")}
-            info="The share of the price you pay upfront. The rest is borrowed." hint={price > 0 ? <>Your deposit is {amt(price * (Number(e.depositPct) || 0) / 100)}.</> : undefined} />
+            hint={price > 0 ? <>Your deposit is {amt(price * (Number(e.depositPct) || 0) / 100)}.</> : undefined} />
           {Number(e.depositPct) < 20 && <Note>With a deposit under 20%, lenders usually charge lenders mortgage insurance (LMI). LMI isn't included in this forecast.</Note>}
         </>
       )}
@@ -195,7 +195,7 @@ function BuyHome(c: FormCtx) {
       {loan && (
         <div className="fc-row2">
           <SelectField label="Loan term" value={str(e.loanTermYears)} onChange={(v) => set("loanTermYears", Number(v))} options={[10, 15, 20, 25, 30, 35].map((y) => ({ value: String(y), label: `${y} years` }))} />
-          <NumberField label="Interest rate" suffix="%" decimals value={str(e.interestRate)} onChange={(v) => set("interestRate", v)} info="The yearly rate on the loan. Rates change over time; this forecast holds it steady." />
+          <NumberField label="Interest rate" suffix="%" decimals value={str(e.interestRate)} onChange={(v) => set("interestRate", v)} info="Held steady in this forecast. Real rates change." />
         </div>
       )}
       <div className="fc-row2">
@@ -203,7 +203,7 @@ function BuyHome(c: FormCtx) {
         <PostcodeField label="Postcode" value={str(e.postcode)} onChange={(v) => set("postcode", v)} error={c.err("postcode")} />
       </div>
       <ToggleRow label="First home buyer" checked={!!e.firstHomeBuyer} onChange={(v) => set("firstHomeBuyer", v)}
-        hint={e.firstHomeBuyer && detail?.firstHomeText ? detail.firstHomeText : "First home buyer concessions depend on your state, the price and other rules."} />
+        hint={e.firstHomeBuyer && detail?.firstHomeText ? detail.firstHomeText : "Depends on your state, the price and other rules."} />
       {price > 0 && (
         <Box label="Upfront costs" rows={[
           { label: loan ? "Deposit" : "Home price", value: amt(detail?.deposit ?? (loan ? price * (Number(e.depositPct) || 0) / 100 : price)) },
@@ -225,7 +225,7 @@ function BuyHome(c: FormCtx) {
         <Money c={c} k="councilRates" label="Rates a year" />
         <Money c={c} k="homeInsurance" label="Insurance a year" />
       </div>
-      <p className="fc-fine">Leave rates and insurance blank to use 1% of the home price a year for rates, insurance and upkeep.</p>
+      <p className="fc-fine">Leave both blank to use 1% of the price a year, upkeep included.</p>
     </>
   );
 }
@@ -253,12 +253,12 @@ function SellProperty(c: FormCtx) {
       )}
       <YearField c={c} label="Sale year" />
       {options.length > 0 && detail?.notSold && <Note>There’s nothing to sell in {str(e.year)}. Choose a year after you buy, or another property.</Note>}
-      <Money c={c} k="price" label="Expected sale price (optional)" info="Leave blank to use the property's projected value in the sale year." />
+      <Money c={c} k="price" label="Sale price (optional)" hint="Blank uses its projected value." />
       <NumberField label="Selling costs" suffix="% of sale price" decimals value={str(e.sellingCostPct)} onChange={(v) => set("sellingCostPct", v)}
-        info="Agent fees, marketing and legal costs. 2.5% is a typical starting point." />
+        info="Agent, marketing and legal costs. 2.5% is typical." />
       <ToggleRow label="Main residence" checked={e.mainResidence !== false} onChange={(v) => set("mainResidence", v)}
-        hint={e.mainResidence !== false ? "Your main residence is generally exempt from capital gains tax." : "Capital gains tax applies. We estimate it with the 50% discount rules in force in the sale year."} />
-      <ToggleRow label="Pay off a linked loan" checked={e.payOffLoan !== false} onChange={(v) => set("payOffLoan", v)} hint="Repay the mortgage on this property from the sale." />
+        hint={e.mainResidence !== false ? "Generally exempt from capital gains tax." : "Capital gains tax applies, estimated with the sale year’s discount rules."} />
+      <ToggleRow label="Pay off a linked loan" checked={e.payOffLoan !== false} onChange={(v) => set("payOffLoan", v)} />
       {detail?.salePrice != null && (
         <Box label={`Sale in ${detail.year ?? e.year}`} rows={[
           { label: "Sale price", value: amt(detail.salePrice) },
@@ -279,8 +279,7 @@ function HaveChild(c: FormCtx) {
   return (
     <>
       <TextField label="Title" value={str(e.title)} onChange={(v) => set("title", v)} error={c.err("title")} />
-      <Money c={c} k="costPerYear" label="Cost per year" info="Food, clothing, childcare, activities and everyday costs, in today's dollars."
-        hint="A typical yearly cost for an Australian family. Change it to suit yours." />
+      <Money c={c} k="costPerYear" label="Cost a year (today’s dollars)" hint="Typical for an Australian family, childcare included." />
       <YearField c={c} label="Child's birth year" />
       <SelectField label="Length of costs" value={str(e.years || 18)} onChange={(v) => set("years", Number(v))} options={[18, 21, 25].map((y) => ({ value: String(y), label: `${y} years` }))} />
     </>
@@ -304,7 +303,7 @@ function Education(c: FormCtx) {
           <SelectField label="School type" value={str(e.schoolType || "public")} onChange={(v) => set("schoolType", v)} options={[
             { value: "public", label: "Public" }, { value: "catholic", label: "Catholic" }, { value: "independent", label: "Independent" },
           ]} />
-          <Money c={c} k="feesPerYear" label="Fees per year" info="Fees rise each year with education costs, not general inflation." />
+          <Money c={c} k="feesPerYear" label="Fees per year" info="Rises with education costs, not general inflation." />
           <div className="fc-row2"><YearField c={c} label="Starts" /><YearField c={c} k="endYear" label="Ends" /></div>
         </>
       )}
@@ -315,8 +314,8 @@ function Education(c: FormCtx) {
             <YearField c={c} label="Starts" />
           </div>
           <ToggleRow label="Pay fees upfront instead of HECS-HELP" checked={!!e.payUpfront} onChange={(v) => set("payUpfront", v)}
-            hint="With HECS-HELP the student repays the loan from their own income later, so it doesn't change your forecast." />
-          {!!e.payUpfront && <Money c={c} k="feesPerYear" label="Fees per year" info="Fees rise each year with education costs, not general inflation." />}
+            hint="With HECS-HELP the student repays it later, so your forecast stays the same." />
+          {!!e.payUpfront && <Money c={c} k="feesPerYear" label="Fees per year" info="Rises with education costs, not general inflation." />}
         </>
       )}
       {mode === "lump" && (<><Money c={c} k="amount" label="Amount needed" /><YearField c={c} label="Year the money is needed" /></>)}
@@ -398,8 +397,7 @@ function PayDownDebt(c: FormCtx) {
   const charged = chosen.some((d) => d.kind !== "hecs");
   return (
     <>
-      <Money c={c} k="extraMonthly" label="Extra repayment" suffix="a month" info="Money on top of your minimum repayments. When a debt is cleared, its minimum rolls onto the next one."
-        hint="We take this from your spare cash flow each month." />
+      <Money c={c} k="extraMonthly" label="Extra repayment" suffix="a month" info="From your spare cash, on top of your minimums. A cleared debt’s minimum rolls onto the next." />
       <YearField c={c} label="Start year" />
       <Segmented label="Strategy" value={(e.strategy as "avalanche" | "snowball") || "avalanche"} onChange={(v) => set("strategy", v)} options={[
         { value: "avalanche", label: "Avalanche", sub: "Highest interest first" }, { value: "snowball", label: "Snowball", sub: "Smallest balance first" },
@@ -454,7 +452,7 @@ export function EmployeeShares(c: FormCtx & { step: number }) {
       {step === 1 && (
         <>
           <TextField label="Company" value={str(e.company)} onChange={(v) => { set("company", v); set("title", v ? `${v} shares` : "Employee shares"); }} error={c.err("company")} />
-          <Money c={c} k="sharePrice" label="Share price today" decimals info="Used as the starting point for your sale price. You can change it on the last step." />
+          <Money c={c} k="sharePrice" label="Share price today" decimals />
           <ToggleRow label="Listed on the ASX" checked={e.listed !== false} onChange={(v) => set("listed", v)} />
         </>
       )}
@@ -494,7 +492,7 @@ export function EmployeeShares(c: FormCtx & { step: number }) {
           <Note>Employee shares are usually taxed at the deferred taxing point. We model it as the year you sell, at your marginal rate. Your circumstances may differ, so check with the ATO.</Note>
           <DateField label="Sale date" value={str(e.saleDate) || null} onChange={(v) => set("saleDate", v || null)} error={c.err("saleDate")} />
           <NumberField label="Shares to sell" value={str(e.sharesToSell)} onChange={(v) => set("sharesToSell", v)} error={c.err("sharesToSell")} />
-          <Money c={c} k="salePrice" label="Expected price per share" decimals info="Your best guess of the share price when you sell."
+          <Money c={c} k="salePrice" label="Expected price per share" decimals
             hint={pos(e.sharePrice) ? <>Share price today is ${Number(e.sharePrice).toFixed(2)}.</> : undefined} />
           {options && (
             <div className="fc-row2">

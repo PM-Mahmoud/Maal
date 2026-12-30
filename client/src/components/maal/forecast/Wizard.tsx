@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowLeft, BriefcaseBusiness, ChartSpline, ChevronRight, CalendarHeart, CreditCard, Flag, Gauge, Info, Landmark, Minus, Palmtree, Plus, ReceiptText, ShieldCheck, UserRound, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChartSpline, ChevronRight, CalendarHeart, Gauge, Info, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { usePrivacy } from "@/components/maal/home/prefs";
@@ -22,17 +22,7 @@ const STEPS = ["intro", "about", "accounts", "income", "expenses", "liabilities"
 type Step = (typeof STEPS)[number];
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
 
-/** Forest panel per step: icon tile and a Lora caption (Figma wizard frames). */
-const PANEL: Partial<Record<Step, { icon: LucideIcon; caption: string }>> = {
-  about: { icon: UserRound, caption: "A forecast starts with you: your age and where you live." },
-  accounts: { icon: Landmark, caption: "Your linked and manual accounts are today's starting point." },
-  income: { icon: BriefcaseBusiness, caption: "What you earn now, and how it could grow." },
-  expenses: { icon: ReceiptText, caption: "What you spend each month shapes what's left to save." },
-  liabilities: { icon: CreditCard, caption: "Debts you owe today, paid down over time." },
-  retirement: { icon: Palmtree, caption: "When you'd like to stop working, and how you'd like to live." },
-  planning: { icon: Flag, caption: "How long your plan needs to last." },
-};
-const PANEL_STEPS: Step[] = ["about", "accounts", "income", "expenses", "liabilities", "retirement", "planning"];
+const NUMBERED: Step[] = ["about", "accounts", "income", "expenses", "liabilities", "retirement", "planning"];
 
 /** /app/forecast/new — "Create a forecast" (HEL-151), full screen above the app shell. */
 export function ForecastWizard() {
@@ -67,7 +57,7 @@ export function ForecastWizard() {
     <div className="mh fw-root" role="dialog" aria-modal="true" aria-label="Create a forecast">
       <header className="fw-head">
         {step !== "creating" ? <button type="button" className="mh-btn-outline fw-back" onClick={back}><ArrowLeft aria-hidden /> Back</button> : <span />}
-        <span className="fc-label">Forecast</span>
+        <span className="fc-label">{NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : "Forecast"}</span>
         {step !== "creating" ? <Link to="/app/forecast" className="mh-btn-outline fw-close">Close <X aria-hidden /></Link> : <span />}
       </header>
       <div className="fw-progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length - 1} aria-valuenow={Math.min(i + 1, STEPS.length - 1)} aria-label="Progress">
@@ -95,17 +85,7 @@ export function ForecastWizard() {
               {step === "planning" && <Planning s={s} setup={setup} patch={patch} onNext={next} />}
             </div>
             <aside className="fw-panel" aria-hidden>
-              {step === "intro" && <IntroPreview />}
-              {PANEL[step] && (() => {
-                const P = PANEL[step]!;
-                return (
-                  <div className="fw-art">
-                    <span className="fw-art-tile"><P.icon /></span>
-                    <span className="fw-art-step">Step {PANEL_STEPS.indexOf(step) + 1} of {PANEL_STEPS.length}</span>
-                    <p className="fw-art-caption">{P.caption}</p>
-                  </div>
-                );
-              })()}
+              <ExamplePreview />
             </aside>
           </div>
         )}
@@ -141,20 +121,21 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 function Intro({ onNext }: { onNext: () => void }) {
   return (
     <>
-      <Title lead="You know your finances today. Now get a clear view of where they could be heading, and how life’s big events might shape the path.">Forecast your financial future</Title>
+      <Title lead="See where your money is heading.">Forecast your financial future</Title>
       <ul className="fw-benefits">
-        <li><ChartSpline aria-hidden /><div><strong>Instantly see your future</strong><p>Your accounts, income and retirement goals project your net worth and cash flow.</p></div></li>
-        <li><CalendarHeart aria-hidden /><div><strong>Add life’s big moments</strong><p>From buying a home to having a child, see how each event could change your path.</p></div></li>
-        <li><Gauge aria-hidden /><div><strong>Pressure-test your plans</strong><p>Simulated markets estimate how likely your savings are to last.</p></div></li>
+        <li><ChartSpline aria-hidden /><strong>Your net worth and cash flow, year by year</strong></li>
+        <li><CalendarHeart aria-hidden /><strong>Life’s big moments, like a home or a child</strong></li>
+        <li><Gauge aria-hidden /><strong>How likely your savings are to last</strong></li>
       </ul>
-      <p className="fc-fine">Illustration only. HelloMaal doesn’t guarantee results. The forecast uses current Australian tax, super and Age Pension rules; the method is explained in the FAQ on the Forecast page.</p>
+      <p className="fc-fine">Illustration only. HelloMaal doesn’t guarantee results. The forecast uses current Australian tax, super and Age Pension rules; the method is under How this works on the Forecast page.</p>
       <div className="fw-note"><ShieldCheck aria-hidden /><span>Education only. HelloMaal doesn’t provide financial advice or recommend products.</span></div>
       <Continue onClick={onNext} label="Get started" />
     </>
   );
 }
 
-function IntroPreview() {
+/** The example chart beside every step. */
+function ExamplePreview() {
   return (
     <div className="fw-preview">
       <div className="fw-preview-card">
@@ -173,7 +154,7 @@ function About({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Setup;
   const dobError = s.dateOfBirth && (age == null || age < 18 || age > 99) ? "Forecasts are available from age 18 to 99." : null;
   return (
     <>
-      <Title lead="A few basics so we can work out tax, super and Age Pension rules for you. We’ve filled in what we already know from your profile.">Let’s get started! <br />Tell us about yourself</Title>
+      <Title lead="Check these. We filled in what we know.">Let’s get started! <br />Tell us about yourself</Title>
       <DateField id="fw-dob" label="Date of birth" value={s.dateOfBirth} max={setup.asOf} onChange={(v) => patch({ dateOfBirth: v || null })}
         error={dobError ?? undefined} hint={age != null ? `You’re ${age}.` : undefined} />
       <div className="fw-row">
@@ -189,7 +170,7 @@ function About({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Setup;
       </div>
       <div className="fw-box">
         <div className="fc-toggle-row">
-          <div><span className="fc-label">Forecast with partner</span><small>Plan as a household: couple Age Pension rates and ASFA couple standards. You can change this later.</small></div>
+          <div><span className="fc-label">Forecast with partner</span><small>Uses couple Age Pension rates and ASFA couple standards.</small></div>
           <Switch label="Forecast with partner" checked={s.partner} onChange={(v) => patch({ partner: v })} />
         </div>
         {s.partner && <Money id="fw-pinc" label="Partner’s annual income (before tax)" value={s.partnerIncome} onChange={(v) => patch({ partnerIncome: v })} />}
@@ -204,7 +185,7 @@ const KIND_LABEL: Record<string, string> = { cash: "Cash", investment: "Investme
 function Accounts({ setup, onNext }: { setup: Setup; onNext: () => void }) {
   return (
     <>
-      <Title lead="Does this look right? You can add more accounts at any time.">Review your accounts</Title>
+      <Title lead="Does this look right?">Review your accounts</Title>
       {setup.accounts.length === 0 ? (
         <p className="mh-muted">No accounts yet. Add one so your forecast starts from your real balances.</p>
       ) : (
@@ -237,17 +218,17 @@ function Income({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<
   const noIncome = !(s.annualIncome > 0) && !(s.additionalIncome > 0);
   return (
     <>
-      <Title lead="The total you earn in a year before tax, including salary, bonuses and other regular income. It sets your tax, super and savings each year.">Review your income</Title>
+      <Title lead="Before tax, including bonuses.">Review your income</Title>
       <p className="fc-label fw-section">Income</p>
       <Money id="fw-income" label="Income per year" value={s.annualIncome} onChange={(v) => patch({ annualIncome: v })} />
       <div className="fw-box">
         <div className="fc-toggle-row">
-          <div><span className="fc-toggle-label">Increasing income</span><small>Expected growth from raises or promotions. Around 3% a year is common, but it varies.</small></div>
+          <div><span className="fc-toggle-label">Increasing income</span><small>Around 3% a year is common, but it varies.</small></div>
           <Switch label="Increasing income" checked={growth} onChange={(v) => { setGrowth(v); patch({ incomeGrowthPct: v ? 3 : 0 }); }} />
         </div>
         {growth && <Money id="fw-growth" label="Income growth per year" suffix="%" value={s.incomeGrowthPct} onChange={(v) => patch({ incomeGrowthPct: v })} error={growthError} />}
         <div className="fc-toggle-row">
-          <div><span className="fc-toggle-label">Additional income</span><small>Money from a side business or other work, until you retire.</small></div>
+          <div><span className="fc-toggle-label">Additional income</span><small>From a side business or other work, until you retire.</small></div>
           <Switch label="Additional income" checked={extra} onChange={(v) => { setExtra(v); if (!v) patch({ additionalIncome: 0 }); }} />
         </div>
         {extra && <Money id="fw-extra" label="Additional income per year (before tax)" value={s.additionalIncome} onChange={(v) => patch({ additionalIncome: v })} />}
@@ -291,7 +272,7 @@ function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partia
   const label = (k: string) => new Date(`${k}T00:00:00`).toLocaleDateString("en-AU", { month: "short" });
   return (
     <>
-      <Title lead="Your recent spending is a starting point for future expenses. Adjust it if it doesn’t look right; you can add future life events later.">Review your expenses</Title>
+      <Title lead="We start from your recent spending.">Review your expenses</Title>
       <section className="fw-box">
         <p className="fc-label">Your expenses</p>
         {loading ? <div className="fc-skeleton fw-bars-skel" aria-busy="true" aria-label="Loading expenses" /> : withData.length === 0 ? (
@@ -320,7 +301,7 @@ const DEBT_LABEL: Record<string, string> = { mortgage: "Mortgage", loans: "Loan"
 function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
   return (
     <>
-      <Title lead="What you owe today shapes your future cash flow. Review and update your debts any time from Accounts.">Review your liabilities</Title>
+      <Title lead="Change these any time in Accounts.">Review your liabilities</Title>
       {setup.liabilities.length ? (
         <ul className="fw-debts">
           {setup.liabilities.map((d, k) => (
@@ -328,7 +309,7 @@ function Liabilities({ setup, onNext }: { setup: Setup; onNext: () => void }) {
           ))}
         </ul>
       ) : (
-        <div className="fw-note"><Info aria-hidden /><span><strong>No liabilities found.</strong> We couldn’t find any debts linked to your account. Continue if you don’t have any, or add them from Accounts.</span></div>
+        <div className="fw-note"><Info aria-hidden /><span><strong>No liabilities found.</strong> Continue if you don’t have any, or add them in Accounts.</span></div>
       )}
       <div className="fw-actions">
         <Link to="/app" search={{ tab: "accounts" }} className="mh-btn-outline"><Plus aria-hidden /> Manage debts</Link>
@@ -353,9 +334,9 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
   const ageError = age != null && s.retirementAge < age ? "Choose an age from today onwards." : s.retirementAge < 40 || s.retirementAge > 85 ? "Choose an age between 40 and 85." : null;
   return (
     <>
-      <Title lead="Even if retirement feels far off, planning now can make a big difference to your lifestyle later.">Let’s add your retirement goals</Title>
+      <Title>Let’s add your retirement goals</Title>
       <p className="fc-label fw-section">Retirement lifestyle</p>
-      <p className="fc-fine fw-tight">Imagine your spending in retirement, in today’s dollars. Frugal and Reasonable follow the ASFA modest and comfortable standards{s.partner ? " for couples" : " for singles"}.</p>
+      <p className="fc-fine fw-tight">In today’s dollars. Frugal and Reasonable follow the ASFA modest and comfortable standards{s.partner ? " for couples" : " for singles"}.</p>
       <div className="fw-slider" data-disabled={custom || undefined}>
         <input type="range" min={0} max={3} step={1} value={idx} disabled={custom} aria-label="Retirement lifestyle"
           aria-valuetext={`${LEVELS[idx].label}, ${aud(amount(LEVELS[idx].key))} a month`}
@@ -376,7 +357,7 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
       {custom && <Money id="fw-custom" label="Retirement spending per month" value={s.retirementSpendMonthly} onChange={(v) => patch({ retirementSpendMonthly: v })} />}
 
       <p className="fc-label fw-section">Retirement age</p>
-      <p className="fc-fine fw-tight">The Age Pension starts at {setup.rules.agePensionAge} and super can usually be accessed from {setup.rules.preservationAge} once you retire, but your ideal age depends on your lifestyle and goals.</p>
+      <p className="fc-fine fw-tight">The Age Pension starts at {setup.rules.agePensionAge} and super can usually be accessed from {setup.rules.preservationAge} once you retire.</p>
       <NumberField id="fw-rage" label="Target retirement age" value={s.retirementAge || ""} onChange={(v) => patch({ retirementAge: Number(v) || 0 })}
         error={ageError || undefined} hint={retireYear ? `You will be retiring in ${retireYear}.` : undefined} />
       <div className="fw-box">
@@ -385,7 +366,7 @@ function Retirement({ s, setup, patch, onNext }: { s: ForecastSettings; setup: S
           <div><dt>Employer contributions (Super Guarantee)</dt><dd>{sgPct}%</dd></div>
         </dl>
         <Money id="fw-vcc" label="Extra before-tax contributions a year" value={s.voluntaryConcessional} onChange={(v) => patch({ voluntaryConcessional: v })}
-          hint={`Salary sacrifice or personal deductible contributions. The ${setup.rules.fy} concessional cap is ${aud(setup.rules.concessionalCap)} including employer contributions; the forecast keeps you within it.`} />
+          hint={`The ${setup.rules.fy} cap is ${aud(setup.rules.concessionalCap)} with employer contributions. The forecast stays within it.`} />
       </div>
       <Continue onClick={onNext} disabled={!!ageError || (custom && !(Number(s.retirementSpendMonthly) > 0))} />
     </>
@@ -397,13 +378,12 @@ function Planning({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Set
   const err = s.lifeExpectancy < 60 || s.lifeExpectancy > 110 ? "Choose an age between 60 and 110." : s.retire && s.lifeExpectancy <= s.retirementAge ? "Choose an age after your retirement age." : null;
   return (
     <>
-      <Title lead="Hard to think about, but important. How long you plan for decides how far your forecast runs.">Last step: planning through end of life</Title>
-      <p className="fc-label fw-section">Planning age</p>
-      <p className="fc-fine fw-tight">Australians born today live to about {Math.round(le.male)} (men) and {Math.round(le.female)} (women) on average ({le.source}). Many people plan to {le.default} or beyond so they don’t outlive their savings.</p>
-      <NumberField id="fw-le" label="Plan until age" value={s.lifeExpectancy || ""} onChange={(v) => patch({ lifeExpectancy: Number(v) || 0 })} error={err ?? undefined} />
+      <Title>Last step: planning through end of life</Title>
+      <p className="fc-fine fw-tight">Average life expectancy is about {Math.round(le.male)} for men and {Math.round(le.female)} for women ({le.source}). Many people plan to {le.default} or beyond.</p>
+      <NumberField id="fw-le" label="Plan to age" value={s.lifeExpectancy || ""} onChange={(v) => patch({ lifeExpectancy: Number(v) || 0 })} error={err ?? undefined} />
       <div className="fw-box">
         <div className="fc-toggle-row">
-          <div><span className="fc-toggle-label">Leave a legacy</span><small>By default the forecast focuses on covering your own expenses. Turn this on to count a plan as successful only if this amount is left.</small></div>
+          <div><span className="fc-toggle-label">Leave a legacy</span><small>A plan then succeeds only if this amount is left.</small></div>
           <Switch label="Leave a legacy" checked={s.legacy} onChange={(v) => patch({ legacy: v, legacyAmount: v ? s.legacyAmount : 0 })} />
         </div>
         {s.legacy && <Money id="fw-legacy" label="Legacy amount (today’s dollars)" value={s.legacyAmount} onChange={(v) => patch({ legacyAmount: v })} />}
@@ -416,13 +396,13 @@ function Planning({ s, setup, patch, onNext }: { s: ForecastSettings; setup: Set
 function Ready({ onView, onEvents }: { onView: () => void; onEvents: () => void }) {
   return (
     <div className="fw-narrow">
-      <Title lead="See your forecast now, or add life events first to make it more personal. You can always add events later.">Your forecast is ready!</Title>
+      <Title>Your forecast is ready!</Title>
       <button type="button" className="fw-choice" onClick={onView}>
-        <div><strong>View your forecast</strong><p>Review your future net worth and cash flow now, and add life events later.</p><span className="fc-new">Recommended</span></div>
+        <div><strong>View your forecast</strong><p>Add life events any time.</p><span className="fc-new">Recommended</span></div>
         <ChevronRight aria-hidden />
       </button>
       <button type="button" className="fw-choice" onClick={onEvents}>
-        <div><strong>Add life events</strong><p>Want a more personal forecast? Add future goals like buying a home before you look.</p><small className="mh-muted">About 2 minutes</small></div>
+        <div><strong>Add life events</strong><p>Like buying a home. About 2 minutes.</p></div>
         <ChevronRight aria-hidden />
       </button>
       <p className="fc-fine fw-legal">This forecast is hypothetical and based on your accounts and the details you enter. Results aren’t guaranteed and shouldn’t be read as a prediction. It’s general information for education only and doesn’t consider your objectives, financial situation or needs. All figures are in today’s dollars and assume current tax, super and Age Pension rules.</p>

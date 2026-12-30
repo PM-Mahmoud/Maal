@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { CalendarHeart, ChartSpline, Gauge, Plus } from "lucide-react";
-import { FaqRow } from "./Sections";
+import { Plus } from "lucide-react";
+import { HowThisWorks } from "./HowThisWorks";
 
 /**
  * Hero photo for the Forecast pages. Left null until a photo is approved
@@ -10,8 +11,9 @@ import { FaqRow } from "./Sections";
  */
 export const HERO_PHOTO: { src: string; src900: string; credit: string } | null = null;
 
-/** /app/forecast before the first scenario: photo hero, benefits and FAQs. */
+/** /app/forecast before the first scenario: photo hero and one link. */
 export function EmptyState() {
+  const [howOpen, setHowOpen] = useState(false);
   return (
     <div className="fc-body">
       <section className="fc-hero" aria-labelledby="fc-hero-title" data-photo={HERO_PHOTO ? "true" : undefined}>
@@ -22,22 +24,14 @@ export function EmptyState() {
         )}
         <div className="fc-hero-inner">
           <h2 id="fc-hero-title" className="fc-hero-title"><em>Forecast</em> your financial future</h2>
-          <p className="fc-hero-lines">Stress-test major decisions like a home purchase, private education, or career break, through to retirement.</p>
+          <p className="fc-hero-lines">See where your money is heading.</p>
           <Link to="/app/forecast/new" className="fc-hero-btn">Start forecasting</Link>
           <GlassPreview />
         </div>
       </section>
 
-      <section className="mh-card">
-        <div className="mh-card-head"><h2 className="mh-card-label m-0 font-normal">Benefits</h2></div>
-        <ul className="fc-benefits">
-          <li><ChartSpline aria-hidden /><div><strong>See your future net worth</strong><p>Your accounts, income and spending project your net worth and cash flow to retirement and beyond.</p></div></li>
-          <li><CalendarHeart aria-hidden /><div><strong>Add life’s big moments</strong><p>A home purchase, private education or a career break. See how each event could shift your path before it happens.</p></div></li>
-          <li><Gauge aria-hidden /><div><strong>Pressure-test your plan</strong><p>Hundreds of simulated markets estimate how likely your savings are to last, with the Age Pension and super rules built in.</p></div></li>
-        </ul>
-      </section>
-
-      <FaqRow />
+      <button type="button" className="fc-link fc-how-link" onClick={() => setHowOpen(true)}>How this works</button>
+      <HowThisWorks open={howOpen} onOpenChange={setHowOpen} />
     </div>
   );
 }

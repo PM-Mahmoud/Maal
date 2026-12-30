@@ -1,9 +1,9 @@
 // Cards under the Forecast chart (Figma page 24): AI summary banner,
-// Exploration, Compare scenarios, Assets and liabilities table, FAQ and the
+// Exploration, Compare scenarios, Assets and liabilities table and the
 // illustrative disclaimer.
-import { Fragment, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import { PanelSection } from "@/components/maal/app/SidePanel";
-import { ChevronDown, ChevronLeft, ChevronRight, Info, PenLine, Plus, Sparkles, FlaskConical, GitCompareArrows } from "lucide-react";
+import { ChevronDown, ChevronRight, Info, PenLine, Plus, Sparkles, FlaskConical, GitCompareArrows } from "lucide-react";
 import { openAddAccount } from "@/components/maal/accounts/api";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import type { Projection, Row, Scenario, Suggestion } from "./api";
@@ -195,43 +195,6 @@ function GroupRow({ label, open, onToggle, values }: { label: string; open: bool
       </th>
       {values.map((v, i) => <td key={i} className="fc-num mh-amount" data-neg={v < 0 || undefined} data-extra={i > 1 || undefined}>{aud(v)}</td>)}
     </tr>
-  );
-}
-
-// ─── FAQ ─────────────────────────────────────────────────────────────────────
-
-const FAQS = [
-  { q: "A guide to the forecast", a: "The forecast starts from your linked and manual accounts, then steps forward one year at a time: income after tax, your spending, super contributions, investment growth, your events and, from age 67, any Age Pension you'd qualify for. Change anything with Add events or customise." },
-  { q: "How market scenarios work", a: "Markets don't return the same amount every year. The success % runs your plan through 500 market scenarios with different yearly returns and counts how often your savings last to your planning age and meet any net worth target." },
-  { q: "Is the forecast AI-generated?", a: "No. Every number comes from HelloMaal's forecast calculator using published Australian rules. HelloMaal built it; speaking with a financial planner is coming soon. HelloMaal AI can explain your forecast using the calculator's numbers." },
-  { q: "What assumptions does it use?", a: "Long-run returns of 3% for cash, 7% for investments and super and 4.5% for property, 2.5% inflation, current income tax (including the $1,000 standard deduction from 2026-27), Medicare, HECS-HELP, super and Age Pension rules (including the Work Bonus), and stamp duty from current state rates. Once you retire, at least the age-based minimum is drawn from super each year, and only up to the transfer balance cap moves into the tax-free retirement phase. Open the (i) above the chart for the full methodology." },
-];
-
-export function FaqRow() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState<number | null>(null);
-  const scroll = (d: number) => ref.current?.scrollBy({ left: d * 300, behavior: "smooth" });
-  return (
-    <section className="mh-card fc-card" aria-labelledby="fc-faq">
-      <div className="fc-card-head">
-        <h2 id="fc-faq" className="mh-card-label m-0 font-normal">FAQ</h2>
-        <div className="fc-card-actions">
-          <button type="button" className="fc-iconbtn" aria-label="Previous questions" onClick={() => scroll(-1)}><ChevronLeft aria-hidden /></button>
-          <button type="button" className="fc-iconbtn" aria-label="More questions" onClick={() => scroll(1)}><ChevronRight aria-hidden /></button>
-        </div>
-      </div>
-      <div className="fc-faq" ref={ref}>
-        {FAQS.map((f, i) => (
-          <article key={f.q} className="fc-faq-card">
-            <h3>{f.q}</h3>
-            {open === i && <p>{f.a}</p>}
-            <button type="button" className="fc-link" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-              {open === i ? "Show less" : "Read more"}
-            </button>
-          </article>
-        ))}
-      </div>
-    </section>
   );
 }
 

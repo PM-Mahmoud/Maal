@@ -9,7 +9,7 @@ import * as Form from "../form/Field";
 
 export function FcDialog({ open, onOpenChange, label, onBack, children, footer, size = "md", describedBy }: {
   open: boolean; onOpenChange: (open: boolean) => void; label: string; onBack?: () => void;
-  children: ReactNode; footer?: ReactNode; size?: "sm" | "md"; describedBy?: string;
+  children: ReactNode; footer?: ReactNode; size?: "sm" | "md" | "side"; describedBy?: string;
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
