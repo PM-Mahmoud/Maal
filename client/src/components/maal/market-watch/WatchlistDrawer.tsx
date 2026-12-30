@@ -19,7 +19,7 @@ export function WatchlistDrawer({ onClose, onAdd }: { onClose: () => void; onAdd
       footer={<button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onAdd}><Plus aria-hidden />Add to watchlist</button>}>
       <div className="iv mw">
         {w.isLoading ? (
-          <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2].map((i) => <Skel key={i} h={36} />)}</div>
+          <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2].map((i) => <Skel key={i} h={36} />)}</div>
         ) : !items.length ? (
           <p className="iv-muted">Star a share or ETF to follow its price here.</p>
         ) : (

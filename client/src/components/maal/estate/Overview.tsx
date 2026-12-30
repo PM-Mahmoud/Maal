@@ -54,7 +54,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
 
         <PanelSection id="estate.super" title="Will and super" short="Super" icon={Umbrella} open>
           <p className="ep-text">Super usually isn’t covered by your will. Your fund needs its own nomination.</p>
-          <button type="button" className="ep-link" style={{ marginTop: 6 }} onClick={() => setDialog("super")}>How it works</button>
+          <button type="button" className="ep-link" style={{ marginTop: 4 }} onClick={() => setDialog("super")}>How it works</button>
         </PanelSection>
 
         <PanelSection id="estate.glance" title="Your estate" note="Example" short="Estate" icon={ScrollText}>
@@ -83,7 +83,7 @@ export function EstateOverview({ draft }: { draft: SavedWill | null }) {
               <div className="ep-bar" role="progressbar" aria-label="Will progress" aria-valuemin={0} aria-valuemax={screens.length - 1} aria-valuenow={done}>
                 <span style={{ width: `${(done / (screens.length - 1)) * 100}%` }} />
               </div>
-              <p className="ep-small" style={{ marginTop: 6 }}>{done} of {screens.length - 1} steps done</p>
+              <p className="ep-small" style={{ marginTop: 4 }}>{done} of {screens.length - 1} steps done</p>
             </div>
           )}
           <div className="ep-hero-cta">

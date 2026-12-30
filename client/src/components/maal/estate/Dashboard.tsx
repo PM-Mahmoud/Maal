@@ -169,7 +169,7 @@ function InheritsCard({ will }: { will: SavedWill }) {
             <div key={n.key}><dt>{n.person ? n.person.firstName : n.name} · {(n.person ? relLabel(n.person.relationship) : n.line.label).toLowerCase()}</dt><dd>{percentText(n.line.perPersonPercent)}</dd></div>
           ))}
         </dl>
-        <p className="ep-small" style={{ marginTop: 10 }}>After costs, debts{bq ? ` and a ${bpsText(bq)} bequest` : ""}.</p>
+        <p className="ep-small" style={{ marginTop: 8 }}>After costs, debts{bq ? ` and a ${bpsText(bq)} bequest` : ""}.</p>
       </PanelSection>
     );
   }
@@ -180,7 +180,7 @@ function InheritsCard({ will }: { will: SavedWill }) {
   return (
     <PanelSection id="estate.shares" title="Who inherits" short="Inherits" icon={Users} figure={rows.length} privateFigure={false} open>
       <dl className="ep-kv">{rows.map((r) => <div key={r.k}><dt>{r.name}</dt><dd>{r.v}</dd></div>)}</dl>
-      <p className="ep-small" style={{ marginTop: 10 }}>After costs, debts{w.inherits.gifts.length ? " and gifts" : ""}.</p>
+      <p className="ep-small" style={{ marginTop: 8 }}>After costs, debts{w.inherits.gifts.length ? " and gifts" : ""}.</p>
     </PanelSection>
   );
 }
@@ -215,7 +215,7 @@ function SummaryTab({ will, edit }: TabProps) {
               </div>
             ))}
           </div>
-          <p className="ep-small" style={{ marginTop: 14 }}>If you change anything, create your will again and sign the new one.</p>
+          <p className="ep-small" style={{ marginTop: 12 }}>If you change anything, create your will again and sign the new one.</p>
         </section>
     </PanelLayout>
   );
@@ -272,7 +272,7 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
             ? `${copies.length} signed cop${copies.length === 1 ? "y" : "ies"} kept in your Vault.`
             : "Upload a scan after you sign. Keep the paper original too: a scan isn’t a valid will on its own."}</p>
           {copies.length > 0 && <ul className="ep-doclist">{copies.map((d) => <li key={d.key}><CircleCheck aria-hidden /><span>{d.name}</span><span className="ep-small">{niceDate(d.signedCopy!.uploadedAt)}</span></li>)}</ul>}
-          <div className="ep-row ep-row--wrap" style={{ marginTop: 14 }}>
+          <div className="ep-row ep-row--wrap" style={{ marginTop: 12 }}>
             <button type="button" className="ep-btn ep-btn--secondary" onClick={() => openUpload("will")}><Upload aria-hidden />Upload signed copy</button>
             {copies.length > 0 && <Link to="/app/vault" className="ep-link">Open Vault</Link>}
           </div>

@@ -41,7 +41,7 @@ export function HelpMeChoose({ open, onOpenChange, onPick, onSeeAll }: {
         </div>
         <div>
           <p className="ep-eyebrow ep-eyebrow--muted">Why this plan</p>
-          <ul className="ep-ticks ep-ticks--lg" style={{ marginTop: 10 }}>{rec.why.map((w) => <li key={w}><Check aria-hidden />{w}</li>)}</ul>
+          <ul className="ep-ticks ep-ticks--lg" style={{ marginTop: 8 }}>{rec.why.map((w) => <li key={w}><Check aria-hidden />{w}</li>)}</ul>
         </div>
         <p className="ep-small">This is a starting point based on four answers, not a review of your situation. A lawyer can confirm what suits you, and a qualified scholar can review an Islamic will.</p>
       </EpDialog>
