@@ -29,6 +29,7 @@ export const DEFAULT_TRUST_AGE: number;
 export const MAX_GIFTS: number;
 export const TEXT_MAX: number;
 export const WILL_TYPES: Readonly<Record<WillType, { key: WillType; name: string; badge: string; blurb: string; points: string[] }>>;
+export function willNameInText(type: WillType): string;
 export const AU_STATES: Readonly<Record<string, string>>;
 export const RELATIONSHIP_STATUSES: Readonly<Record<string, string>>;
 export const RELATIONSHIPS: Readonly<Record<string, { label: string; partner?: boolean; child?: boolean; charity?: boolean; heir?: string }>>;
