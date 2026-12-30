@@ -24,7 +24,7 @@
 .pn-note { font-size: 13px; line-height: 18px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pn-gap { flex: 1; }
 .pn-tap .pn-note { flex: 0 1 auto; }
-.pn-fig { display: flex; align-items: baseline; gap: 6px; margin: 0 0 8px; font: 500 20px/28px var(--mh-num); }
+.pn-fig { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font: 500 20px/28px var(--mh-num); }
 .pn-fig small { font: 400 13px/18px var(--mh-sans, inherit); color: var(--mh-muted); }
 .pn-chev { width: 16px; height: 16px; flex: none; color: var(--mh-faint); transition: transform var(--mh-dur-base) var(--mh-ease-in); }
 .pn-sec[data-open] .pn-chev { transform: rotate(180deg); }
@@ -47,6 +47,7 @@
   /* The panel starts up to 148px down the page, so a long one still ends inside the window, with its button in sight. */
   max-height: calc(100vh - 160px);
 }
+.mh-shell[data-wide] .pn-side:has(> .pn-list:empty) { display: none; }
 /* The sections scroll; the button under them stays. */
 .mh-shell[data-wide] .pn-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 .mh-shell[data-wide] .pn-list::-webkit-scrollbar { display: none; }
@@ -66,4 +67,4 @@
 .pn-strip span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .pn-body { animation: none; } .pn-chev { transition: none; } }
-@media print { .pn-body[hidden] { display: block; } .pn-chev, .pn-side > .as-fold { display: none !important; } }
+@media print { .pn-body, .pn-body[hidden] { display: block !important; animation: none; } .pn-chev, .pn-side > .as-fold { display: none !important; } }

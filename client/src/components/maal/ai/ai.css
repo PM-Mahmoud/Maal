@@ -365,6 +365,8 @@
   .ai-page[data-view="new"] .ai-page-card { min-height: calc(100dvh - 260px); }
   /* A notice above the chat can push the composer off the screen, so it stays in view. */
   .ai-page[data-view="new"] .ai-composer-dock { position: sticky; bottom: 0; z-index: 1; background: var(--mh-bg); }
+  /* Nothing can be typed at the monthly limit, so it stays under the limit card. */
+  .ai-page[data-view="new"] .ai-composer-dock:has(.ai-composer[data-locked="true"]) { position: relative; bottom: auto; }
 }
 @media (max-width: 767.98px) {
   /* Above the tab bar: the same space shell.css leaves for it. */

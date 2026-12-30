@@ -53,7 +53,6 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
           <>
             <PanelLayout className="hp-over" panel={
               <>
-                {/* No figure on its line, so the panel's fold button has room beside it. */}
                 {simple ? <NextStepCard /> : <BriefCard />}
                 <BudgetCard budget={data.budget} loading={data.loading} error={data.errors.budget} />
                 {!simple && (

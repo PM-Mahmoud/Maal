@@ -211,7 +211,7 @@ export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: bool
       <div className="hp-row" style={{ gap: 12, marginBottom: 4 }}>
         <div className="hp-bar hp-bar--6" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length}
           aria-label="Setup progress"><i style={{ width: `${(done.length / tasks.length) * 100}%` }} /></div>
-        <span className="hp-small hp-muted">{done.length} of {tasks.length}</span>
+        <span className="hp-small hp-muted" style={{ flex: "none", whiteSpace: "nowrap" }}>{done.length} of {tasks.length}</span>
       </div>
       <ul className="hp-list">{left.map(row)}</ul>
       {done.length > 0 && (
