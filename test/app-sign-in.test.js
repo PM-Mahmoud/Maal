@@ -63,7 +63,7 @@ app.use(createAppSignInRouter({ db, limiter: pass }));
 app.use('/api', createAppSignInApiRouter({ db, limiter: pass, securityEvents: { record: (_req, type, d) => events.push([type, d.userId, d.method]) } }));
 const whoami = (req, res) => res.json({ userId: (req.session && req.session.userId) || null });
 app.all(['/api/v1/whoami', '/admin', '/billing/x', '/api/auth/login', '/api/v1/api-tokens', '/api/v1/security/2fa/start'], whoami);
-// Mounted like server.js does it: Express then also matches '/api//v1/…'.
+// Mounted like server.js does it.
 const mounted = express.Router();
 mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login', '/v1/collaboration/grants', '/v1/collaboration/households/1/members', '/v1/partners/x/consents'], whoami);
 mounted.get(['/v1/admin/partners', '/v1/collaboration/grants'], whoami);
