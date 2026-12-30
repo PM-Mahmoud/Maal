@@ -365,6 +365,16 @@ async function test(name, fn) {
     assert.strictEqual(p.metadata.interval, 'year');
   });
 
+  await test('checkout takes cards only, without the parameter Stripe now refuses', async () => {
+    users.set(34, { plan: 'free', stripe_customer_id: null });
+    await request(makeApp({ userId: 34, email: 'card@example.test' }), 'POST', '/billing/checkout', {
+      body: 'plan=member', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    });
+    const p = checkoutCreates[0];
+    assert.deepStrictEqual(p.allowed_payment_method_types, ['card']);
+    assert.ok(!('payment_method_types' in p), 'a 400 from Stripe API 2026-09-30 onwards');
+  });
+
   await test('choosing monthly checks out at $14.99 a month', async () => {
     users.set(32, { plan: 'free', stripe_customer_id: null });
     await request(makeApp({ userId: 32, email: 'monthly@example.test' }), 'POST', '/billing/checkout', {

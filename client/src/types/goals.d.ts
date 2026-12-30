@@ -18,6 +18,11 @@ declare module "*goals.mjs" {
   export function monthlyRate(goal: G | null | undefined, today?: Date): number | null;
   export function projectedDate(goal: G | null | undefined, today?: Date): Date | null;
   export function neededMonthly(goal: G | null | undefined, today?: Date): number | null;
+  export type GoalPlan = { monthly: number; months: number; date: Date };
+  export function canPlan(goal: G | null | undefined, today?: Date): boolean;
+  export function planForMonthly(goal: G, monthly: number, today?: Date): GoalPlan | null;
+  export function planForMonth(goal: G, date: Date | string, today?: Date): GoalPlan | null;
+  export function planBounds(goal: G, today?: Date): { start: number; min: number; max: number; step: number };
   export function goalStatus(goal: G | null | undefined, today?: Date): GoalStatus;
   export function monthlyPlan(goals: G[], savings: number): { parts: PlanPart[]; assigned: number; savings: number; unassigned: number };
   export function goalsSummary(goals: G[], today?: Date): { active: number; onTrack: number; behind: number; saved: number; planned: number };

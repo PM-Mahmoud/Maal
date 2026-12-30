@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Bitcoin, Building2, ChartPie, ChevronRight, Gauge, Landmark, Layers, Shapes, type LucideIcon } from "lucide-react";
 import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
@@ -72,34 +72,16 @@ const CLASS_ICON: Record<Holding["kind"], LucideIcon> = {
   etf: Layers, crypto: Bitcoin, stock: Building2, managed_fund: Landmark, other: Shapes,
 };
 
-/** Slice-and-dice tiles: the largest class takes a column, the rest stack beside it. Decorative. */
-function Treemap({ items }: { items: Overview["allocation"] }) {
+/** The whole portfolio as one bar, split by class. The list under it has the figures. */
+function SplitBar({ items }: { items: Overview["allocation"] }) {
   if (!items.length) return null;
-  const [first, ...rest] = items;
-  const restTotal = rest.reduce((a, b) => a + b.pct, 0) || 1;
-  const width = rest.length ? Math.min(72, Math.max(34, first.pct)) : 100;
-  return (
-    <div className="iv-treemap" aria-hidden>
-      <div className="iv-tm" data-kind={first.key} style={{ flexBasis: `${width}%` }}>
-        <b>{first.pct.toFixed(1)}%</b><span>{first.label}</span>
-      </div>
-      {rest.length > 0 && (
-        <div className="iv-tm-stack">
-          {rest.map((a) => (
-            <div key={a.key} className="iv-tm" data-kind={a.key} style={{ "--grow": Math.max(0.22, a.pct / restTotal) } as CSSProperties}>
-              <b>{a.pct.toFixed(1)}%</b><span>{a.label}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <div className="iv-split" aria-hidden>{items.map((a) => <i key={a.key} data-kind={a.key} style={{ flexGrow: Math.max(1, a.pct) }} />)}</div>;
 }
 
 const BANDS = ["conservative", "balanced", "growth", "high-growth"];
 const BAND_LABELS = ["Conservative", "Balanced", "Growth", "High growth"];
 
-/** Allocation & risk card (Figma 172:12501): treemap + class list, or the saved risk profile. */
+/** Allocation & risk card (Figma 172:12501): one split bar + class list, or the saved risk profile. */
 export function AllocationCard({ data }: { data: Overview }) {
   const [tab, setTab] = useState<"allocation" | "risk">("allocation");
   return (
@@ -113,15 +95,14 @@ export function AllocationCard({ data }: { data: Overview }) {
       </>}>
       {tab === "allocation" ? (
         <>
-          <Treemap items={data.allocation} />
+          <SplitBar items={data.allocation} />
           <ul className="iv-classes">
-            <li className="iv-classes-total"><span>Total assets</span><b className="mh-amount">{aud(data.total)}</b></li>
             {data.allocation.map((a) => {
               const Icon = CLASS_ICON[a.key as Holding["kind"]] || Shapes;
               return (
                 <li key={a.key}>
                   <Link to="/app/invest/holdings" search={{ type: a.key as Holding["kind"] }} className="iv-class-row">
-                    <span className="iv-tile iv-tile--sm" aria-hidden><Icon aria-hidden /></span>
+                    <span className="iv-tile iv-tile--sm iv-kind" data-kind={a.key} aria-hidden><Icon aria-hidden /></span>
                     <span className="iv-class-name">{a.label}</span>
                     <span className="mh-amount iv-class-amt">{aud(a.value)}</span>
                     <span className="iv-class-pct">{a.pct.toFixed(1)}%</span>

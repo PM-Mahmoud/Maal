@@ -23,6 +23,7 @@ import { TransactionDetailMount } from "../transaction-detail/TransactionDetailM
 import { catVars } from "../categoryColour";
 import { BenefitItem, LockedState, SpendingPage, Stats, SummaryTile, useAskHelloMaal } from "../ui";
 import { BudgetSetup } from "./BudgetSetup";
+import "@/components/maal/home/month-bars.css";
 import "../breakdown/breakdown.css";
 import "../settings/spending-settings.css";
 import "./budget.css";
@@ -267,7 +268,7 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
 
   return (
     <PanelLayout label="Monthly plan" panel={(
-      <PanelSection id="budget.plan" title="Monthly plan" short="Savings" icon={ClipboardList} figure={aud(target.savings)} open>
+      <PanelSection id="budget.plan" title="Monthly plan" short="Savings" icon={ClipboardList} figure={aud(target.savings)} figureInBody open>
         <dl className="bg-facts">
           <div className="bg-fact"><dt>Net monthly income</dt><dd className="mh-amount">{income > 0 ? aud(income) : "—"}</dd></div>
           <div className="bg-fact"><dt>Savings target</dt><dd>{target.pctOfIncome !== null && <span className="bg-pct">{Math.round(target.pctOfIncome)}%</span>}<span className="mh-amount" data-tone={target.savings < 0 ? "bad" : undefined}>{aud(target.savings)}</span></dd></div>
@@ -477,19 +478,25 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
     ro.observe(box);
     return () => ro.disconnect();
   }, [box]);
-  const H = W < 560 ? 180 : 220, L = 44, R = 8, T = 10, B = 26;
-  const vals = o.months.flatMap((x) => [x.income, x.expenses, showLine ? x.balance : 0]);
+  const H = W < 560 ? 180 : 220, L = 44, R = 8, T = 10;
+  // With the balance drawn, the bars get a band of their own under it: on the
+  // balance's scale a month of income is a few pixels high.
+  const band = showLine ? 96 : 0, B = showLine ? 12 : 26, full = H + (band ? band + 40 : 0);
+  const vals = o.months.flatMap((x) => (showLine ? [x.balance] : [x.income, x.expenses]));
+  const maxBar = Math.max(1, ...o.months.flatMap((x) => [x.income, x.expenses]));
   const maxV = Math.max(1, ...vals);
   const minV = Math.min(0, ...vals);
   const step = niceStep((maxV - minV) / 3);
   const top = Math.ceil(maxV / step) * step;
   const bottom = Math.floor(minV / step) * step;
   const y = (v: number) => T + (H - T - B) * (1 - (v - bottom) / (top - bottom || 1));
+  const floor = band ? full - 26 : y(0);
+  const barH = (v: number) => (band ? (band * Math.max(0, v)) / maxBar : Math.max(0, y(0) - y(Math.max(0, v))));
   const slot = (W - L - R) / Math.max(1, o.months.length);
   const cx = (i: number) => L + slot * i + slot / 2;
   const ticks: number[] = [];
   for (let v = bottom; v <= top + 0.001; v += step) ticks.push(v);
-  const bw = Math.min(14, slot * 0.18);
+  const bw = Math.min(26, slot * 0.34);
   const lastPast = o.months.findIndex((x) => x.projected) - 1;
   const pts = o.months.map((x, i) => `${cx(i)},${y(x.balance)}`);
   const label = (x: { year: number; month: number }, i: number) => {
@@ -516,7 +523,7 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
       </div>
       <div className="mh-card-body">
         <div className="bg-chart" ref={setBox}>
-          <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" className={privacy ? "bg-chart-svg is-private" : "bg-chart-svg"}
+          <svg viewBox={`0 0 ${W} ${full}`} width={W} height={full} role="img" className={privacy ? "bg-chart-svg is-private" : "bg-chart-svg"}
             aria-label={privacy ? "Cash flow outlook chart, amounts hidden" : `Cash flow outlook: income, expenses and cash balance by month. Cash by ${endLabel} ${aud(o.cashEnd)}.`}>
             {ticks.map((v) => (
               <g key={v}>
@@ -524,11 +531,12 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
                 <text x={0} y={y(v) + 4} className="bg-tick">{privacy ? "" : audTick(v, top - bottom)}</text>
               </g>
             ))}
+            {band > 0 && !privacy && <text x={0} y={floor - band + 10} className="bg-tick">{audTick(maxBar, maxBar)}</text>}
             {o.months.map((x, i) => (
               <g key={x.key} className={x.projected ? "bg-proj" : undefined}>
-                <rect x={cx(i) - bw - 1} y={y(Math.max(0, x.income))} width={bw} height={Math.max(0, y(0) - y(Math.max(0, x.income)))} rx={2} className="bg-in" />
-                <rect x={cx(i) + 1} y={y(Math.max(0, x.expenses))} width={bw} height={Math.max(0, y(0) - y(Math.max(0, x.expenses)))} rx={2} className="bg-out" />
-                <text x={cx(i)} y={H - 6} textAnchor="middle" className="bg-tick">{label(x, i)}</text>
+                <rect x={cx(i) - bw - 1} y={floor - barH(x.income)} width={bw} height={barH(x.income)} rx={Math.min(8, bw / 3, barH(x.income) / 3)} className="bg-in" />
+                <rect x={cx(i) + 1} y={floor - barH(x.expenses)} width={bw} height={barH(x.expenses)} rx={Math.min(8, bw / 3, barH(x.expenses) / 3)} className="bg-out" />
+                <text x={cx(i)} y={full - 6} textAnchor="middle" className="bg-tick">{label(x, i)}</text>
               </g>
             ))}
             {showLine && o.months.length > 0 && (
@@ -550,7 +558,6 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
           { label: "Cash today", value: cash === null ? "—" : aud(o.cashToday) },
           { label: <>Cash by {endLabel} <span className="bg-tip" title="Today’s cash plus your average income minus your set budget each month"><Info aria-hidden /><span className="sr-only">Today’s cash plus your average income minus your set budget each month.</span></span></>, value: cash === null ? "—" : aud(o.cashEnd) },
           { label: "Projected change", value: `${o.change >= 0 ? "+" : "−"}${aud(Math.abs(o.change))}`, tone: o.change < 0 ? "bad" : undefined },
-          { label: "Monthly savings", value: aud(o.monthlySavings), tone: o.monthlySavings < 0 ? "bad" : undefined },
         ]} />
         <p className="sp-small sp-muted bg-note">Projection uses your set budget and average income. It is an estimate, not a guarantee.</p>
       </div>

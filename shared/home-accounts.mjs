@@ -113,6 +113,20 @@ function isSelected(selectedIds, id) {
   return selectedIds.includes(id);
 }
 
+/** Is any account the partner's own? Without one, "yours" and "both" are the same. */
+export function hasPartnerAccounts(accounts) {
+  return (accounts || []).some((a) => a.owner === "partner");
+}
+
+/**
+ * Whose money: "both" is every account; "me" leaves out the ones that are the
+ * partner's own. Shared accounts count in full either way, because no split is
+ * stored for them.
+ */
+export function accountsFor(accounts, who = "both") {
+  return who === "me" ? (accounts || []).filter((a) => a.owner !== "partner") : accounts || [];
+}
+
 /** Category totals and net worth for the selected accounts. */
 export function filteredTotals(accounts, selectedIds = null) {
   const t = emptyCategories();

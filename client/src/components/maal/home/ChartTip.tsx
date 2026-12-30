@@ -21,18 +21,21 @@ export function tipDate(date: string) {
  * with the date and amount under the plot so nothing covers the graph.
  * `left` and `top` are the point's position inside the chart.
  */
-export function ChartBead({ left, fraction, top, date, value }: {
+export function ChartBead({ left, fraction, top, date, value, note }: {
   left: string;
   fraction: number;
   top: number;
   date: string;
   value: string;
+  /** A second figure, for what the line is compared with. */
+  note?: { label: string; value: string };
 }) {
   return (
     <>
       <span aria-hidden className="mh-bead" style={{ left, top }} />
       <span aria-hidden className="mh-bead-read" style={{ left, translate: `${-fraction * 100}% 0` }}>
         {tipDate(date)}<b className="mh-amount">{value}</b>
+        {note && <span className="mh-bead-note">{note.label} <span className="mh-amount">{note.value}</span></span>}
       </span>
     </>
   );

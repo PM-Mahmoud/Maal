@@ -6,7 +6,7 @@
 .pn-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
 .pn-main { min-width: 0; container-type: inline-size; }
 .pn-main > * + * { margin-top: 40px; }
-.pn-side { min-width: 0; display: grid; gap: 2px; padding: 8px; border-radius: 28px; background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
+.pn-side { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 8px; border-radius: 28px; background: var(--mh-panel); box-shadow: inset 0 0 0 1px var(--mh-line); }
 /* Only the fold button in it: nothing to show yet. */
 .pn-side:has(> .as-fold:only-child) { display: none; }
 .pn-side > .as-fold { display: none; }
@@ -22,6 +22,7 @@
 .pn-title { font-size: 15.5px; line-height: 22px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pn-note { font-size: 13px; line-height: 18px; color: var(--mh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pn-gap { flex: 1; }
+.pn-tap .pn-note { flex: 0 1 auto; }
 .pn-fig { flex: none; font: 500 21px/28px var(--mh-serif); letter-spacing: -.035em; white-space: nowrap; }
 .pn-chev { width: 16px; height: 16px; flex: none; color: var(--mh-faint); transition: transform var(--mh-dur-base) var(--mh-ease-in); }
 .pn-sec[data-open] .pn-chev { transform: rotate(180deg); }
@@ -44,6 +45,9 @@
 }
 .mh-shell[data-wide] .pn-side::-webkit-scrollbar { display: none; }
 .mh-shell[data-wide] .pn-side > .as-fold { display: grid; justify-self: end; margin: 0 2px -8px 0; }
+/* Open, the button shares the first section's line instead of taking one of its own. */
+.mh-shell[data-wide] .pn-page:not([data-folded]) .pn-side:has(> .as-fold + .pn-sec) > .as-fold { position: absolute; top: 14px; right: 12px; z-index: 1; margin: 0; }
+.mh-shell[data-wide] .pn-page:not([data-folded]) .pn-side > .as-fold + .pn-sec .pn-tap { padding-right: 56px; }
 .mh-shell[data-wide] .pn-page[data-folded] .pn-side > .as-fold { justify-self: center; margin: 2px 0 0; }
 .mh-shell[data-wide] .pn-page[data-folded] { grid-template-columns: minmax(0, 1fr) 88px; gap: 36px; }
 .mh-shell[data-wide] .pn-page[data-folded] .pn-side { padding: 6px; }
