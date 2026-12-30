@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { PublicNav } from "@/components/maal/site/PublicNav";
 import { PublicFooter } from "@/components/maal/site/PublicFooter";
-import { EyeMark } from "@/components/maal/site/EyeMark";
+import { MaalMark } from "@/components/maal/MaalMark";
 import "@/components/maal/site/site.css";
 
 /**
@@ -24,7 +24,7 @@ export function NotFoundPage({ signedIn }: { signedIn: boolean }) {
   const body = (
     <main className="hs-er">
       <div className="hs-er-inner">
-        <EyeMark />
+        <MaalMark size={72} className="hm-mark" />
         <p className="hs-er-code">404</p>
         <h1>Page not found.</h1>
         <p className="hs-er-lead">This page doesn’t exist or has moved. Let’s get you back on track.</p>

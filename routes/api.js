@@ -11,6 +11,7 @@ const securityEvents = require('../lib/security-events');
 const { parseRetirementAge, RETIREMENT_AGE_ERROR } = require('../lib/retirement-age');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
+const memberReads = () => require('../services/member-reads');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
 
@@ -210,6 +211,19 @@ async function gateMonthlyAiUsage(req, res, feature) {
   return { user };
 }
 
+// The monthly allowance for asking Sonnet (HEL-412). Unlike the gate above, an
+// unreadable counter means no: the member still gets Haiku's answer, and a
+// database fault can't run up the bill.
+function secondLooksFor(userId) {
+  const feature = 'second_looks';
+  const period = planLimits.periodKey();
+  const failed = (e) => { console.error('[usage] second look allowance failed:', safeError(e)); return false; };
+  return {
+    take: () => usageDb.incrementIfUnder(userId, feature, planLimits.SECOND_LOOKS_PER_MONTH, period).then((n) => n !== null).catch(failed),
+    giveBack: () => usageDb.giveBack(userId, feature, period).catch(failed),
+  };
+}
+
 // GET /api/v1/usage — plan + per-feature usage for the current period.
 router.get('/v1/usage', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -281,7 +295,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
   };
-  const onStep = stream ? (stage, phase) => event('step', { stage, phase }) : undefined;
+  const onStep = stream ? (stage, phase, detail) => event('step', { stage, phase, ...(detail ? { detail } : {}) }) : undefined;
   // The answer's draft as it is written (HEL-309): { type: 'delta', text } or
   // { type: 'reset' }. The web chat shows it as "Checking figures" until
   // `final` replaces it.
@@ -458,11 +472,11 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     const runway = calculateCashRunway(txns, profile.cash_savings, profile.monthly_expenses);
     const cashRunway = runway.months == null ? null : Math.round(runway.months);
 
-    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
+    const extra = { transactions: txns, snapshots: snaps, goals, cashRunway, cashRunwayFromTransactions: runway.fromTransactions, isaacusGrounding, memory: memoryRow.relevant.facts, answerStyle: memoryRow.relevant.style, customInstructions, ...figures, readSummary: require('../lib/advisor-snapshot').readSummary({ transactions: txns, investments: figures.investments, goals, docs }), context: require('../lib/advisor-threads').sanitizeUserMeta({ context })?.context };
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge });
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge, secondLooks: secondLooksFor(userId) });
     const { reply, widgets, followUps, citations, live } = rich;
     // Replies that drew on Vault documents may quote them, so send no reply text.
     turn.end(true, { live: live !== false, output: docs.length ? '' : reply });
@@ -591,7 +605,7 @@ router.get('/v1/advisor/status', (req, res) => {
 // Saved widgets store only their SOURCE — data is recomputed live here from the
 // user's current financial data (same context as the advisor), so a saved chart
 // stays fresh and never shows a stale snapshot.
-async function buildWidgetContext(userId) {
+async function buildWidgetContext(userId, sources = []) {
   const { effectiveProfile } = require('../services/financial-health');
   const { computeMaalScore } = require('../lib/maal-score');
   const { getCashFlowTransactions } = require('../db/transactions');
@@ -599,12 +613,15 @@ async function buildWidgetContext(userId) {
   const goalsDb = require('../db/goals');
   const { effective: profile } = await effectiveProfile(userId);
   const maal = computeMaalScore(profile);
-  const [transactions, snapshots, goals] = await Promise.all([
+  const { needsFigures } = require('../services/advisor-widgets');
+  const [transactions, snapshots, goals, figures] = await Promise.all([
     getCashFlowTransactions(userId, 30).catch(() => []),
     getSnapshots(userId, 90).catch(() => []),
     goalsDb.listGoals(userId).catch(() => []),
+    // Two months of spending, holdings and bills: only when a saved widget shows them.
+    sources.some(needsFigures) ? require('../services/advisor-figures').loadFigures(userId) : {},
   ]);
-  return { profile, maal, transactions, snapshots, goals };
+  return { profile, maal, transactions, snapshots, goals, ...figures };
 }
 
 router.get('/v1/widgets', async (req, res) => {
@@ -614,7 +631,7 @@ router.get('/v1/widgets', async (req, res) => {
     const { renderSaved } = require('../services/advisor-widgets');
     const saved = await widgetsDb.listWidgets(req.session.userId);
     if (!saved.length) return res.json({ widgets: [] });
-    const ctx = await buildWidgetContext(req.session.userId);
+    const ctx = await buildWidgetContext(req.session.userId, saved.map((w) => w.source));
     const widgets = saved
       .map((w) => {
         const spec = renderSaved(w.source, w.title, ctx);
@@ -789,39 +806,7 @@ router.post('/v1/privacy/training-consent', async (req, res) => {
 router.get('/v1/score', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const { computeMaalScore } = require('../lib/maal-score');
-    const { recordAndGetScoreSnapshots, getScoreSnapshots, shapeScoreSnapshotHistory } = require('../db/score-snapshots');
-
-    // Same effective profile as the Financial health page (age from a saved
-    // date of birth included), so Home and that page never disagree.
-    const { effective: effectiveProfile } = await require('../services/financial-health').effectiveProfile(req.session.userId);
-    const score = computeMaalScore(effectiveProfile);
-    const lineage = require('../services/calculation-lineage')
-      .recordScoreMetric(req.session.userId, score, effectiveProfile)
-      .catch((e) => console.error('/api/v1/score lineage error:', safeError(e)));
-
-    // Record today's score (upsert, at most one row/user/day) so the React
-    // dashboard accrues a real daily history. Best-effort: recording or reading
-    // history must never fail the live score. Only persist once the user has
-    // actual data, so an empty profile doesn't seed a flat zero line.
-    // One statement records and reads; if it fails, the history alone is tried.
-    let rows = null;
-    if (score.hasData) {
-      try {
-        rows = await recordAndGetScoreSnapshots(req.session.userId, score, 366);
-      } catch (e) {
-        console.error('/api/v1/score record error:', safeError(e));
-      }
-    }
-    let history = [];
-    try {
-      history = shapeScoreSnapshotHistory(rows || await getScoreSnapshots(req.session.userId, 366));
-    } catch (e) {
-      console.error('/api/v1/score history error:', safeError(e));
-    }
-    await lineage;
-
-    res.json({ ok: true, ...score, history });
+    res.json(await memberReads().score(req.session.userId));
   } catch (e) {
     console.error('/api/v1/score error:', safeError(e));
     res.status(500).json({ ok: false, error: 'Could not compute score' });
@@ -871,6 +856,9 @@ router.get('/v1/wealth-summary', async (req, res) => {
 
 // Home cash runway and indicative tax estimate.
 router.get('/v1/home-insights', require('../services/home-insights').homeInsightsHandler);
+
+// Everything the Home page draws, in one request (HEL-171).
+router.get('/v1/home', require('../services/home').homeHandler);
 
 // W1.2 shadow read model. Existing asset tables remain the compatibility
 // projection until parity has been proven in production; this endpoint exposes
@@ -1060,23 +1048,8 @@ router.post('/v1/snapshots/accounts', async (req, res) => {
 router.get('/v1/snapshots', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const { getSnapshots } = require('../db/snapshots');
-
     const days = Math.min(Math.max(parseInt(req.query.days, 10) || 366, 1), 3660);
-
-    const rows = require('../lib/snapshot-changes').explainSnapshotSeries(
-      await getSnapshots(req.session.userId, days)
-    );
-    res.json(rows.map((r) => ({
-      date: r.snap_date,
-      netWorth: Number(r.net_worth) || 0,
-      assets: Number(r.assets_total) || 0,
-      super: Number(r.super_balance) || 0,
-      investments: Number(r.invest_balance) || 0,
-      debts: Number(r.debts_total) || 0,
-      cash: Number(r.cash_balance) || 0,
-      change: r.change,
-    })));
+    res.json(await memberReads().snapshots(req.session.userId, days));
   } catch (e) {
     console.error('/api/v1/snapshots error:', safeError(e));
     res.status(500).json({ error: 'Could not load snapshots' });
@@ -1709,9 +1682,6 @@ router.patch('/v1/transactions/:id', async (req, res) => {
   }
 });
 
-// Most rows one ?from= request returns (the same cap as the reports endpoint).
-const MAX_TXN_ROWS = 20000;
-
 router.get('/v1/transactions', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   // ?account=<key>: one account's transactions (Accounts page, Recent
@@ -1728,39 +1698,7 @@ router.get('/v1/transactions', async (req, res) => {
     return res.status(400).json({ error: 'Choose a valid start date.' });
   }
   try {
-    const txnDb = require('../db/transactions');
-    const { autoCategorize } = require('../lib/transaction-categories');
-    const { computeLearnedSuggestions } = require('../services/transaction-rules');
-    const scope = account ? { account } : { spendingOnly: true };
-    const [rows, preferences, relationships] = await Promise.all([
-      from ? txnDb.getTransactionsWithCategory(req.session.userId, MAX_TXN_ROWS, { ...scope, from })
-        : txnDb.getTransactionsWithCategory(req.session.userId, 500, scope),
-      txnDb.getLearnedCategoryPreferences(req.session.userId),
-      txnDb.getRelationships(req.session.userId, { from: from || null }),
-    ]);
-    const learned = new Map(computeLearnedSuggestions(
-      preferences, rows.filter((row) => !row.category_group)
-    ).map((suggestion) => [String(suggestion.transaction_id), suggestion]));
-    const out = rows.map((r) => {
-      const relationship = relationships.get(String(r.id));
-      const annotated = relationship ? { ...r, relationship_type: relationship.type, relationship_confidence: relationship.confidence } : r;
-      if (annotated.category_group) return annotated;
-      const suggestion = learned.get(String(r.id));
-      if (suggestion) return {
-        ...annotated,
-        category_group: suggestion.category_group,
-        category: suggestion.category,
-        category_source: 'learned',
-        category_confidence: suggestion.confidence,
-      };
-      const auto = autoCategorize(annotated.description, annotated.amount, annotated.relationship_type);
-      return auto ? { ...annotated, category_group: auto.group, category: auto.category, category_source: 'auto' } : annotated;
-    });
-    // Session 2 – Transaction detail: additive hidden / reviewed / note /
-    // merchant_name / tags / splits fields (side tables, user-scoped).
-    const detailDb = require('../db/transaction-detail');
-    const extras = await detailDb.getExtras(req.session.userId, out.map((r) => r.id));
-    res.json(detailDb.attachExtras(out, extras));
+    res.json(await memberReads().transactions(req.session.userId, { account, from }));
   } catch (e) {
     console.error('/api/v1/transactions GET error:', safeError(e));
     res.status(500).json({ error: 'Could not load transactions' });
@@ -1776,7 +1714,7 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
     const { normaliseMerchantIdentity } = require('../services/transaction-rules');
     const userId = req.session.userId;
     const [{ recurring }, payments] = await Promise.all([
-      loadRecurring(userId), require('../db/transactions').getPaymentsOut(userId),
+      memberReads().recurring(userId), require('../db/transactions').getPaymentsOut(userId),
     ]);
     const idsByMerchant = new Map();
     const keyById = new Map();
@@ -1808,42 +1746,10 @@ router.get('/v1/transactions/subscriptions', async (req, res) => {
 // detected rows, `confirmed`. Merge/projection maths: shared/recurring.mjs
 // (tested in test/recurring-items.test.js). All SQL is scoped to the session
 // user. Registered before the generic /v1/:table handler.
-async function loadRecurring(userId) {
-  const txnDb = require('../db/transactions');
-  const { detectRecurringTransactions } = require('../services/transaction-rules');
-  const recurringDb = require('../db/recurring-items');
-  const manual = recurringDb.listRecurringItems(userId).then(
-    (rows) => ({ rows, failed: false }),
-    (e) => {
-      // Manual items are additive: still return detected rows, but flag it.
-      console.error('/api/v1/transactions/recurring manual items error:', safeError(e));
-      return { rows: [], failed: true };
-    }
-  );
-  // HEL-191 cancellations are additive in the same way.
-  const cancels = recurringDb.listCancellations(userId).then(
-    (rows) => ({ rows, failed: false }),
-    (e) => {
-      console.error('/api/v1/transactions/recurring cancellations error:', safeError(e));
-      return { rows: [], failed: true };
-    }
-  );
-  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-  const ordinaryRows = await txnDb.withRelationships(userId, rows);
-  const { getEffectivePayments } = require('../db/transaction-detail');
-  const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-  const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
-  const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
-  // Cancelled items leave `recurring` (so they stop counting in upcoming
-  // bills) unless a charge came back after the cancel day.
-  const { active: recurring, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);
-  return { recurring, cancelled, incomplete: manualFailed || cancelFailed };
-}
-
 router.get('/v1/transactions/recurring', async (req, res) => {
   if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
   try {
-    const { recurring, cancelled, incomplete } = await loadRecurring(req.session.userId);
+    const { recurring, cancelled, incomplete } = await memberReads().recurring(req.session.userId);
     res.json({ recurring, cancelled, ...(incomplete && { manual_error: true }) });
   } catch (error) {
     console.error('/api/v1/transactions/recurring error:', safeError(error));

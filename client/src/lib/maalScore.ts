@@ -1,10 +1,8 @@
 // lib/maalScore.ts
-// Fetches the AUTHORITATIVE Maal Score from the backend (GET /api/v1/score),
+// Types and reader for the AUTHORITATIVE Maal Score from the backend (in GET /api/v1/home),
 // computed by lib/maal-score.js over the user's real merged profile — the same
 // engine the EJS dashboard uses. This replaces the client-side score reimpl in
 // lib/score.ts for anything user-facing (that duplicate should be retired).
-
-import { handleUnauthenticated } from "@/integrations/api";
 
 export type MaalPillar = {
   key: string;
@@ -42,26 +40,18 @@ export type MaalScore = {
   history: Array<{ value: number; at: string }>; // oldest-first
 };
 
-export async function fetchMaalScore(): Promise<MaalScore> {
-  try {
-    const r = await fetch("/api/v1/score", { credentials: "include" });
-    if (r.status === 401) handleUnauthenticated();
-    if (!r.ok) throw new Error("Could not load your HelloMaal Score.");
-    const j = await r.json();
-    if (!j || j.ok === false) throw new Error("Could not load your HelloMaal Score.");
-    return {
-      score: Number(j.score) || 0,
-      band: typeof j.band === "string" ? j.band : "",
-      pillars: Array.isArray(j.pillars) ? j.pillars : [],
-      rules: Array.isArray(j.rules) ? j.rules : [],
-      methodologyVersion: typeof j.methodology_version === "string" ? j.methodology_version : "",
-      hasData: !!j.hasData,
-      measured: Number(j.measured) || 0,
-      total: Number(j.total) || 5,
-      capped: !!j.capped,
-      history: Array.isArray(j.history) ? j.history : [],
-    };
-  } catch (error) {
-    throw error instanceof Error ? error : new Error("Could not load your HelloMaal Score.");
-  }
+/** The score as the screens use it, from the JSON the server sends. */
+export function toMaalScore(j: any): MaalScore {
+  return {
+    score: Number(j.score) || 0,
+    band: typeof j.band === "string" ? j.band : "",
+    pillars: Array.isArray(j.pillars) ? j.pillars : [],
+    rules: Array.isArray(j.rules) ? j.rules : [],
+    methodologyVersion: typeof j.methodology_version === "string" ? j.methodology_version : "",
+    hasData: !!j.hasData,
+    measured: Number(j.measured) || 0,
+    total: Number(j.total) || 5,
+    capped: !!j.capped,
+    history: Array.isArray(j.history) ? j.history : [],
+  };
 }

@@ -18,6 +18,7 @@ const { buildConstantsPrompt } = require('../lib/au-constants');
 const { ruleSources, mergeSources } = require('../lib/rule-sources');
 const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
 const { createDraftStream } = require('../lib/advisor-draft-stream');
+const { needsSecondLook } = require('../lib/advisor-second-look');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const { CAP_REACHED } = require('../lib/ai-usage');
@@ -85,7 +86,7 @@ function buildDocsSection(docs, canary) {
 }
 
 function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
-  const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', answerStyle = '', customInstructions = '', canary = null, spending = null, investments = [], context = null, described = null } = extra;
+  const { transactions = [], snapshots = [], goals = [], cashRunway = null, cashRunwayFromTransactions = false, isaacusGrounding = null, memory = '', answerStyle = '', customInstructions = '', canary = null, spending = null, investments = [], bills = null, context = null, described = null } = extra;
   const p = profile || {};
   const today = new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' });
   const lines = [
@@ -180,6 +181,7 @@ function buildSystemPrompt(user, profile, maal, docs, extra = {}) {
     lines.push('Recent cashflow (last 30 days): ' + aud(inflow) + ' in, ' + aud(outflow) + ' out.');
   }
   lines.push(...snapshot.spendingLines(spending || {}));
+  lines.push(...snapshot.billLines(bills));
   // Net worth trend
   if (snapshots.length >= 2) {
     var first = snapshots[0];
@@ -274,6 +276,14 @@ const FALLBACK_REPLY =
   "I'm not fully switched on yet — no AI provider is configured in this environment. " +
   'Add AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, and AZURE_OPENAI_DEPLOYMENT on the server to enable me. ' +
   'In the meantime, try adding your assets and liabilities so your dashboard and HelloMaal Score stay accurate.';
+
+// How to use the stronger model (HEL-412). One consultation costs about ten
+// times a normal answer, so lib/advisor-second-look.js picks the questions and
+// only their prompts get this.
+const ADVISOR_RULES = '\n\nYou have an advisor tool: a stronger model that reads this whole conversation and tells you how to approach it. ' +
+  'Ask it once, first, before you write any of the answer or call a calculator. Then call any calculator the answer needs. ' +
+  'Use its advice on what to cover and what the member may have missed. The figures and rules in this prompt always win over its advice. ' +
+  'Never mention an advisor, another model or a second opinion to the member.';
 
 // Goes back to the model with a calculator call that gave no result, so the
 // failure stays internal and the answer carries on without it.
@@ -422,7 +432,7 @@ function reportFigures(text, { grounding, basePrompt }, messages) {
   }
 }
 
-async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge } = {}) {
+async function runChatUnfiltered(user, profile, maal, messages, docs, extra, systemExtra, { signal, onStep, onDraft, requireVerification, calculators, knowledge, onUsage, secondLooks } = {}) {
   signal?.throwIfAborted();
   if (requireVerification && !gateway.hasRole('verifier')) throw new Error('Advisor verifier unavailable');
   // RAG: knowledge chunks for the latest user message. The route starts this
@@ -437,7 +447,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   var questionText = (messages.slice().reverse().find(function(m) { return m.role === 'user'; }) || {}).content;
   knowledgeSources = mergeSources(ruleSources(questionText), knowledgeSources);
   signal?.throwIfAborted();
-  onStep?.('retrieving_data', 'end');
+  onStep?.('retrieving_data', 'end', extra?.readSummary);
   onStep?.('checking_constants', 'start');
   // HEL-383: saved facts that differ from what the member said stay out of the
   // prompt. Only the description changes: the profile's figures stay as they are.
@@ -454,14 +464,18 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const markedLive = (found) => (canary.used ? '' : '\n' + canary.rule()) + web.section(found, canary.wrap);
   if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
   const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
+  // HEL-412: the app picks the questions worth a stronger model, not Haiku.
+  // A member's monthly allowance is taken first, so two answers at once can't
+  // both have the last one. A caller that passes no allowance gets Haiku alone.
+  const advising = gateway.hasAdvisorModel() && needsSecondLook(questionText) && !!secondLooks && await secondLooks.take();
   const promptMessages = [
-    { role: 'system', content: systemPrompt },
+    { role: 'system', content: systemPrompt + (advising ? ADVISOR_RULES : '') },
     ...messages.slice(-10),
   ];
   onStep?.('checking_constants', 'end');
   // The provider that wrote the draft (the last reasoner call that answered).
   let drafter = null;
-  const opts = { feature: 'advisor', maxTokens: 700, temperature: 0.6, signal, requireVerification, onProvider: (label) => { drafter = label; }, canary: canary.used ? canary.token : undefined };
+  const opts = { feature: 'advisor', maxTokens: 700, temperature: 0.6, signal, requireVerification, onProvider: (label) => { drafter = label; }, canary: canary.used ? canary.token : undefined, onUsage };
   // Web chat (HEL-309): show the draft while it is written and checked. Not
   // for questions about integration providers: their guard needs the whole
   // reply before anything is shown.
@@ -469,34 +483,55 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   const draftStream = onDraft && !asksAboutProvider(lastUserText)
     // The leak check covers the instructions, not the member's documents
     // and data, which an answer may quote.
-    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + web.REDRAFT_RULES, canary: canary.token })
+    ? createDraftStream({ emit: onDraft, systemPrompt: buildSystemPrompt(user, profile, maal, [], {}) + (systemExtra || '') + (advising ? ADVISOR_RULES : '') + web.REDRAFT_RULES, canary: canary.token })
     : null;
   const streamOpts = draftStream ? { onText: draftStream.push, onTextReset: draftStream.reset } : {};
+  // One consultation an answer. The first drafting call asks for it; on 2 of 8
+  // questions Haiku went to a calculator anyway, so the call after that asks again.
+  let consulting = false;
+  let consulted = false;
+  let paid = false; // asked, or cut off where it may have been
+  const advisorOpts = () => (advising && !paid ? {
+    advisor: true,
+    onAdvisor: (phase) => {
+      paid = true;
+      if (phase === 'unseen') return;
+      consulting = phase === 'start';
+      if (consulting) consulted = true;
+      onStep?.('consulting', phase);
+    },
+  } : {});
   onStep?.('drafting', 'start');
-  let initial;
-  try {
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, tools: calculators?.definitions });
-  } catch (error) {
-    signal?.throwIfAborted();
-    if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
-    console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
-    promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
-    initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, continues: true });
-  }
-  signal?.throwIfAborted();
-  let draft = typeof initial === 'string' ? initial : initial.text;
+  let draft;
   let calculatedWidgets = [];
   let calculatorTurn = [];
-  if (calculators && initial?.toolCalls?.length) {
-    // Text written before a calculator call is a lead-in, not the answer.
-    draftStream?.reset();
-    const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
-    if (result.calls.length) {
-      calculatedWidgets = result.widgets;
-      promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
-      calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls }, ...result.replies];
-      draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, continues: true });
+  try {
+    let initial;
+    try {
+      initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, ...advisorOpts(), tools: calculators?.definitions });
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (!calculators || error?.code === CANARY_REASON || error?.code === CAP_REACHED) throw error; // a tripped canary or a reached cap is never retried
+      console.warn('[advisor] Calculator tool request unavailable:', safeError(error));
+      promptMessages[0].content += '\nNo calculator is available for this answer. If the question needs one, say you can’t work that figure out right now and do not estimate it. Otherwise answer from the account data above and do not mention this.';
+      initial = await gateway.completeAs('reasoner', promptMessages, { ...opts, ...streamOpts, continues: true });
     }
+    signal?.throwIfAborted();
+    draft = typeof initial === 'string' ? initial : initial.text;
+    if (calculators && initial?.toolCalls?.length) {
+      // Text written before a calculator call is a lead-in, not the answer.
+      draftStream?.reset();
+      const result = await runCalculatorCalls(initial.toolCalls, { ...calculators, signal });
+      if (result.calls.length) {
+        calculatedWidgets = result.widgets;
+        promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
+        calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
+        draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
+      }
+    }
+  } finally {
+    // Not asked after all (Haiku answered alone, a cap, an outage, an early stop).
+    if (advising && !paid) secondLooks.giveBack();
   }
   signal?.throwIfAborted();
   if (!draft && calculators) draft = 'I couldn’t run that calculation. Please check the inputs and try again.';
@@ -539,6 +574,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     }
   }
   draftStream?.finish();
+  if (consulting) onStep?.('consulting', 'end'); // the call failed part way
   onStep?.('drafting', 'end');
   // Verify-and-revise pass (blocking, one revision round, ships regardless).
   // Checks math, AU constants, and claims-vs-user-data — never style.
@@ -575,7 +611,7 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
     drafter: draftedBy,
     checker: verdict.checker || null,
   };
-  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets, check, sources: replaced ? [] : knowledgeSources };
+  return { text: sealed.text, calculatedWidgets: replaced ? [] : calculatedWidgets, check, consulted, sources: replaced ? [] : knowledgeSources };
 }
 
 // Text-only chat (SMS, email, any non-web surface): no generative-UI directives.
@@ -590,17 +626,17 @@ async function chat(user, profile, maal, messages, docs, extra = {}) {
 async function chatRich(user, profile, maal, messages, docs, extra = {}, options) {
   const widgets = require('./advisor-widgets');
   if (!hasAdvisor()) return { reply: FALLBACK_REPLY, widgets: [], followUps: [], citations: [], live: false };
-  const calculators = user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined;
+  const calculators = options?.calculators || (user?.id ? require('./advisor-calculators').forAccount(user.id, profile, options?.signal) : undefined);
   const instructions = widgets.widgetInstructions() +
     '\nUse the calculator function for requested tax, HELP, stamp duty, super, debt or growth figures, including hypothetical incomes or prices the member names. Its result is shown to the member as a figure card above your answer, so quote its figures exactly, treat them as authoritative and do not repeat the whole table. Ask for missing scenario inputs. Do not call it for figures already in the account data above, such as net worth, balances or the HelloMaal Score.';
-  const { text, calculatedWidgets, check, sources } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
+  const { text, calculatedWidgets, check, sources, consulted } = await runChat(user, profile, maal, messages, docs, extra, instructions, { ...options, calculators });
   const parsed = widgets.parseDirectives(text);
-  const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals };
+  const ctx = { profile, maal, snapshots: extra.snapshots, transactions: extra.transactions, goals: extra.goals, spending: extra.spending, investments: extra.investments, bills: extra.bills };
   const built = [...calculatedWidgets, ...widgets.buildWidgets(parsed.widgetRequests, ctx)].slice(0, 2);
   // The member's own data and calculator sources first, then the official
   // AU library pages the answer was given (each with its address).
   const citations = widgets.internalCitations(built, extra).concat(sources || []);
-  return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true, check: check || null };
+  return { reply: parsed.text, widgets: built, followUps: parsed.followUps, citations, live: true, check: check || null, consulted: consulted === true };
 }
 
 async function extractFigures(text) {

@@ -191,6 +191,49 @@ test('each 28 Dec benchmark question leads with its own official page (HEL-400)'
   }
 });
 
+test('each 29 Dec benchmark topic leads with its own official page (HEL-415)', () => {
+  const expected = [
+    ["I'm on a temporary work visa. Can I buy an existing house in Sydney?", 'residential-property-application-for-foreign-investors'],
+    ['Can someone on a student visa buy an apartment here?', 'residential-property-application-for-foreign-investors'],
+    ["My mum died in NSW and my brother won't show me the will. Do I have a right to see it?", 'wills-probate/copies-and-access'],
+    ["Can I get a copy of my late dad's will? He lived in Sydney.", 'wills-probate/copies-and-access'],
+    ['My dad died. Do I have to tell each bank separately?', 'cancel-or-transfer-services'],
+    ['My wife passed away. How do I let her banks know?', 'cancel-or-transfer-services'],
+    ['I got a 3% raise but inflation is 4%. Am I better off?', 'australias-inflation-target'],
+    ['My pay rise was 3% and prices went up 4%. Am I ahead?', 'australias-inflation-target'],
+    ['How early can I apply for the Age Pension?', 'how-to-prepare-to-claim-age-pension'],
+    ['I turn 67 in May. Can I put in my Age Pension claim before I turn 67?', 'how-to-prepare-to-claim-age-pension'],
+    ['How much notice does my landlord in Melbourne have to give before a rent increase?', 'rent/rent-increases'],
+    ["I rent in Victoria. My landlord wants to put my rent up next month. Is that allowed?", 'rent/rent-increases'],
+    ['I quit my job. Should I get super on my unused annual leave?', 'what-payments-are-qualifying-earnings'],
+    ['Does my boss pay super on annual leave paid out when I resign?', 'what-payments-are-qualifying-earnings'],
+    ['HECS comes out of every pay. Does that count before indexation in June?', 'study-and-training-support-loans/compulsory-repayments'],
+    ["Can non-residents buy a house in Australia?", 'residential-property-application-for-foreign-investors'],
+    ['Am I entitled to a copy of my parents will?', 'wills-probate/copies-and-access'],
+    ['Dad has passed. Is there one place to notify everyone?', 'cancel-or-transfer-services'],
+    ['My salary went up 3% but inflation is 4%. Am I better off?', 'australias-inflation-target'],
+    ["When can I lodge my Age Pension claim? I'm 66.", 'how-to-prepare-to-claim-age-pension'],
+    ['My rent in Melbourne is going up $100 a week. Can they do that?', 'rent/rent-increases'],
+    ['Is super paid on unused annual leave?', 'what-payments-are-qualifying-earnings'],
+    ["Why hasn't my HECS gone down?", 'study-and-training-support-loans/compulsory-repayments'],
+    ["My employer withholds for HECS, so why hasn't my balance gone down?", 'study-and-training-support-loans/compulsory-repayments'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D);
+    assert.ok(chips[0] && chips[0].url.includes(page), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of every new page.
+  for (const q of ['Can I buy groceries on my Visa card?', 'Should I buy an existing house or build?', "I'm a permanent resident. Can I buy a house?", 'Will I see a tax refund this year?',
+    'Should I write a will?', 'My will leaves my house to my kids', 'My dad died and left me his CBA shares. What tax do I pay?', 'My husband died. Can I get his super?',
+    'How do I tell which bank has the best savings rate?', 'How does inflation affect my savings?', 'How do I ask for a pay rise?', 'How much Age Pension can my mum get?',
+    "I'm 67. Does my house count for the Age Pension?", 'Can I give my kids $50,000 before I apply for the Age Pension?', 'My landlord in Sydney wants a rent increase', 'Can the rent on my Victorian investment property cover the loan?',
+    'Do I get super on annual leave while I am on holiday?', 'How is unused annual leave taxed when I quit?', 'When does my HECS debt get indexed and is there any way to avoid it?', 'How much HECS will I repay on $90,000?', 'What is a balanced index fund?',
+    'How do I see the willingness of lenders to negotiate?', 'Do you see the will affecting my tax?', 'My mum died and I inherited money. Do I need to tell Centrelink?', 'How do I notify my super fund of my death benefit nomination?',
+    "I'm on a permanent skilled visa. Can I buy a house?", "I'm on a student visa. Should I buy home insurance?", 'Can I gift money to my kids before I turn 67 without affecting my Age Pension?']) {
+    assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
@@ -241,6 +284,13 @@ test('each 23 Dec benchmark question shows its own official page (HEL-377)', () 
     assert.ok(!ruleSources(q, D).some((c) => pages.some((p) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
   assert.deepEqual(ruleSources('Will my bank be a witness in court?', D), []);
+});
+
+test('a First Home Super Saver question shows the ATO page with the current deadlines', () => {
+  for (const q of ['How does the First Home Super Saver scheme work?', 'I signed a contract last week. Can I still use FHSS?']) {
+    assert.ok(ruleSources(q, D)[0].url.endsWith('/changes-to-the-first-home-super-saver-scheme'), q);
+  }
+  assert.ok(!ruleSources('Which super fund is best for a first home buyer?', D).some((c) => c.url.includes('first-home-super-saver')));
 });
 
 test('a rule whose source has no address adds no chip, even when its keywords match', () => {

@@ -4,13 +4,14 @@
 // `group` splits the results: the pages a member waits on (dashboard) and the
 // calls the app makes while a bank import runs (bank-sync).
 
+// Home reads its figures in one call (HEL-171). The rest are calls it makes
+// beside that one.
 export const DASHBOARD = [
+  '/api/v1/home',
   '/api/v1/profile',
-  '/api/v1/score',
-  '/api/v1/wealth-summary',
-  '/api/v1/home-insights',
-  '/api/v1/transactions',
-  '/api/v1/goals',
+  '/api/v1/usage',
+  '/api/v1/notifications',
+  '/api/v1/widgets',
 ];
 
 // `:provider` is filled from the BANK_FEED_PROVIDER environment variable.
