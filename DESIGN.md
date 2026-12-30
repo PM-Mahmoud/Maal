@@ -162,7 +162,7 @@ Figma node IDs are given so you can inspect the source.
 | **Disclaimer** (`3:51`) | Mandatory on every page, including flows and dialogs that fill the screen. Never edit the wording |
 | **Amount** | Put `.mh-amount` on every money figure so privacy mode hides it |
 
-**Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. Do not add per-feature Beta badges, except Zakat and Estate planning, which keep their own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved.
+**Feature labels.** One app-wide **Beta** badge sits beside the logo in the sidebar and in the mobile top bar until legal sign-off; then both are removed. On a phone, Home shows the trial chip ("9 days left") in its place while a trial runs. Do not add per-feature Beta badges, except Zakat and Estate planning, which keep their own. Unbuilt features show **Soon** ("Coming soon" in page copy) and are not clickable through to empty screens. A feature may carry no label only when it is fully built and legal-approved.
 
 **Icons.** `lucide-react` line icons only, 1.75 stroke. Feature icons sit in a `bg/muted` tile in `text/accent`. Every icon means something: never use dots, blobs or generic shapes as decoration or status. Category icons come from `spending/breakdown/icons.ts` and `spending/overview/categoryIcons`.
 
