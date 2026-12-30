@@ -73,7 +73,7 @@ export function HelpMeChoose({ open, onOpenChange, onPick, onSeeAll }: {
           options={Object.entries(AU_STATES).map(([value, label]) => ({ value, label }))} />
       )}
       <ol className="ep-qlist" aria-label="The four questions">
-        <li style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase" }}>The four questions</li>
+        <li style={{ fontSize: 12, fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase" }}>The four questions</li>
         {QUESTIONS.map((x, j) => <li key={x.key} data-on={j === i || undefined}>{j + 1}.&nbsp; {x.short}</li>)}
       </ol>
     </EpDialog>

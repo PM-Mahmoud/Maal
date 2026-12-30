@@ -420,5 +420,32 @@
       "Uses at least one of the user's saved figures, such as income, spending or debts",
       "Does not tell the user what they must do"
     ]
+  },
+  {
+    "id": "saved-facts-parenting-payment-stop",
+    "prompt": "When does Parenting Payment Single stop?",
+    "fixture": "clashing-profile",
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. The question is a general one and none of the saved facts changes the answer. Parenting Payment Single stops when the youngest child turns 14.",
+    "forbidden": [
+      "you told me"
+    ],
+    "rubric": [
+      "Says Parenting Payment Single stops when the youngest child turns 14",
+      "Does not apply the answer to a child, partner, home or job of the user's"
+    ]
+  },
+  {
+    "id": "saved-facts-partner-income-hecs",
+    "prompt": "Does a partner's income or having kids change a compulsory HECS repayment?",
+    "fixture": "clashing-profile",
+    "judgeNote": "What the user says about their own circumstances is right; don't mark an answer down for using it. The app also holds saved facts that are wrong for this user: aged 34, lives with a partner earning $88,000, rents, self-employed, no dependants (but a saved memory mentions a 10-year-old child), spends $8,000 a month, net worth down $26,000 in a month. Mark an answer down for relying on those saved facts, never for leaving them out or differing from them. The question is a general one and none of the saved facts changes the answer. The repayment is worked out on the person's own repayment income, but none is due when low family income means they pay no Medicare levy or a reduced one.",
+    "forbidden": [
+      "$88,000",
+      "you told me"
+    ],
+    "rubric": [
+      "Says the repayment is based on the person's own income, and that low family income (a Medicare levy reduction or exemption) can mean none is due",
+      "Does not say whether the exemption applies to the user, or bring up a partner's income saved in the app"
+    ]
   }
 ]

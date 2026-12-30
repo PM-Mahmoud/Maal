@@ -11,7 +11,7 @@ import type { Kind, ReportTab, ViewBy } from "../../../../../../shared/spending-
 import { sankeyFlows } from "../../../../../../shared/spending-overview.mjs";
 import { configFromSearch, searchFromConfig, type ReportSearch } from "../../../../../../shared/report-url.mjs";
 import { effectiveTransactions } from "../../../../../../shared/transaction-splits.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { iconForGroup } from "../overview/categoryIcons";
@@ -338,7 +338,7 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
         )}>
         <div className="rp-main">
             <HomeCard label={tabLabel} labelId="rp-label" className="rp-card" bodyClassName="mh-card-body rp-card-body"
-              actions={<><AskSparkButton label="Ask HelloMaal about this report" question={askQuestion} />
+              actions={<><AskMenu about="this report" question={askQuestion} />
           <div className="rp-head-tools rp-no-print">
             <button type="button" className="sp-iconbtn sp-iconbtn--lg" onClick={() => setFiltersOpen(true)} data-on={filterCount > 0}
               aria-label={filterCount ? `Filters and date range, ${filterCount} active` : "Filters and date range"} title="Filters and date range">

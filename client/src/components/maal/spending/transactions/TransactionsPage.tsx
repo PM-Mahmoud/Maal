@@ -4,7 +4,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
 import { deleteOwnTransactions } from "@/lib/transactions.functions";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
+import { AskItem } from "@/components/maal/home/HomeCard";
 import { signedCents } from "@/components/maal/home/format";
 import { RulesModal } from "@/components/maal/transactions/RulesModal";
 import {
@@ -334,12 +334,12 @@ export function TransactionsPage() {
                   </button>
                 </>
               )}
-              <AskSparkButton label="Ask HelloMaal about your transactions"
-                question="Can you look over my recent transactions and point out anything unusual, any subscriptions I might have forgotten, and where my money is mostly going?" />
               <Menu.Root modal={false}>
                 <Menu.Trigger className="tx-toolbtn" aria-label="More transaction options"><MoreVertical aria-hidden /></Menu.Trigger>
                 <Menu.Portal>
                   <Menu.Content align="end" sideOffset={6} className="mh-shell tx-menu">
+                    <AskItem className="tx-menu-item"
+                      question="Can you look over my recent transactions and point out anything unusual, any subscriptions I might have forgotten, and where my money is mostly going?" />
                     <Menu.Item className="tx-menu-item" disabled={!data.rows.length} onSelect={() => setExportOpen(true)}><Download aria-hidden /> Export as CSV</Menu.Item>
                     <Menu.Item className="tx-menu-item" onSelect={() => setImportOpen(true)}>
                       <Upload aria-hidden /> Import CSV statement

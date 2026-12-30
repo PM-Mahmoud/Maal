@@ -56,7 +56,7 @@ export function EquityEmpty({ onAdd }: { onAdd: () => void }) {
         <ul className="cs-benefits">
           {BENEFITS.map(({ icon: Icon, title, text }) => (
             <li key={title} className="cs-benefit">
-              <span className="cs-benefit-icon"><Icon aria-hidden strokeWidth={1.6} /></span>
+              <span className="cs-benefit-icon"><Icon aria-hidden strokeWidth={1.75} /></span>
               <div><h3 className="cs-benefit-title">{title}</h3><p className="cs-benefit-text">{text}</p></div>
             </li>
           ))}

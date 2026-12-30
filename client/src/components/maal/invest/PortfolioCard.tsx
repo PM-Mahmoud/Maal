@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, ChartLine, ChartSpline, Info, Landmark, Plus } from "lucide-react";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { CATEGORY_PALETTE } from "../../../../../shared/category-colours.mjs";
 import { fetchBenchmarks, RANGES, type Benchmarks, type Overview, type Range } from "./api";
 import { InvestChart, type Line } from "./InvestChart";
@@ -98,7 +98,7 @@ export function PortfolioCard({ data, loading, range, onRange, live, onLive }: {
             <button type="button" aria-pressed={view === "balance"} onClick={() => setView("balance")} title="Balance" aria-label="Show balance"><ChartLine aria-hidden /></button>
             <button type="button" aria-pressed={view === "compare"} onClick={() => setView("compare")} title="Compare with benchmarks" aria-label="Compare with benchmarks"><ChartSpline aria-hidden /></button>
           </div>
-          <AskSparkButton label="Ask HelloMaal about your portfolio" question="How has my investment portfolio performed recently, and how does it compare with the broader market?" />
+          <AskMenu about="your portfolio" question="How has my investment portfolio performed recently, and how does it compare with the broader market?" />
         </div>
       </div>
       <div className="iv-port-body">

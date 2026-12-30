@@ -9,10 +9,9 @@ import {
   ArrowUp, Check, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, FolderInput,
   FolderOpen, Lock, MoreHorizontal, Pencil, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
-import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import {
-  askAboutFile, extensionOf, fileCount, formatBytes, shortDate, type FolderSummary,
+  extensionOf, fileCount, formatBytes, shortDate, type FolderSummary,
 } from "../../../../../shared/vault.mjs";
 import type { HmDoc, VaultFile } from "./api";
 
@@ -42,7 +41,7 @@ export function FileMenu({ file, onAction }: { file: VaultFile; onAction: (a: Fi
       <DropdownMenu.Trigger className="vt-iconbtn" aria-label={`More options for ${file.filename}`}><MoreHorizontal aria-hidden /></DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="mh gl-menu vt-menu" align="end" sideOffset={6} collisionPadding={12}>
-          {item("ask", <Sparkles aria-hidden />, "Ask HelloMaal AI", { disabled: !readable })}
+          {item("ask", <Sparkles aria-hidden />, "Ask about this", { disabled: !readable })}
           {item("figures", <FileText aria-hidden />, file.figures_applied_at ? "Read figures again" : "Read figures", { disabled: !readable })}
           {item("download", <Download aria-hidden />, "Download")}
           {!readable && <p className="vt-menu-note">HelloMaal AI can’t read this file. A PDF, Word or CSV copy works best.</p>}
@@ -100,10 +99,6 @@ export function FileRow({ file, folder, layout, onAction }: {
         <span className="vt-col vt-col-size">{formatBytes(file.size_bytes)}</span>
       </>}
       <div className="vt-file-actions">
-        {file.has_text && (
-          <AskSparkButton label={`Ask HelloMaal AI about ${file.filename}`} question={askAboutFile(file)}
-            context={{ label: file.filename, note: `${folder} · ${formatBytes(file.size_bytes)}` }} />
-        )}
         <FileMenu file={file} onAction={(a) => onAction(file, a)} />
       </div>
     </li>

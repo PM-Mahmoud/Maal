@@ -29,8 +29,8 @@
 .co-brand .hm-logo-a { fill: #12382C; }
 .co-mobile-link { display: none; }
 .co-pitch { display: flex; flex-direction: column; gap: 20px; max-width: 472px; }
-.co-eyebrow { font: 600 11px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #E6ECE7; }
-.hm-site .co-pitch-h { font: 400 44px/50px var(--hs-serif); letter-spacing: -0.02em; color: #FFFFFF; }
+.co-eyebrow { font: 600 12px/14px var(--hs-sans); letter-spacing: .06em; text-transform: uppercase; color: #E6ECE7; }
+.hm-site .co-pitch-h { font: 400 48px/50px var(--hs-serif); letter-spacing: -0.02em; color: #FFFFFF; }
 .co-features { display: flex; flex-direction: column; gap: 16px; padding: 12px 0 0; margin: 0; list-style: none; }
 .co-feature { display: flex; gap: 12px; align-items: flex-start; }
 .co-feature-tile {
@@ -62,7 +62,7 @@
   box-shadow: var(--hs-shadow-card);
 }
 .co-head { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
-.hm-site .co-h1 { font: 400 30px/36px var(--hs-serif); letter-spacing: -0.012em; color: var(--hs-ink); }
+.hm-site .co-h1 { font: 400 34px/36px var(--hs-serif); letter-spacing: -0.012em; color: var(--hs-ink); }
 .co-sub { font: 400 15px/22px var(--hs-sans); color: var(--hs-ink-2); }
 .co-pill {
   display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: var(--mh-radius-control);
@@ -80,7 +80,7 @@
 
 .co-price { display: flex; flex-direction: column; gap: 4px; padding-bottom: 20px; border-bottom: 1px solid var(--hs-line); }
 .co-price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
-.hm-site .co-amount { font: 400 52px/56px var(--hs-serif); letter-spacing: -0.02em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
+.hm-site .co-amount { font: 400 48px/56px var(--hs-serif); letter-spacing: -0.02em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .co-per { font: 400 15px/22px var(--hs-sans); color: var(--hs-ink-2); }
 .co-then { font: 500 15px/22px var(--hs-sans); color: var(--hs-ink); }
 
@@ -143,7 +143,7 @@
 @media (min-width: 961px) and (max-width: 1187px) {
   .co { --co-panel: min(600px, 100vw - 524px); }
   .co-panel-inner { padding: 48px 40px; }
-  .hm-site .co-pitch-h { font-size: 36px; line-height: 42px; }
+  .hm-site .co-pitch-h { font-size: 34px; line-height: 42px; }
   .co-main { padding: 40px 32px; }
 }
 
@@ -155,12 +155,12 @@
   .co-panel-inner { position: relative; height: auto; padding: 20px 20px 48px; gap: 20px; justify-content: flex-start; }
   .co-mobile-link { display: inline-flex; padding: 8px 0; font: 500 15px/22px var(--hs-sans); color: #FFFFFF; text-decoration: underline; text-underline-offset: 3px; background: none; border: 0; cursor: pointer; }
   .co-pitch { gap: 12px; }
-  .hm-site .co-pitch-h { font-size: 30px; line-height: 36px; letter-spacing: -0.01em; }
+  .hm-site .co-pitch-h { font-size: 34px; line-height: 36px; letter-spacing: -0.01em; }
   .co-features, .co-panel-copy { display: none; }
   .co-main { padding: 0 16px 32px; margin-top: -24px; gap: 24px; }
   .co-top, .co-spacer { display: none; }
   .co-card { width: 100%; padding: 24px; }
-  .hm-site .co-amount { font-size: 44px; line-height: 48px; }
+  .hm-site .co-amount { font-size: 48px; line-height: 48px; }
   .co-price-row { flex-direction: column; align-items: flex-start; gap: 2px; }
   .co-legal { padding: 0 16px; }
   .co-confirm { left: 50%; }
@@ -193,7 +193,7 @@
 }
 .co-plan-note { font: 400 13px/18px var(--hs-sans); color: var(--hs-ink-2); }
 .co-plan-price { flex: none; text-align: right; }
-.hm-site .co-plan-amount { font: 400 24px/28px var(--hs-serif); letter-spacing: -0.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
+.hm-site .co-plan-amount { font: 400 26px/28px var(--hs-serif); letter-spacing: -0.01em; color: var(--hs-ink); font-variant-numeric: tabular-nums; }
 .co-plan-price .co-per { display: block; font-size: 13px; line-height: 18px; }
 /* Small grey text on the selected (tinted) card: nudge towards ink so it stays above AA 4.5:1 (5.5:1 light). */
 .co-plan.is-on .co-plan-note, .co-plan.is-on .co-per { color: color-mix(in srgb, var(--hs-ink-2) 75%, var(--hs-ink)); }

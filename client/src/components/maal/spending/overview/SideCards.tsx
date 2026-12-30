@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Banknote, CircleDollarSign, Pencil } from "lucide-react";
 import { budgetRows, budgetUsage, categoryBreakdown, isIncome, isoDay, projectRecurring, txnDay } from "../../../../../../shared/spending-overview.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, shortDate, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import type { Budget } from "../settings/api";
@@ -56,7 +56,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
 
   return (
     <HomeCard label="Categories" to="/app/spending/breakdown" labelId="so-cat-label" className="so-cat" bodyClassName="mh-card-body so-cat-body"
-      actions={<><AskSparkButton label="Ask HelloMaal about your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />{tabs}</>}>
+      actions={<><AskMenu about="your categories" question="Which spending categories are biggest for me this month, and where could I realistically cut back?" />{tabs}</>}>
       <div id="breakdown" className="so-anchor" />
       <div id="so-cb-panel" role="tabpanel" aria-labelledby={`so-cb-${tab}`} className="so-cat-panel">
         {loading ? <div className="mh-skel" style={{ height: 260 }} /> : error ? (
@@ -103,7 +103,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
           <div className="so-budget-empty">
                         <Gauge pct={0} />
             <Link to="/app/spending/budget" className="sp-btn sp-btn--primary so-create">
-              <Pencil aria-hidden size={15} /> Create budget
+              <Pencil aria-hidden size={16} /> Create budget
             </Link>
           </div>
         ) : (
@@ -121,7 +121,7 @@ export function CategoryBreakdownCard({ transactions, excluded, budgets, upcomin
             )}
             <p className="so-center m-0 mt-2">
               <Link to="/app/spending/budget" search={{ setup: 1 }} className="sp-link so-edit">
-                Edit budget <Pencil aria-hidden size={13} />
+                Edit budget <Pencil aria-hidden size={14} />
               </Link>
             </p>
             {rows.length > 0 && (
@@ -225,7 +225,7 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
   return (
     <HomeCard label="Income" icon={Banknote} to="/app/spending/reports" search={{ tab: "income" }} labelId="so-income-label" className="so-income"
       fold={{ id: "spend-income", short: "Income", figure: loading || error ? undefined : aud(received), open: true }}
-      actions={<AskSparkButton label="Ask HelloMaal about your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
+      actions={<AskMenu about="your income" question="How does my income this month compare with my spending, and how much could I put aside?" />}>
       {loading ? <div className="mh-skel" style={{ height: 80 }} /> : error ? (
         <p className="mh-muted mh-small m-0">Your income couldn’t load right now.</p>
       ) : (

@@ -221,7 +221,7 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
       <div>
         <p className="co-list-h">Everything in your membership</p>
         <ul className="co-list">
-          {BENEFITS.map((b) => <li key={b}><Check size={16} strokeWidth={2} aria-hidden="true" />{b}</li>)}
+          {BENEFITS.map((b) => <li key={b}><Check size={16} strokeWidth={1.75} aria-hidden="true" />{b}</li>)}
         </ul>
       </div>
 

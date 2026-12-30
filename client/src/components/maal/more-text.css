@@ -20,7 +20,7 @@
 .mh-explain > summary:hover { color: var(--mh-ink); }
 .mh-explain > summary::-webkit-details-marker { display: none; }
 .mh-explain > summary:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
-.mh-explain > summary svg { width: 15px; height: 15px; }
+.mh-explain > summary svg { width: 16px; height: 16px; }
 .mh-explain > div { max-width: 68ch; padding-bottom: 4px; }
 .mh-explain p { margin: 0 0 4px; }
 .mh-why > summary { font-weight: 400; }

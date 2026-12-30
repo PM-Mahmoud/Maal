@@ -184,3 +184,15 @@ test('in the browser that signed up, the chosen password is kept', async () => {
   await call(handler(auth, 'post', '/resend-otp'), session, { body: { email: unverified.email } });
   assert.equal(codes[1].keepPending, true, 'and still is when the code is sent again');
 });
+
+test('Google comes back to the hostname the visitor used, not the host platform’s own', async () => {
+  const { createOriginLock } = require('../lib/origin-lock');
+  const headers = { host: 'maal-x1.ondigitalocean.app', 'x-maal-origin-secret': 'fixture', 'x-maal-host': 'app.example.invalid' };
+  const req = { path: '/auth/google', method: 'GET', query: {}, session: newSession(), protocol: 'https', get: (n) => headers[n.toLowerCase()] };
+  createOriginLock('fixture')(req, {}, () => {});
+  process.env.GOOGLE_CLIENT_ID = 'fixture';
+  try {
+    const location = await new Promise((resolve) => { handler(oauth, 'get', '/auth/google')(req, { redirect: resolve }); });
+    assert.equal(new URL(location).searchParams.get('redirect_uri'), 'https://app.example.invalid/auth/google/callback');
+  } finally { delete process.env.GOOGLE_CLIENT_ID; }
+});

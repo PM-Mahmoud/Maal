@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Sparkles } from "lucide-react";
-import * as Tooltip from "@radix-ui/react-tooltip";
+import { ChevronRight, EllipsisVertical, Sparkles } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { openAdvisorPopup, type AiContext } from "@/components/maal/ai/api";
 import { PanelSection, useInPanel } from "@/components/maal/app/SidePanel";
 
@@ -63,24 +63,29 @@ export function HomeCard({
 }
 
 /**
- * The sparkle "Ask HelloMaal about …" button on cards (Figma 379:5011). Opens
- * the HelloMaal AI drawer and asks the prepared question; with `context` the
- * chat starts with the card's figure as an insight card (379:5866).
+ * "Ask about this": opens HelloMaal AI with the section's prepared question.
+ * With `context` the chat starts with the section's figure as an insight card.
+ * Put it in a section's own menu where it has one; otherwise use AskMenu.
  */
-export function AskSparkButton({ question, label, context }: { question: string; label: string; context?: AiContext }) {
+export function AskItem({ question, context, className = "mh-menu-item" }: { question: string; context?: AiContext; className?: string }) {
   return (
-    <Tooltip.Provider delayDuration={300}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <button type="button" className="mh-spark-btn cursor-pointer" aria-label={label}
-            onClick={() => openAdvisorPopup({ question, context })}>
-            <Sparkles aria-hidden />
-          </button>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content side="bottom" sideOffset={6} collisionPadding={12} className="mh ai-tip">{label}</Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
+    <DropdownMenu.Item className={className} onSelect={() => openAdvisorPopup({ question, context })}>
+      <Sparkles aria-hidden /> Ask about this
+    </DropdownMenu.Item>
+  );
+}
+
+/** The three-dot menu of a section that has no other menu. `about` names the section for screen readers. */
+export function AskMenu({ about, question, context }: { about: string; question: string; context?: AiContext }) {
+  return (
+    // Not modal: a modal menu that opens a pop-up leaves the page unclickable after it closes.
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger className="mh-dots mh-ask" aria-label={`Options for ${about}`}><EllipsisVertical aria-hidden /></DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} collisionPadding={12} className="mh mh-menu mh-ask-menu">
+          <AskItem question={question} context={context} />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

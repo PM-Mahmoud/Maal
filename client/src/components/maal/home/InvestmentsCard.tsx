@@ -6,7 +6,7 @@ import { TrendingDown, TrendingUp } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import { holdingReturn, rangePhrase, seriesChange, sliceSeries, type HomeRange } from "../../../../../shared/home-accounts.mjs";
 import { AreaChart } from "./AreaChart";
-import { AskSparkButton, HomeCard } from "./HomeCard";
+import { AskMenu, HomeCard } from "./HomeCard";
 import { aud, audCents } from "./format";
 
 const INV_RANGES: HomeRange[] = ["1W", "1M", "3M", "YTD", "1Y"];
@@ -48,7 +48,7 @@ export function InvestmentsCard({
 
   return (
     <HomeCard label="Investments" to="/app/invest" labelId="hp-inv-label"
-      actions={<AskSparkButton label="Ask HelloMaal about your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
+      actions={<AskMenu about="your investments" question="How are my investments tracking, and is my mix sensible for my age?" />}>
       {empty ? (
         <div className="hp-empty">
           <p>Add your ETFs, shares or crypto.</p>

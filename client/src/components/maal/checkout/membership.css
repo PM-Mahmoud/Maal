@@ -10,7 +10,7 @@
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .mg-btn:hover { background: var(--mh-btn-pressed); color: var(--mh-btn-ink); }
-.mg-btn--sm { height: 40px; padding: 0 16px; font-size: 14px; }
+.mg-btn--sm { height: 40px; padding: 0 16px; font-size: 15px; }
 .mg-btn--block { width: 100%; }
 .mg-btn--secondary { background: var(--mh-soft); color: var(--mh-ink); border-color: transparent; }
 .mg-btn--secondary:hover { background: var(--mh-soft-hover); color: var(--mh-ink); }
@@ -44,7 +44,7 @@
   border-radius: var(--mh-radius-sm); border: 1px solid var(--mh-line); background: var(--mh-elevated); box-shadow: var(--mh-shadow-float);
 }
 .mg-locked-icon { width: 18px; height: 18px; flex-shrink: 0; color: var(--mh-ink); stroke-width: 1.75; }
-.mg-locked-text { flex: 1 1 260px; margin: 0; font: 400 14px/20px var(--mh-sans); color: var(--mh-muted); }
+.mg-locked-text { flex: 1 1 260px; margin: 0; font: 400 15px/20px var(--mh-sans); color: var(--mh-muted); }
 .mg-locked-text strong { font-weight: 600; color: var(--mh-ink); }
 .mg-locked-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .mg-blur { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding-bottom: 32px; filter: blur(6px); pointer-events: none; user-select: none; }
@@ -76,16 +76,16 @@
 .mg-tile { display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: var(--mh-radius-tile); background: var(--mh-badge); color: var(--mh-badge-ink); }
 .mg-tile svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .mg-eyebrow { margin: 4px 0 0; font: 500 12px/14px var(--mh-sans); color: var(--mh-muted); }
-.mg-title { margin: 0; padding-right: 32px; font: 500 30px/36px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.mg-title { margin: 0; padding-right: 32px; font: 500 34px/36px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mg-body { margin: 0; font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
 .mg-price { display: flex; flex-direction: column; gap: 2px; }
 .mg-price p { margin: 0; }
-.mg-amount { font: 500 36px/44px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
+.mg-amount { font: 500 34px/44px var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .mg-per { font: 400 15px/22px var(--mh-sans); color: var(--mh-muted); }
-.mg-then { font: 500 14px/20px var(--mh-sans); color: var(--mh-ink); }
+.mg-then { font: 500 15px/20px var(--mh-sans); color: var(--mh-ink); }
 .mg-list { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.mg-list li { display: flex; gap: 8px; align-items: flex-start; font: 400 14px/20px var(--mh-sans); color: var(--mh-ink); }
-.mg-list svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; color: var(--mh-accent); stroke-width: 2; }
+.mg-list li { display: flex; gap: 8px; align-items: flex-start; font: 400 15px/20px var(--mh-sans); color: var(--mh-ink); }
+.mg-list svg { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; color: var(--mh-accent); stroke-width: 1.75; }
 .mg-actions { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 8px; }
 .mg-text-btn {
   min-height: 44px; padding: 0 16px; border: 0; border-radius: var(--mh-radius-control); background: none; cursor: pointer;

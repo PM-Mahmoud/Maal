@@ -11,10 +11,21 @@
 name: maal
 region: syd
 
+# DigitalOcean puts its own Cloudflare in front of every app. Left on, it
+# rewrites email addresses with a script our Content Security Policy blocks
+# (they show as "[email protected]"), and its cache holds back streamed answers.
+disable_email_obfuscation: true
+disable_edge_cache: true
+
 # Shared by every component (web, worker, jobs). Values are set in the dashboard.
 envs:
   - { key: NODE_ENV, value: production, scope: RUN_AND_BUILD_TIME }
-  - { key: BASE_URL, value: "https://hellomaal.com", scope: RUN_TIME }
+  # Auth, billing and email links. Compare with Render before using it.
+  - { key: BASE_URL, value: "https://app.hellomaal.com", scope: RUN_TIME }
+  # Which hostname serves what (lib/host-split.js). Needs ORIGIN_SECRET on.
+  - { key: APP_HOST, value: app.hellomaal.com, scope: RUN_TIME }
+  - { key: MARKETING_HOST, value: www.hellomaal.com, scope: RUN_TIME }
+  - { key: ADMIN_HOST, value: admin.hellomaal.com, scope: RUN_TIME }
   # Core
   - { key: DATABASE_URL, type: SECRET, scope: RUN_TIME }
   - { key: SESSION_SECRET, type: SECRET, scope: RUN_TIME }
@@ -23,6 +34,11 @@ envs:
   # and before traffic moves (docs/migration-digitalocean.md).
   - { key: ORIGIN_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: ADMIN_PASSWORD, type: SECRET, scope: RUN_TIME }
+  - { key: ADMIN_EMAILS, type: SECRET, scope: RUN_TIME }
+  - { key: CF_ACCESS_TEAM_DOMAIN, type: SECRET, scope: RUN_TIME }
+  - { key: CF_ACCESS_AUD, type: SECRET, scope: RUN_TIME }
+  - { key: TURNSTILE_SITE_KEY, type: SECRET, scope: RUN_TIME }
+  - { key: TURNSTILE_SECRET_KEY, type: SECRET, scope: RUN_TIME }
   - { key: PROVIDER_TOKEN_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
   - { key: WEBHOOK_SECRET_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
   # Auth + email
@@ -62,21 +78,27 @@ envs:
   - { key: STORAGE_SECRET_ACCESS_KEY, type: SECRET, scope: RUN_TIME }
   - { key: STORAGE_REGION, type: SECRET, scope: RUN_TIME }
   - { key: VAULT_ENCRYPTION_KEY, type: SECRET, scope: RUN_TIME }
-  # Add VAULT_REQUIRE_ENCRYPTED=1 once scripts/encrypt-vault-objects.js reports toEncrypt: 0 (DEPLOY.md).
+  - { key: VAULT_REQUIRE_ENCRYPTED, value: "1", scope: RUN_TIME }
   # Cron + ops
+  - { key: HEALTH_CHECK_SECRET, type: SECRET, scope: RUN_TIME }
+  - { key: INGEST_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: RADAR_CRON_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }
   # Error monitoring (docs/monitoring-sentry.md). Unset = off.
   - { key: SENTRY_DSN, type: SECRET, scope: RUN_TIME }
-  # Any other key set on Render (MAAL_WATCHLIST, GATEWAY_*, …) — add
-  # here or in the dashboard. Copy the full list from Render; see the runbook.
+  # Render's list is the source, not this file: copy every name set there, such as
+  # WAITLIST_GATE, FEEDBACK_EMAIL, LOGO_DEV_PUBLISHABLE_KEY, APP_SIGN_IN and
+  # ANTHROPIC_CHEAP_MODEL, and BANKFEED_REDIRECT_BASE_URL (the bank's return
+  # address; unset falls back to BASE_URL). Leave out names Render doesn't set, and
+  # MIGRATION_DATABASE_URL and DB_APP_ROLE, which go on the migrate job only.
 
 services:
   - name: web
     github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
     environment_slug: node-js
     # The client bundle in public/app/ is committed (DEPLOY.md), as Render
-    # serves it today, so the build only installs dependencies.
+    # serves it today, so the build only installs dependencies. DigitalOcean
+    # always calls package.json's "build" script, which does nothing on purpose.
     run_command: npm start
     http_port: 8080
     envs:
@@ -123,21 +145,22 @@ jobs:
       - { key: MIGRATION_DATABASE_URL, type: SECRET, scope: RUN_TIME }
       - { key: DB_APP_ROLE, scope: RUN_TIME }
 
-  # Render cron schedules were UTC; kept identical.
-  - name: backup-verification
-    kind: SCHEDULED
-    schedule: { cron: "0 18 * * *", time_zone: UTC }
-    github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
-    environment_slug: node-js
-    run_command: npm run verify:backup
-    instance_size_slug: apps-s-1vcpu-0.5gb
-    envs:
-      - { key: BACKUP_RESTORE_DATABASE_URL, type: SECRET, scope: RUN_TIME }
+  # Not running on Render today, so not part of the move. Add them once
+  # BACKUP_RESTORE_DATABASE_URL points at a disposable restore database.
+  # - name: backup-verification
+  #   kind: SCHEDULED
+  #   schedule: { cron: "0 18 * * *", time_zone: UTC }
+  #   github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
+  #   environment_slug: node-js
+  #   run_command: npm run verify:backup
+  #   instance_size_slug: apps-s-1vcpu-0.5gb
+  #   envs:
+  #     - { key: BACKUP_RESTORE_DATABASE_URL, type: SECRET, scope: RUN_TIME }
 
-  - name: backup-marker
-    kind: SCHEDULED
-    schedule: { cron: "0 12 * * *", time_zone: UTC }
-    github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
-    environment_slug: node-js
-    run_command: npm run mark:backup-source
-    instance_size_slug: apps-s-1vcpu-0.5gb
+  # - name: backup-marker
+  #   kind: SCHEDULED
+  #   schedule: { cron: "0 12 * * *", time_zone: UTC }
+  #   github: { repo: PM-Mahmoud/Maal, branch: main, deploy_on_push: true }
+  #   environment_slug: node-js
+  #   run_command: npm run mark:backup-source
+  #   instance_size_slug: apps-s-1vcpu-0.5gb

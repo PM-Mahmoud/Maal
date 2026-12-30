@@ -1,13 +1,13 @@
 'use strict';
-// The signed-in app stays on the shared spacing, corner and margin scale (DESIGN.md section 5).
+// The signed-in app stays on the shared text, spacing, corner and margin scale (DESIGN.md sections 3 and 5).
 const test = require('node:test');
 const assert = require('node:assert');
 const { BUDGET, count, findings } = require('../scripts/check-design-scale');
 
-test('no new off-scale space, typed corner or negative margin in the app styles', () => {
+test('no new off-scale space or text size, typed corner or negative margin in the app styles', () => {
   const all = count();
   for (const [k, list] of Object.entries(all)) {
-    assert.ok(list.length <= BUDGET[k], `${k}: ${list.length}, allowed ${BUDGET[k]}. Use the steps in DESIGN.md section 5.\n${list.join('\n')}`);
+    assert.ok(list.length <= BUDGET[k], `${k}: ${list.length}, allowed ${BUDGET[k]}. Use the steps in DESIGN.md sections 3 and 5.\n${list.join('\n')}`);
   }
 });
 
@@ -20,4 +20,7 @@ test('the check sees each kind of slip and leaves the shared values alone', () =
   assert.strictEqual(findings('.a { margin: -8px 0 0; }').negativeMargin.length, 1);
   assert.strictEqual(findings('.a { margin: 0 calc(-1 * var(--mh-bleed)); }').negativeMargin.length, 0);
   assert.strictEqual(findings('/* .a { margin: -9px; } */').negativeMargin.length, 0);
+  assert.strictEqual(findings('.a { font-size: 13.5px; }').offScaleText.length, 1);
+  assert.strictEqual(findings('.a { font: 500 14px/20px var(--mh-sans); }').offScaleText.length, 1);
+  assert.strictEqual(findings('.a { font: 500 15px/22px var(--mh-sans); font-size: 11px; }').offScaleText.length, 0);
 });

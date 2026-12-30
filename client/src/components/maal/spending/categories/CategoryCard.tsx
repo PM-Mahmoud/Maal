@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown, SquarePen } from "lucide-react";
 import { shiftMonth } from "../../../../../../shared/spending-overview.mjs";
 import { breakdownTable } from "../../../../../../shared/spending-breakdown.mjs";
-import { AskSparkButton, HomeCard } from "@/components/maal/home/HomeCard";
+import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import type { SpendTxn } from "../overview/useSpendingData";
@@ -49,7 +49,7 @@ export function CategoryCard({ transactions, excluded, custom, year, month, curr
   return (
     <HomeCard label="Category breakdown" labelId="ct-cat-label" className="ct-cat"
       actions={<>
-        <AskSparkButton label="Ask HelloMaal about this breakdown" question={`Looking at my spending by category ${when}, which categories stand out and where could I realistically spend less?`} />
+        <AskMenu about="this breakdown" question={`Looking at my spending by category ${when}, which categories stand out and where could I realistically spend less?`} />
         <button type="button" className="sp-iconbtn" onClick={onManage} aria-label="Manage categories" title="Manage categories"><SquarePen aria-hidden /></button>
       </>}>
       {loading ? <div className="mh-skel" style={{ height: 320 }} /> : error ? (
