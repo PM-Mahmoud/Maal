@@ -13,6 +13,8 @@ declare module "*manual-account.mjs" {
   export type ManualEntryInput = {
     kind: string; name: string; amount: string; startDate: string; includeInNetWorth: boolean;
     accountType?: string; propertyType?: string; debtType?: string; owner?: string; detail?: string; institution?: string;
+    address?: string;
+    homeLoan?: string;
   };
   export function canBeOverdrawn(kind: string, accountType?: string): boolean;
   export function manualEntry(input: ManualEntryInput, amountLabel?: string):
