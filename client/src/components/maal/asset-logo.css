@@ -2,7 +2,7 @@
    investments.css when inside .iv, neutral otherwise) with the class icon,
    replaced by the logo image once it has loaded. */
 .mh-alogo {
-  position: relative; display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 50%;
+  position: relative; display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: var(--mh-radius-control);
   background: var(--iv-other, var(--mh-chip)); color: var(--iv-other-ink, var(--mh-muted));
 }
 .mh-alogo[data-kind="etf"] { background: var(--iv-etf, var(--mh-chip)); color: var(--iv-etf-ink, var(--mh-muted)); }

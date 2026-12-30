@@ -198,7 +198,7 @@ export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: bool
   return (
     <HomeCard label="Set up" icon={ListChecks} labelId="hp-setup-label"
       fold={{ id: "home-setup", short: "Set up", figure: `${done.length}/${tasks.length}`, privateFigure: false }}>
-      <div className="hp-row" style={{ gap: 12, marginBottom: 6 }}>
+      <div className="hp-row" style={{ gap: 12, marginBottom: 4 }}>
         <div className="hp-bar hp-bar--6" role="progressbar" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={done.length}
           aria-label="Setup progress"><i style={{ width: `${(done.length / tasks.length) * 100}%` }} /></div>
       </div>

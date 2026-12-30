@@ -136,7 +136,7 @@ export function StorySkeleton() {
       <i style={{ width: "40%" }} />
       <i className="big" />
       <i className="big" style={{ width: "60%" }} />
-      <i style={{ height: 220, marginTop: 10 }} />
+      <i style={{ height: 220, marginTop: 8 }} />
       <i />
       <i style={{ width: "85%" }} />
     </div>

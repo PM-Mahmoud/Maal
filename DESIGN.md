@@ -174,7 +174,12 @@ Figma node IDs are given so you can inspect the source.
 
 ## 5. Layout, spacing and radius
 
-- **Spacing scale (4px grid):** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`space/*`). 20px is also used for card padding and the gap between cards. New values stay on the 4px grid.
+- **Spacing scale, signed-in app:** 4, 8, 12, 16, 20, 24, 32, 40, 48. When a value falls between two steps, take the smaller. 1 to 3px is for fine-tuning only. Larger numbers are allowed only as room for something that floats or is drawn inside, such as a chart's axis. The public site keeps `space/*`: 4, 8, 12, 16, 24, 32, 48, 64, 96.
+- **Shared spaces** (`home/home.css`): `--mh-page-top` from the header to the content (24px, 20px on phones), `--mh-section-gap` between sections (40px). Every page starts at the same height and the same left edge, the gutter. A section, table or toolbar never adds its own side padding.
+- **No negative margins.** If two things sit too far apart, change the gap. The one exception is a row whose hover colour reaches past its text: pull it by `--mh-bleed` (8px) and pad it by the same. Marks placed by percentage are centred with `translate: -50% -50%`.
+- **Lines:** a hairline (`1px solid var(--mh-line)`), a field border (`1px solid var(--mh-line-strong)`) and a focus ring (`2px solid var(--mh-focus)`). A selected tile keeps its 1.5px ink outline.
+- **Tap areas:** at least 44px on phones and 32px on computers. The control can look smaller: `app/tap-areas.css` grows the area you can press, so add a small control's class there. Links inside a sentence are the exception.
+- **The check:** `node scripts/check-design-scale.js` counts off-scale spaces, typed corners and negative margins in the app's styles, and fails in CI when a count grows. Add `--list` to see them.
 - **Shell:** desktop has the folding sidebar (250px or 76px), the floating header and content at the gutter (`--mh-gutter`, 16px on phones up to 40px). Sidebar, page and panel are one frame, 1720px at most (`--as-frame-w` in `shell.css`), **centred** in the window, so a large screen or a zoomed-out browser keeps everything in place with equal space either side. Never position page content from the window's edge. Mobile has a 64px top bar, content padded 16px, and the floating bottom tab bar. Frames are designed at 1440px and 390px.
 - **Radius scale (app, `glass.css`):**
 
@@ -184,12 +189,14 @@ Figma node IDs are given so you can inspect the source.
 | `--mh-radius-field` | 14px | Text fields, selects, text areas |
 | `--mh-radius-sm` | 14px | Small cards inside a main card |
 | `--mh-radius-tile` | 12px | Icon tiles, logo tiles |
+| `--mh-radius-cell` | 10px | Calendar days, market tiles |
+| `--mh-radius-mark` | 4px | Checkboxes, chart bars, colour swatches |
 | `--mh-radius-item` | 14px | Rows in a menu or list |
 | `--mh-radius` | 16px | Cards in pop-ups and on standalone pages |
 | `--mh-radius-menu` | 20px | Menus, popovers, notices |
 | `--mh-radius-panel` | 24px | Side panels, sheets, dialogs, the AI message box |
 
-- Calendar day cells and market tiles are 10px, and checkboxes and chart bars keep their small corners. The public site keeps 10px controls, a 16px nav and 20px marketing cards. On the homepage, controls and the nav are pills, product panels are 28px and the Ask and Grow panels are 32px.
+- The public site keeps 10px controls, a 16px nav and 20px marketing cards. On the homepage, controls and the nav are pills, product panels are 28px and the Ask and Grow panels are 32px.
 - Use the tokens, never a number, so the shape can change in one place.
 - **Navigation** areas (Track, Services, Calculators, Account) are defined in `nav/sections.ts`. Spending sub-pages use the non-nested `app.spending_.<page>.tsx` route convention. Navigation never links to the page you are on.
 
@@ -275,7 +282,7 @@ Do:
 
 - Keep chrome in ink, sage and white; spend colour on data.
 - Keep focus visible on buttons, links and other controls: a 2px `border/focus` outline with a 2px offset. Text fields show an ink border instead.
-- Make every interactive target at least 44 by 44px, and put labels above form fields.
+- Give every control its tap area (section 5), and put labels above form fields.
 - Run a contrast check on every new screen in light and dark, including text on glass and on `bg/brand-tint`.
 - Write Australian English with Australian context: AUD, ATO, super, DD/MM/YYYY.
 - Use the placeholder people **Alex Morgan** (partner Sam Morgan, Surry Hills NSW, `alex.morgan@example.com`) in examples, previews and mocks.

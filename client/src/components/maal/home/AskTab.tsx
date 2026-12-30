@@ -239,7 +239,7 @@ function NextStepsCard() {
               );
             })}
           </ol>
-          <Link to="/app/financial-health" search={{ view: "steps" }} className="hp-link" style={{ marginTop: 14, marginLeft: 30 }}>
+          <Link to="/app/financial-health" search={{ view: "steps" }} className="hp-link" style={{ marginTop: 12, marginLeft: 24 }}>
             See all {open.length} {open.length === 1 ? "step" : "steps"} in Financial health <ChevronRight aria-hidden />
           </Link>
         </>

@@ -1,0 +1,40 @@
+/* ============================================================
+   Tap areas (DESIGN.md section 5). A control can look small, but what you
+   can press is at least 44px on phones and 32px on computers. This grows
+   the pressable area with an invisible layer; nothing on screen moves.
+   Adding a small control? Add its class to both lists below.
+   A control that clips its content (overflow: hidden) needs a real
+   min-height instead, because the layer would be clipped too.
+   ============================================================ */
+:root { --mh-tap: 32px; }
+@media (max-width: 767.98px) { :root { --mh-tap: 44px; } }
+
+html :is(
+  .ac-back, .ac-link, .ai-btn, .ai-followup, .ai-icon-btn:not(.ai-icon-btn--row), .ai-pz-back, .ai-pz-chip, .ai-pz-logo, .as-mtop-logo > a,
+  .co-back, .co-brand, .co-linkbtn, .cs-arrow, .cs-btn, .cs-credit a, .cs-more, .ct-name, .eq-iconbtn, .fc-hero-btn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
+  .gl-back, .gl-edit, .gl-iconbtn, .gl-info, .gl-plan-link, .gl-sort, .hp-btn, .hp-link, .hp-range, .iv-add-link, .iv-info, .iv-sym, .iv-th-btn,
+  .mg-btn, .mh-btn-outline, a.mh-card-label, .mh-more-details > summary, .mn-tab, .mw-back, .mw-cal-more, .mw-row-link, .rp-sort, .sp-btn, .sp-link, .sp-sort, .ss-iconbtn, .sv-link,
+  .as-consent-btn, .co-mobile-link, :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button,
+  .tx-add-btn, .tx-link, .tx-name-btn, .tx-sort, .tx-toolbtn, .vt-more, .vt-sort, .vt-view, .zk-info, .zk-textlink
+):where(:not(.absolute, .fixed)) { position: relative; }
+
+html :is(
+  .ac-back, .ac-link, .ai-btn, .ai-followup, .ai-icon-btn:not(.ai-icon-btn--row), .ai-pz-back, .ai-pz-chip, .ai-pz-logo, .as-mtop-logo > a,
+  .co-back, .co-brand, .co-linkbtn, .cs-arrow, .cs-btn, .cs-credit a, .cs-more, .ct-name, .eq-iconbtn, .fc-hero-btn, .fc-iconbtn, .fc-link, .fh-iconbtn, .fh-info, .fh-step-title,
+  .gl-back, .gl-edit, .gl-iconbtn, .gl-info, .gl-plan-link, .gl-sort, .hp-btn, .hp-link, .hp-range, .iv-add-link, .iv-info, .iv-sym, .iv-th-btn,
+  .mg-btn, .mh-btn-outline, a.mh-card-label, .mh-more-details > summary, .mn-tab, .mw-back, .mw-cal-more, .mw-row-link, .rp-sort, .sp-btn, .sp-link, .sp-sort, .ss-iconbtn, .sv-link,
+  .as-consent-btn, .co-mobile-link, :is(.as-seg, .hp-seg, .hp-ranges, .sp-seg, .iv-seg, .iv-ranges, .gl-seg, .fc-seg, .fc-tabs, .fc-utabs, .st-seg, .st-segtabs, .tx-seg, .rp-seg-text, .fh-tabs) > button,
+  .tx-add-btn, .tx-link, .tx-name-btn, .tx-sort, .tx-toolbtn, .vt-more, .vt-sort, .vt-view, .zk-info, .zk-textlink
+)::after {
+  content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+  width: max(100%, var(--mh-tap)); height: max(100%, var(--mh-tap));
+}
+@media print { html :is(.sp-link, .tx-link)::after { content: none; } }
+
+/* Boxes can't carry the layer: they are 44px themselves on phones. */
+@media (max-width: 767.98px) {
+  html :is(.iv-select, .so-select) select, html .iv-search { height: 44px; }
+  html .iv-search input { align-self: stretch; }
+  html .sp.tx .tx-search { height: 44px; }
+  html .mh-main .fh-step-cat { min-height: 44px; }
+}

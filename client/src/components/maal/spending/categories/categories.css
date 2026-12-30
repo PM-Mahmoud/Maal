@@ -5,10 +5,10 @@
    Prefix .ct- (plus .bd- overrides for the shared cards).
    ============================================================ */
 
-.ct-period { margin-top: clamp(12px, 1vw + 6px, 18px); }
+.ct-period { margin-top: clamp(12px, 1vw + 4px, 16px); }
 
 /* Time period strip: sage bars, chosen month on a sage tile with an ink bar. */
-.sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 14px; }
+.sp .bd-period-body { padding: 12px clamp(8px, 2cqi, 16px) 12px; }
 .sp .bd-pcol { border-radius: var(--mh-radius-sm); padding: 8px 2px 8px; }
 .sp .bd-plabel { font-size: 13px; }
 .sp .bd-pstrip .ss-iconbtn { width: 28px; height: 28px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card); }
@@ -22,28 +22,28 @@
 .sp .bd-donut-sub { font-size: 13px; color: var(--mh-muted); }
 .ct-table td { height: 56px; }
 .ct-name { display: inline-flex; align-items: center; gap: 12px; max-width: 100%; padding: 0; border: 0; background: none; color: var(--mh-ink); font: inherit; text-align: left; cursor: pointer; }
-.ct-name:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: 6px; }
+.ct-name:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; border-radius: var(--mh-radius-mark); }
 .ct-trunc { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-num-cell { font-weight: 500; }
-.ct-all { margin-top: 14px; }
+.ct-all { margin-top: 12px; }
 @container (max-width: 520px) {
   .ct-col-pct { display: none; }
-  .ct-table th, .ct-table td { padding-left: 10px; padding-right: 10px; }
+  .ct-table th, .ct-table td { padding-left: 8px; padding-right: 8px; }
 }
 .sp .bd-icon { display: inline-grid; place-items: center; flex: none; border-radius: var(--mh-radius-tile); }
 .sp .bd-icon svg { width: 16px; height: 16px; }
 
 /* Change pill in tables: 7% tint, 10px radius; spending up is bad. */
-.sp .bd-chg { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 7px; border-radius: var(--mh-radius-control); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mh-muted); background: var(--mh-chip); }
+.sp .bd-chg { display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 4px; border-radius: var(--mh-radius-control); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--mh-muted); background: var(--mh-chip); }
 .sp .bd-chg svg { width: 13px; height: 13px; }
 .sp .bd-chg[data-tone="up"] { color: var(--mh-bad); background: color-mix(in srgb, var(--mh-bad) 8%, transparent); }
 .sp .bd-chg[data-tone="down"] { color: var(--mh-good); background: color-mix(in srgb, var(--mh-good) 8%, transparent); }
 
 /* Side cards */
-.sp .bd-cf-list { gap: 14px; }
+.sp .bd-cf-list { gap: 12px; }
 .sp .bd-cf-bar { height: 6px; }
-.bd-rows-body { padding-top: 6px !important; padding-bottom: 8px !important; }
-.sp .bd-txn { min-height: 64px; padding: 10px 0; border-radius: 0; }
+.bd-rows-body { padding-top: 4px !important; padding-bottom: 8px !important; }
+.sp .bd-txn { min-height: 64px; padding: 8px 0; border-radius: 0; }
 .sp .bd-txn:hover { background: none; }
 .sp .bd-txn:hover .bd-trunc { text-decoration: underline; text-decoration-color: var(--mh-line-strong); }
 .sp .bd-trunc { display: block; font-size: 15px; line-height: 22px; }
@@ -54,16 +54,16 @@
 .ct-set-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
 .ct-set-head .sp-intro { flex: 1 1 420px; }
 .ct-set-card { padding: 8px clamp(16px, 3cqi, 20px) 8px; }
-.ct-set-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 56px; align-items: center; gap: 12px; min-height: 64px; padding: 6px 0; }
+.ct-set-row { display: grid; grid-template-columns: minmax(0, 1fr) 92px 56px; align-items: center; gap: 12px; min-height: 64px; padding: 4px 0; }
 .ct-set-th { min-height: 40px; border-bottom: 1px solid var(--mh-line); }
 .ct-set-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ct-set-amt { text-align: right; font-variant-numeric: tabular-nums; }
 .ct-set-sw { display: flex; justify-content: flex-end; }
 @container (max-width: 420px) { .ct-set-row { grid-template-columns: minmax(0, 1fr) 76px 56px; gap: 8px; } .ct-set-name .sp-row-name, .ct-set-name .sp-row-sub { white-space: normal; } }
-.ct-rules, .ct-apply { padding: 18px clamp(16px, 3cqi, 20px) 20px; }
+.ct-rules, .ct-apply { padding: 16px clamp(16px, 3cqi, 20px) 20px; }
 .ct-rules-intro { margin: 8px 0 12px; }
 .ct-rule-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-.ct-rule { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); min-width: 0; }
+.ct-rule { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 12px; border-radius: var(--mh-radius-sm); background: var(--mh-chip); min-width: 0; }
 .ct-rule-match { font-size: 13px; line-height: 18px; color: var(--mh-ink); overflow-wrap: anywhere; }
 .ct-wrap { white-space: normal; }
 .ct-rule-del { border-color: transparent; background: transparent; }

@@ -149,7 +149,7 @@ export function NetWorthCard({
               {/* Privacy status cue (Figma page 35): a jade eye-off icon, never a coloured dot. */}
               {privacy && <EyeOff className="mh-privacy-cue" aria-label="Amounts hidden" role="img" />}
               {variant === "accounts" && onViewChange && (
-                <div className="hp-row" role="group" aria-label="Group accounts" style={{ gap: 6 }}>
+                <div className="hp-row" role="group" aria-label="Group accounts" style={{ gap: 4 }}>
                   <button type="button" className="hp-iconbtn" aria-pressed={view === "institution"} aria-label="Group by institution"
                     title="Group by institution" onClick={() => onViewChange("institution")}><List aria-hidden /></button>
                   <button type="button" className="hp-iconbtn" aria-pressed={view === "type"} aria-label="Group by type"

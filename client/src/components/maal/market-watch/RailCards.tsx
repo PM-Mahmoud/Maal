@@ -23,7 +23,7 @@ export function WatchlistCard({ onAdd }: { onAdd: () => void }) {
         fold={{ id: "watchlist", short: "Watch", figure: w.data?.items.length || undefined, privateFigure: false, open: true }}
         actions={<button type="button" className="pn-more" onClick={() => setDrawer(true)} aria-haspopup="dialog">Edit watchlist</button>}>
           {w.isLoading ? (
-            <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2, 3].map((i) => <Skel key={i} h={36} />)}</div>
+            <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2, 3].map((i) => <Skel key={i} h={36} />)}</div>
           ) : w.isError ? (
             <p className="iv-muted">Your watchlist couldn’t be loaded.</p>
           ) : (
@@ -86,7 +86,7 @@ export function CryptoCard() {
   return (
     <HomeCard label="Crypto" icon={Bitcoin} labelId="mw-crypto-label" fold={{ id: "crypto", short: "Crypto", note: "Today" }}>
       {q.isLoading ? (
-        <div style={{ display: "grid", gap: 14 }}>{[0, 1, 2].map((i) => <Skel key={i} h={36} />)}</div>
+        <div style={{ display: "grid", gap: 12 }}>{[0, 1, 2].map((i) => <Skel key={i} h={36} />)}</div>
       ) : !q.data?.available ? (
         <p className="iv-muted">Crypto prices aren’t available right now.</p>
       ) : (
