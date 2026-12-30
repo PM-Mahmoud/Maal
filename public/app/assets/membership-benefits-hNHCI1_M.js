@@ -1,0 +1,1 @@
+const a=["Everything you own and owe, in one place","AI that answers from your own numbers","Goals, a forecast and a Financial health score","A locked vault for documents, and a will builder (Beta)"];export{a as B};
