@@ -103,7 +103,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
 
   const headActions = (
     <div className="gl-head-actions">
-      <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
+      <button type="button" className="hp-btn as-phone-only" onClick={() => openAdvisorPopup({ question: "How are my goals tracking, and what could help me reach them sooner?" })}>Ask about my goals</button>
       <button type="button" className="hp-btn hp-btn--ink" onClick={() => actions.openNew()}>New goal</button>
     </div>
   );

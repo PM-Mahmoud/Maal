@@ -102,9 +102,9 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
     ? { label: "Ask about my plan", q: "Which of my steps to consider would make the biggest difference, and why?" }
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
   const header = view === "profile" || (part && view !== "steps") ? null : (
-    <div className="fh-head">
+    <div className={view === "steps" ? "fh-head" : "fh-head as-phone-only"}>
       <div className="fh-head-actions">
-        <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
+        <button type="button" className="hp-btn as-phone-only" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
         {view === "steps" && (
           <button type="button" className="hp-btn" onClick={() => void refreshPlan()} disabled={refreshing || !data} aria-busy={refreshing || undefined}>
             {refreshing ? "Refreshing…" : "Refresh plan"}

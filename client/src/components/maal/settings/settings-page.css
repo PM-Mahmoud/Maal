@@ -22,8 +22,7 @@
   margin: 0; font-family: var(--mh-sans); font-size: 12px; line-height: 14px; font-weight: 500; color: var(--mh-muted);
 }
 .st-danger-zone { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
-.st-danger-title { margin: 0 2px; font-family: var(--mh-serif); letter-spacing: -.035em; font-size: 20px; line-height: 26px; font-weight: 600; color: var(--mh-bad); }
-.st-danger-hint { margin-top: 0; }
+.st-hint.st-danger-hint { margin: 0; }
 .st-card--danger { border-color: var(--mh-bad); }
 .st-card--danger .st-card-head .st-eyebrow { color: var(--mh-bad); }
 .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; margin-bottom: 16px; }
@@ -87,7 +86,7 @@
 .st-btn:focus-visible, .st-link-danger:focus-visible, .st-row:focus-visible, .st-iconbtn:focus-visible, .st-menu-item:focus-visible {
   outline: 2px solid var(--mh-focus); outline-offset: 2px;
 }
-.st-save { display: flex; justify-content: center; padding-top: 4px; }
+.st-save { display: flex; padding-top: 4px; }
 .st-save .st-btn { min-width: 140px; }
 .st-iconbtn {
   display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: var(--mh-radius-control);
@@ -157,10 +156,9 @@
 
 /* ---------- Security ---------- */
 .st-rules { list-style: none; margin: 16px 0 20px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
-.st-rules li { display: flex; align-items: center; gap: 8px; }
-.st-rules svg { width: 18px; height: 18px; stroke-width: 1.75; color: var(--mh-muted); }
+.st-rules li { display: flex; align-items: center; gap: 4px; }
+.st-rules svg { width: 14px; height: 14px; color: var(--mh-good); }
 .st-rules li[data-ok="true"] { color: var(--mh-ink); }
-.st-rules li[data-ok="true"] svg { color: var(--mh-good); }
 .st-switch-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 15px; line-height: 22px; font-weight: 500; }
 .st-switch {
   position: relative; flex: none; width: 40px; height: 24px; border: 0; padding: 0; border-radius: var(--mh-radius-control); cursor: pointer;

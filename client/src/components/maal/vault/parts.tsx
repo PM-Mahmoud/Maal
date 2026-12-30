@@ -7,7 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Filed } from "@/components/maal/motion/Marks";
 import {
   ArrowUp, Check, ChevronRight, CircleAlert, Download, FileImage, FileSpreadsheet, FileText, FolderInput,
-  FolderOpen, Lock, MoreHorizontal, Pencil, Plus, ScrollText, Sparkles, Trash2, Upload, X,
+  FolderOpen, Lock, MoreHorizontal, Pencil, ScrollText, Sparkles, Trash2, Upload, X,
 } from "lucide-react";
 import { AskSparkButton } from "@/components/maal/home/HomeCard";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
@@ -123,17 +123,6 @@ export function FolderTile({ folder, onOpen }: { folder: FolderSummary; onOpen: 
   );
 }
 
-export function NewFolderTile({ onClick }: { onClick: () => void }) {
-  return (
-    <li>
-      <button type="button" className="vt-folder vt-folder--new" onClick={onClick}>
-        <span className="vt-tile vt-tile--plain" aria-hidden><Plus /></span>
-        <span className="vt-folder-text"><strong>New folder</strong></span>
-      </button>
-    </li>
-  );
-}
-
 /** One read-only "From HelloMaal" document row. */
 export function HmDocRow({ doc, updated, onView, onDownload }: { doc: HmDoc; updated: boolean; onView: () => void; onDownload: () => void }) {
   return (
@@ -166,7 +155,7 @@ export function UploadCard({ items, dragOver, folderOptions, target, onTarget, o
   dropProps: Record<string, unknown>;
 }) {
   return (
-    <PanelSection id="vault.upload" title="Upload files" short="Upload" icon={Upload} open>
+    <PanelSection id="vault.upload" title="Upload" short="Upload" icon={Upload} open>
       <button type="button" className="vt-drop" data-over={dragOver ? "" : undefined} onClick={onChoose} {...dropProps}>
         <span className="vt-drop-icon" aria-hidden><Upload /></span>
         <strong>{dragOver ? "Drop to upload" : "Drop files here"}</strong>

@@ -72,6 +72,7 @@
 .cs-btn:hover { background: #F2F5F3; }
 .cs-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cs-btn[disabled] { cursor: default; background: rgba(255, 255, 255, .16); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .32); }
+.cs-example.cs-soon { margin-bottom: 12px; font-size: 12px; line-height: 24px; padding: 0 8px; }
 .cs-reassure { margin: 12px 0 0; font-size: 12px; color: rgba(255, 255, 255, .72); }
 
 /* ---------- Frosted example cards ---------- */
@@ -109,7 +110,7 @@
 
 /* ---------- Panels below the hero ---------- */
 .cs-panel { position: relative; }
-.cs-panel-label { margin-bottom: 14px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--mh-ink); }
+.mh-title.cs-panel-label { margin-bottom: 12px; }
 .cs-benefits { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px 28px; grid-template-columns: 1fr; }
 @media (min-width: 900px) { .cs-benefits { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .cs-benefit { display: flex; gap: 12px; align-items: flex-start; }

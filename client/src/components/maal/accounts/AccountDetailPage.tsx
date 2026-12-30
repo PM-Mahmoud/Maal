@@ -383,7 +383,7 @@ export function AccountDetailPage({ param }: { param: string }) {
             {txnKey && (
               <section className="mh-card ac-card" aria-labelledby="ac-recent">
                 <div className="ac-card-head">
-                  <h2 id="ac-recent" className="ac-eyebrow">Recent transactions</h2>
+                  <h2 id="ac-recent" className="mh-title">Recent transactions</h2>
                   <Link to="/app/transactions" className="ac-link">See all in Transactions</Link>
                 </div>
                 <div className="ac-card-body ac-txns">

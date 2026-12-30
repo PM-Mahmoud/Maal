@@ -43,7 +43,6 @@
 .vt-tile--sm svg { width: 16px; height: 16px; }
 .vt-tile--lg { width: 48px; height: 48px; }
 .vt-tile--lg svg { width: 22px; height: 22px; }
-.vt-tile--plain { background: transparent; box-shadow: inset 0 0 0 1px var(--mh-line); color: var(--mh-ink); }
 .vt-chip, .mh .vt-chip {
   display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: var(--mh-radius-control);
   background: var(--mh-badge); color: var(--mh-badge-ink); font: 500 12.5px/1 var(--mh-sans); white-space: nowrap;
@@ -86,7 +85,6 @@
   transition: background var(--mh-dur-fast) var(--mh-ease-in);
 }
 .vt-folder:hover { background: var(--mh-hover); }
-.vt-folder--new { border-style: dashed; }
 .vt-folder-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .vt-folder-text strong { font-weight: 500; font-size: 15px; line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vt-folder-text small { color: var(--mh-muted); font-size: 13px; line-height: 18px; }

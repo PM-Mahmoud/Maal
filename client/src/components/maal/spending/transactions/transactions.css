@@ -152,7 +152,7 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 .tx-chip select option, .tx-chip select optgroup { color: #192C26; background: #fff; }
 .tx-src { display: block; margin-top: 2px; font-size: 11px; color: var(--mh-faint); }
 
-.tx-acct { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.tx-acct { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; max-width: 100%; }
 .tx-acct-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14.5px; }
 .tx-acct-manual {
   display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--mh-radius-mark); flex: none;
