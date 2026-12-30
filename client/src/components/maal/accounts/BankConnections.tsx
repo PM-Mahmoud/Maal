@@ -65,6 +65,7 @@ function HomeLoanNotice({ debt, properties }: { debt: HomeAccount; properties: H
       });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "We couldn’t update this account.");
+    } finally {
       setBusy(false);
     }
   };
