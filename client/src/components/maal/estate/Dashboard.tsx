@@ -231,7 +231,7 @@ function PeopleTab({ will, edit }: TabProps) {
     <PanelLayout label="People help" panel={(
       <>
 
-        <PanelSection id="estate.tell" title="Let them know" short="Tell" icon={Bell} open>
+        <PanelSection id="estate.tell" title="Let them know" short="Share" icon={Bell} open>
           <p className="ep-text">Tell the people you’ve named, and where the original is. HelloMaal doesn’t contact them.</p>
         </PanelSection>
         {islamic && (

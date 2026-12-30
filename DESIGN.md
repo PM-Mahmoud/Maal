@@ -131,7 +131,7 @@ Names, dates and other secondary text stay on one line and end in an ellipsis; t
 | Label/Eyebrow | Inter Semi Bold, uppercase | 11/14 | +6% | Eyebrows and card labels |
 | Number/XL | **Instrument Sans Medium** | 48/52 | 0 | Hero figures (net worth, balance) |
 | Number/L | **Instrument Sans Medium** | 32/36 | 0 | Card figures |
-| Number/M | Inter Medium | 17/22 | −0.4% | Figures in rows and tables |
+| Number/M | Instrument Sans Medium | 17/22 | 0 | Figures in rows and tables |
 | Legal/Disclaimer | Inter Regular | 12/18 | +0.1% | Disclaimer and fine print |
 
 - Money figures are Instrument Sans Medium. In lists, tables and anything that counts or changes they are `font-variant-numeric: tabular-nums`, so amounts line up; one big figure on its own keeps its natural widths. Cents are set smaller than dollars.

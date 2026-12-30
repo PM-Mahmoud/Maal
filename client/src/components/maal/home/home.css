@@ -1,7 +1,7 @@
 /* ============================================================
    HelloMaal Home (dashboard) + app shell.
-   Design system from the signed-off Figma (DESIGN.md): Lora figures,
-   Instrument Sans titles and body, a #F3F6F3 page under a soft green wash,
+   Design system from the signed-off Figma (DESIGN.md): Instrument
+   Sans figures, titles and body, a #F3F6F3 page under a soft green wash,
    flat sections (app/look.css), ink-green #192C26 pill buttons, sage badges.
    Scoped to .mh / .mh-shell so nothing else on the site changes.
    Light by default; html.dark flips the tokens.
@@ -138,7 +138,6 @@ a.mh-card-label:hover { color: var(--mh-ink); }
 .mh-close { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; background: none; color: var(--mh-ink); cursor: pointer; border-radius: var(--mh-radius-nested); }
 .mh-close:hover { background: var(--mh-chip); }
 
-/* Number/L: Lora Medium, tabular, −1% tracking. */
 .mh-muted { color: var(--mh-muted); }
 .mh-faint { color: var(--mh-faint); }
 .mh-small { font-size: 13px; }

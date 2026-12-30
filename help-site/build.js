@@ -29,7 +29,7 @@ const COLLECTIONS = [
   { key: 'account', title: 'Account and security', blurb: 'Signing in, two-step verification and getting help.' },
 ];
 
-const FONTS = ['inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2', 'lora-latin-wght-normal.woff2', 'lora-latin-ext-wght-normal.woff2'];
+const FONTS = ['inter-latin-wght-normal.woff2', 'inter-latin-ext-wght-normal.woff2', 'lora-latin-wght-normal.woff2', 'lora-latin-ext-wght-normal.woff2', 'instrument-sans-latin-wght-normal.woff2'];
 
 function config(env = process.env) {
   const trim = (u) => String(u).replace(/\/+$/, '');

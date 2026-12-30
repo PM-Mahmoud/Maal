@@ -91,7 +91,7 @@
 .cs-muted-w { color: rgba(255, 255, 255, .72); }
 
 .cs-score-row { display: flex; align-items: baseline; justify-content: space-between; }
-.cs-score { font-size: 34px; font-weight: 400; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cs-score { font-size: 34px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .cs-segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 16px 0 26px; }
 .cs-seg { position: relative; height: 5px; border-radius: var(--mh-radius-control); background: rgba(255, 255, 255, .28); }
 .cs-seg[data-on] { background: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .25); }

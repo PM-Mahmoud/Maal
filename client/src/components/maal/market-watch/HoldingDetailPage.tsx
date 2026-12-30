@@ -66,7 +66,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
           <PanelLayout className="iv-top" label={`Your position and about ${ticker}`} panel={(
             <>
               <HomeCard label="Your position" labelId="mw-pos-label" icon={Briefcase}
-                fold={{ id: "holding.position", short: "Yours", figure: d?.position ? aud(d.position.value) : undefined, open: true }}>
+                fold={{ id: "holding.position", short: "Holding", figure: d?.position ? aud(d.position.value) : undefined, open: true }}>
                 {h.isLoading ? <Skel h={60} /> : d?.position ? (
                   <>
                     {d.position.gain != null && (

@@ -256,7 +256,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
     <PanelLayout label="Behind your score" panel={(
       <>
         <ScoreHistory history={data.score.history} />
-        <PanelSection id="health.profile" title="Financial profile" short="Profile" icon={CircleUserRound} figure={`${data.details.completedCount}/${data.details.total}`} privateFigure={false} open>
+        <PanelSection id="health.profile" title="Financial profile" short="Details" icon={CircleUserRound} figure={`${data.details.completedCount}/${data.details.total}`} privateFigure={false} open>
           <p className="fh-muted">What your score uses.</p>
           <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
         </PanelSection>

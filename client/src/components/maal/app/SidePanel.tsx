@@ -14,7 +14,7 @@ export const useInPanel = () => useContext(InPanel);
 /**
  * A page's main column with its panel on the right (DESIGN.md section 5). The
  * panel holds the page's supporting figures as sections that fold to one line
- * each, and itself folds to a strip of those figures. When there isn't room
+ * each, and itself folds to a strip of icons and words. When there isn't room
  * for both, and on phones, the sections sit under the main column.
  */
 export function PanelLayout({ panel, label = "Insights", children, className = "" }: {

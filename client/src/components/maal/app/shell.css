@@ -37,10 +37,11 @@
 .as-fold:hover { background: color-mix(in srgb, var(--mh-ink) 7%, transparent); color: var(--mh-ink); }
 .as-fold svg { width: 20px; height: 20px; stroke-width: 1.75; }
 .as-fold--left { position: absolute; right: 10px; top: 18px; }
-.as-side-in[data-strip] .as-fold--left { display: none; }
-@media (hover: none) {
+/* Hidden, not removed: a keyboard keeps its place on the button when it folds the sidebar. */
+.as-side-in[data-strip] .as-fold--left { opacity: 0; pointer-events: none; }
+@media (hover: none), (any-pointer: coarse) {
   .as-side-in[data-strip] .as-brand { padding-bottom: 54px; }
-  .as-side-in[data-strip] .as-fold--left { display: grid; right: auto; left: 18px; top: 60px; }
+  .as-side-in[data-strip] .as-fold--left { opacity: 1; pointer-events: auto; right: auto; left: 18px; top: 60px; }
 }
 
 .as-nav { flex: 1; min-height: 0; overflow: hidden auto; padding: 0 8px 12px 12px; overscroll-behavior: contain; scrollbar-width: none; }

@@ -290,7 +290,7 @@ function HoldingSide({ h, onManage }: { h: HoldingSummary; onManage: () => void 
         <Steps items={dates.map((d, i) => ({ title: d, text: texts[i], pill: i === now ? "Now" : undefined }))} current={now} />
         <p className="sv-small sv-mt12">Based on today’s date in Sydney. It shows where the month is up to, not that processing is done.</p>
       </PanelSection>
-      <PanelSection id="fund.details" title="Holding details" short="Units" icon={ListChecks} open>
+      <PanelSection id="fund.details" title="Holding details" short="Details" icon={ListChecks} open>
         <Rows rows={[
           { k: "Units held", v: <Amount>{h.unitsHeld.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Amount> },
           { k: "Unit price", v: `${money(h.unitPrice)} · ${shortDate(h.unitPriceDate)}` },
