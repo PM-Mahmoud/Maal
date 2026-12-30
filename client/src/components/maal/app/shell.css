@@ -58,6 +58,14 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-item[data-active="true"] svg { color: var(--mh-ink); }
 /* A Soon item with no page yet is not a link (DESIGN.md: no empty screens). */
 .as-item[aria-disabled="true"] { cursor: default; }
+/* Simple view's More row: a button, with the rest listed under it. */
+.as-item--more { font-family: inherit; cursor: pointer; }
+.as-item--more:hover { background: var(--mh-hover); color: var(--mh-ink); }
+.as-item--more .as-chev { width: 16px; height: 16px; transition: transform var(--mh-dur-base) var(--mh-ease-in); }
+.as-item--more[aria-expanded="true"] .as-chev { transform: rotate(180deg); }
+.as-group[hidden] { display: none; }
+.as-item--sheet { height: 44px; margin: 8px 0; padding: 0; color: var(--mh-ink); font-weight: 500; }
+.as-item--sheet:hover { background: none; }
 .as-tag {
   flex-shrink: 0; display: inline-flex; align-items: center; height: 24px; padding: 0 8px;
   border-radius: var(--mh-radius-control); font-size: 12px; line-height: 18px; letter-spacing: .001em;
@@ -67,7 +75,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 /* Folded: icons only (data-strip), until the pointer or keyboard focus is in it (data-peek), which opens it over the page. */
 .as-item-label, .as-tag { transition: opacity var(--mh-dur-fast) var(--mh-ease-in); }
 .as-side-in[data-strip] { width: 76px; }
-.as-side-in[data-strip] :is(.as-item-label, .as-tag) { opacity: 0; }
+.as-side-in[data-strip] :is(.as-item-label, .as-tag, .as-item--more .as-chev) { opacity: 0; }
 .as-side-in[data-strip] :is(.as-brand-full, .as-ask) { display: none; }
 .as-side-in[data-strip] .as-brand-mark { display: flex; }
 .as-side-in[data-strip] .as-item { width: 48px; padding: 0 12px; }
@@ -314,6 +322,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-offer > svg { width: 18px; height: 18px; flex-shrink: 0; }
 .as-offer > span { flex: 1; }
 .as-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 0 12px 12px; border-radius: var(--mh-radius-control); background: var(--mh-chip); }
+.as-seg--view { grid-template-columns: 1fr 1fr; margin: 0; }
 .as-seg button {
   display: flex; align-items: center; justify-content: center; gap: 4px; height: 36px; border: 0; cursor: pointer;
   border-radius: var(--mh-radius-nested); background: transparent; color: var(--mh-muted); font: inherit; font-size: 13px;
@@ -329,6 +338,12 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-logout svg { width: 18px; height: 18px; flex-shrink: 0; }
 .as-logout span { flex: 1; }
 .as-version { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 16px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
+
+/* One line on a page Simple view keeps under More, with the way to show everything. */
+.as-fullnote { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--mh-muted); }
+.as-top[data-tabs="true"] + .mh-main .as-fullnote { padding-top: 8px; }
+@media (max-width: 767.98px) { .as-fullnote[data-tabbed] { display: none; } }
+.as-fullnote button { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ---------- More sheet (102:920) ---------- */
 .as-more-label { font-family: var(--mh-sans); margin: 16px 0 8px; font-size: 12px; line-height: 14px; font-weight: 500; color: var(--mh-muted); }

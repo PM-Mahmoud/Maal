@@ -13,7 +13,8 @@ import {
   BriefCard, BudgetCard, FinancialHealthCard, GoalsCard, MarketWatchCard, SetupCard,
 } from "./SideCards";
 import { SpendingCard } from "./SpendingCard";
-import { useWhose } from "./prefs";
+import { NextStepCard } from "./NextStepCard";
+import { useView, useWhose } from "./prefs";
 import { useHomeData } from "./useHomeData";
 import "./home.css";
 import "./home-page.css";
@@ -23,13 +24,15 @@ export type HomeTab = "overview" | "accounts" | "ask";
 /**
  * Home (Figma page 19). Three tabs: Overview (109:31), Accounts (112:392) and
  * Ask (112:1296). Overview has a main column (net worth, spending,
- * investments, markets) and the page panel with the supporting figures.
+ * investments, markets) and the page panel with the supporting figures. Simple
+ * view keeps net worth, spending, what is left to spend and one next step.
  */
 export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
   const data = useHomeData();
   const totals = useMemo(() => filteredTotals(data.accounts, null), [data.accounts]);
   // Yours or both: only when an account is the partner's own.
   const whose = useWhose();
+  const simple = useView() === "simple";
   const couple = hasPartnerAccounts(data.accounts) || hasPartnerAccounts(data.hiddenAccounts);
   const who = couple ? whose : undefined;
   const accounts = useMemo(() => accountsFor(data.accounts, who), [data.accounts, who]);
@@ -50,10 +53,15 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
           <>
             <PanelLayout className="hp-over" panel={
               <>
-                <BriefCard />
+                {/* No figure on its line, so the panel's fold button has room beside it. */}
+                {simple ? <NextStepCard /> : <BriefCard />}
                 <BudgetCard budget={data.budget} loading={data.loading} error={data.errors.budget} />
-                <FinancialHealthCard score={data.score} error={data.errors.score} />
-                <GoalsCard goals={data.loading ? null : data.goals} error={data.errors.goals} />
+                {!simple && (
+                  <>
+                    <FinancialHealthCard score={data.score} error={data.errors.score} />
+                    <GoalsCard goals={data.loading ? null : data.goals} error={data.errors.goals} />
+                  </>
+                )}
                 <SetupCard hasAccounts={data.loading ? true : data.hasAssetOrLiabilityRows}
                   hasBudget={!!data.budget} goals={data.loading ? null : (data.goals?.length ?? 0)} />
               </>
@@ -68,10 +76,10 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
               />
               <div className="hp-secs">
                 <SpendingCard transactions={data.transactions} excluded={data.excluded} loading={data.loading} error={data.errors.transactions} />
-                <InvestmentsCard total={totals.investments} snapshots={data.snapshots} rows={data.investmentRows} loading={data.loading} />
+                {!simple && <InvestmentsCard total={totals.investments} snapshots={data.snapshots} rows={data.investmentRows} loading={data.loading} />}
               </div>
-              <MarketWatchCard />
-              <HomeInsights estimates={data.estimates} loading={data.loading} error={data.errors.estimates} />
+              {!simple && <MarketWatchCard />}
+              {!simple && <HomeInsights estimates={data.estimates} loading={data.loading} error={data.errors.estimates} />}
             </PanelLayout>
             <SavedWidgets ready={!data.loading} />
           </>
