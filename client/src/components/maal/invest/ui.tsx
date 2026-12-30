@@ -1,5 +1,6 @@
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ArrowDownRight, ArrowUpRight, ChartPie, Clock, Layers, Newspaper } from "lucide-react";
+import { Example, ExampleFigure, ExampleLine, ExampleRows, Intro, type IntroBenefit } from "@/components/maal/app/Intro";
 import { pct, tone } from "./format";
 import "@/components/maal/home/home.css";
 import "@/components/maal/home/home-page.css";
@@ -57,8 +58,7 @@ function MarketPill({ label, open }: { label: string; open: boolean }) {
   return <span className="iv-market" data-open={open ? "true" : "false"}><Clock aria-hidden />{label}</span>;
 }
 
-type Benefit = { icon: ComponentType<{ "aria-hidden"?: boolean }>; title: string; text: string };
-const BENEFITS: Benefit[] = [
+const BENEFITS: IntroBenefit[] = [
   { icon: ChartPie, title: "See your whole portfolio", text: "Track every account and holding, with daily balance changes." },
   { icon: Layers, title: "Understand your allocation", text: "See how your money is spread across ETFs, shares and crypto." },
   { icon: Newspaper, title: "Follow the market", text: "HelloMaal AI sums up what moved the ASX and Wall Street, and why." },
@@ -71,31 +71,21 @@ const BENEFITS: Benefit[] = [
  */
 export function LockedState({ onAdd }: { onAdd: () => void }) {
   return (
-    <div className="iv-locked">
-      <section className="iv-hero" aria-labelledby="iv-hero-title">
-        <h2 id="iv-hero-title" className="iv-hero-title"><em>Track</em> your investments</h2>
-        <p className="iv-hero-text">See all your shares, ETFs and crypto in one place, with HelloMaal AI to help you understand them.</p>
-        <button type="button" className="iv-btn iv-btn--light" onClick={onAdd}>Add your investments</button>
-        <div className="iv-hero-preview" aria-hidden>
-          <i className="iv-hp-head" />
-          {[88, 64, 50, 34].map((w) => (
-            <span key={w}><i className="iv-hp-label" /><i><b style={{ width: `${w}%` }} /></i></span>
-          ))}
-        </div>
-        <p className="iv-hero-note">Brokerage connections are coming soon. For now, add your shares, ETFs and crypto by hand.</p>
-      </section>
-      <section className="mh-card iv-benefits" aria-labelledby="iv-benefits-h">
-        <h2 id="iv-benefits-h" className="mh-card-label">Benefits</h2>
-        <div className="iv-benefits-grid">
-          {BENEFITS.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="iv-benefit">
-              <span className="iv-tile" aria-hidden><Icon aria-hidden /></span>
-              <div><p className="iv-benefit-title">{title}</p><p>{text}</p></div>
-            </div>
-          ))}
-        </div>
-      </section>
-    </div>
+    <Intro id="iv-intro" title="Track your investments" text="See all your shares, ETFs and crypto in one place."
+      actions={<button type="button" className="it-btn" onClick={onAdd}>Add your investments</button>}
+      note="Brokerage connections are coming soon. For now, add your shares, ETFs and crypto by hand."
+      example={(
+        <Example title="Portfolio">
+          <ExampleFigure value="$48,200" />
+          <ExampleLine points={[20, 23, 22, 27, 30, 28, 33, 37, 36, 41, 45]} />
+          <ExampleRows rows={[
+            { label: "ETFs", value: "$28,900", pct: 60 },
+            { label: "Shares", value: "$14,500", pct: 30 },
+            { label: "Crypto", value: "$4,800", pct: 10 },
+          ]} />
+        </Example>
+      )}
+      benefits={BENEFITS} />
   );
 }
 

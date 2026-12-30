@@ -1,34 +1,17 @@
 /* ============================================================
    Equity (/app/equity, /app/equity/portfolio) — redesign session 3,
-   HEL-153..156. Builds on home.css (.mh-*) tokens and cards and reuses
-   the photo hero (.cs-*) from coming-soon.css for the empty state.
+   HEL-153..156. Builds on home.css (.mh-*) tokens and cards.
    Grant tags and the exercise ring use the shared category palette
    (--cat / --cat-tint / --cat-ink from pairStyle). Chrome stays monochrome.
    Prefix: .eq-
    ============================================================ */
 
-.eq-empty .cs-hero { min-height: clamp(560px, calc(100vh - 200px), 760px); }
 .eq-muted { color: var(--mh-muted); margin: 0; }
 .eq-loading { display: grid; gap: 20px; }
 .eq-skel { height: 220px; border-radius: var(--mh-radius); }
 .eq-skel--tall { height: 380px; }
 .eq-error-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px; }
 .eq-error-card p { margin: 0; }
-
-/* ---------- Empty-state glass card ---------- */
-.eq-glass { margin-top: 32px; width: 100%; max-width: 360px; }
-.eq-glass-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
-.eq-glass-top > div { display: flex; flex-direction: column; gap: 2px; }
-.eq-glass-right { align-items: flex-end; }
-.eq-glass-k { font-size: 12px; color: rgba(255, 255, 255, .75); }
-.eq-glass-v { font-size: 17px; font-variant-numeric: tabular-nums; }
-.eq-glass-ring { position: relative; width: 104px; height: 104px; }
-.eq-glass-ring svg { width: 100%; height: 100%; }
-.eq-glass-track { fill: none; stroke: rgba(255, 255, 255, .2); stroke-width: 6; }
-.eq-glass-arc { fill: none; stroke: #fff; stroke-width: 6; stroke-linecap: round; }
-.eq-glass-ring > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; text-align: center; }
-.eq-glass-ring small { font-size: 11px; color: rgba(255, 255, 255, .75); max-width: 70px; line-height: 1.2; margin-top: 2px; }
-.eq-glass .cs-kv dt { display: inline-flex; align-items: center; gap: 8px; }
 
 /* ---------- Overview ---------- */
 .eq-card-top { margin-bottom: 20px; }
@@ -214,3 +197,5 @@ html[data-privacy="on"] .eq .mh-amount { filter: blur(6px); }
   .eq-row-actions::before { content: none !important; }
 }
 @media (max-width: 420px) { .eq-pair { grid-template-columns: 1fr; } }
+.eq-ex-split { display: flex; gap: 2px; margin: 0 0 16px; }
+.eq-ex-split i { height: 6px; border-radius: var(--mh-radius-mark); background: var(--cat); }

@@ -17,7 +17,7 @@ import "./overview.css";
  * Spending › Overview (/app/spending, Figma 137:31, mobile 554:73157).
  * Main column: spend this month, the last six months as bars, categories
  * (list / map / budget). Page panel: latest transactions, income, upcoming.
- * No transactions yet → the locked hero (Figma 144:2923).
+ * No transactions yet → the shared Intro.
  * Maths: shared/spending-overview.mjs (test/spending-overview.test.js).
  */
 export function SpendingOverview() {

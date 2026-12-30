@@ -1,3 +1,4 @@
+import { Example, ExampleRows, Intro } from "@/components/maal/app/Intro";
 import { useMemo, useState } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -349,16 +350,22 @@ function EmptyState({ suggestions, onNew, onSuggestion }: { suggestions: Suggest
 /** Locked (Figma 282:5287): no accounts and no goals yet. Bank feeds are coming, so this adds accounts by hand. */
 function LockedState({ onConnect, onManual }: { onConnect: () => void; onManual: () => void }) {
   return (
-    <div className="gl-locked">
-      <section className="gl-hero" aria-labelledby="gl-hero-h">
-        <h2 id="gl-hero-h" className="gl-hero-title"><em>Reach</em> your goals, one month at a time</h2>
-        <p>Add your accounts and your goals update themselves.</p>
-        <div className="gl-hero-actions">
-          <button type="button" className="gl-btn-light" onClick={onConnect}>Add your accounts</button>
-          <button type="button" className="sp-hero-link" onClick={onManual}>Add a goal I’ll track myself</button>
-        </div>
-      </section>
-    </div>
+    <Intro id="gl-intro" title="Reach your goals, one month at a time" text="Add your accounts and your goals update themselves."
+      actions={(
+        <>
+          <button type="button" className="it-btn" onClick={onConnect}>Add your accounts</button>
+          <button type="button" className="it-btn it-btn--quiet" onClick={onManual}>Add a goal I’ll track myself</button>
+        </>
+      )}
+      example={(
+        <Example title="Goals">
+          <ExampleRows rows={[
+            { label: "Emergency fund", value: "$9,000 of $12,000", pct: 75 },
+            { label: "Home deposit", value: "$36,000 of $90,000", pct: 40 },
+            { label: "Japan trip", value: "$2,400 of $6,000", pct: 40 },
+          ]} />
+        </Example>
+      )} />
   );
 }
 

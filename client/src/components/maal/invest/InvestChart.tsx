@@ -180,7 +180,7 @@ export function InvestChart({ mode, lines, base, height = 230, label, emptyMessa
             colour: r.colour,
           }))} />
       )}
-      {!geo && <div className="mh-chart-empty">{emptyMessage}</div>}
+      {!geo && <div className="iv-chart-empty">{emptyMessage}</div>}
     </div>
   );
 }
