@@ -36,8 +36,8 @@
     "vite-tsconfig-paths": "^5.1.4"
   },
   "overrides": {
-    "seroval": "1.9.4",
-    "seroval-plugins": "1.9.1",
+    "seroval": "1.9.11",
+    "seroval-plugins": "1.9.4",
     "dompurify": "^3.5.1"
   }
 }

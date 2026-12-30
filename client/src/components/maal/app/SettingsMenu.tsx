@@ -7,6 +7,7 @@ import {
   Lock, LogOut, MessageSquare, Monitor, Moon, ScanFace, Settings, SlidersHorizontal, Sun, User, type LucideIcon,
 } from "lucide-react";
 import { MaalMark } from "@/components/maal/MaalMark";
+import { setView, useView } from "@/components/maal/home/prefs";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { useUnread } from "@/components/maal/notifications/useUnread";
 
@@ -67,9 +68,18 @@ function MenuRow({ row, close, unread = 0 }: { row: Row; close: () => void; unre
 /** The gear menu content (Figma Settings menu 102:1119), shared by the desktop popover and the phone sheet. */
 function SettingsMenuBody({ close, unread }: { close: () => void; unread: number }) {
   const { pref, setPref } = useTheme();
+  const view = useView();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   return (
     <>
+      <section className="as-mgroup" aria-labelledby="as-m-view">
+        <h3 id="as-m-view" className="as-mlabel">View</h3>
+        <div className="as-seg as-seg--view" role="group" aria-labelledby="as-m-view">
+          {(["simple", "full"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{v === "simple" ? "Simple" : "Full"}</button>
+          ))}
+        </div>
+      </section>
       <section className="as-mgroup" aria-labelledby="as-m-offer">
         <h3 id="as-m-offer" className="as-mlabel">Special offer</h3>
         <Link to="/app/settings/refer" className="as-offer" onClick={close}>

@@ -16,9 +16,12 @@ import {
   Sparkles, type LucideIcon,
 } from "lucide-react";
 
+/** "full": Simple view lists this under More. The page itself always opens (Simple hides, it never blocks). */
+export type Level = "full";
+
 /** `hash` links to a section of the page at `to` (used until a tab gets its own route). */
 /** `activeFor` lists extra path prefixes that also highlight this tab (e.g. detail pages). */
-export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean; activeFor?: string[] };
+export type SubPage = { to: string; label: string; hash?: string; icon?: LucideIcon; soon?: boolean; activeFor?: string[]; level?: Level };
 export type Area = { key: string; label: string; to: string; pages: SubPage[]; icon: LucideIcon; soon?: boolean };
 
 export const TRACK: Area[] = [
@@ -31,9 +34,9 @@ export const TRACK: Area[] = [
       { to: "/app/spending", label: "Overview" },
       { to: "/app/transactions", label: "Transactions" },
       { to: "/app/spending/budget", label: "Budget" },
-      { to: "/app/spending/recurring", label: "Recurring" },
-      { to: "/app/spending/categories", label: "Categories" },
-      { to: "/app/spending/reports", label: "Reports" },
+      { to: "/app/spending/recurring", label: "Recurring", level: "full" },
+      { to: "/app/spending/categories", label: "Categories", level: "full" },
+      { to: "/app/spending/reports", label: "Reports", level: "full" },
     ],
   },
   {
@@ -80,27 +83,28 @@ export type NavItem = {
   /** Paths that mark this item active. `exact` entries match only themselves. */
   match: { exact?: string[]; prefix?: string[] };
   tag?: "soon" | "beta";
+  level?: Level;
 };
 
 export const SIDEBAR: NavItem[][] = [
   [
     { key: "home", label: "Home", icon: House, to: "/app", match: { exact: ["/app"] } },
     { key: "spending", label: "Spending", icon: Wallet, to: "/app/spending", match: { prefix: ["/app/spending", "/app/transactions"] } },
-    { key: "investments", label: "Investments", icon: ChartPie, to: "/app/invest", match: { prefix: ["/app/invest"] } },
-    { key: "credit-score", label: "Credit score", icon: Gauge, to: "/app/credit-score", match: { prefix: ["/app/credit-score"] }, tag: "soon" },
-    { key: "equity", label: "Equity", icon: ChartColumn, to: "/app/equity", match: { prefix: ["/app/equity"] } },
-    { key: "forecast", label: "Forecast", icon: Binoculars, to: "/app/forecast",
+    { key: "investments", label: "Investments", icon: ChartPie, level: "full", to: "/app/invest", match: { prefix: ["/app/invest"] } },
+    { key: "credit-score", label: "Credit score", icon: Gauge, level: "full", to: "/app/credit-score", match: { prefix: ["/app/credit-score"] }, tag: "soon" },
+    { key: "equity", label: "Equity", icon: ChartColumn, level: "full", to: "/app/equity", match: { prefix: ["/app/equity"] } },
+    { key: "forecast", label: "Forecast", icon: Binoculars, level: "full", to: "/app/forecast",
       match: { prefix: ["/app/forecast", "/app/retirement", "/app/planning", "/app/net-worth-flow"] } },
     { key: "goals", label: "Goals", icon: Target, to: "/app/goals", match: { prefix: ["/app/goals"] } },
     { key: "financial-health", label: "Financial health", icon: HeartPulse, to: "/app/financial-health", match: { prefix: ["/app/financial-health", "/app/action-plan"] } },
     { key: "ai", label: "HelloMaal AI", icon: Sparkles, to: "/app/advisor", match: { prefix: ["/app/advisor"] } },
   ],
   [
-    { key: "income-fund", label: "Income fund", icon: Sprout, to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
-    { key: "estate", label: "Estate planning", icon: ScrollText, to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
-    { key: "tax", label: "Tax", icon: Receipt, to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
-    { key: "planner", label: "Planner sessions", icon: NotebookPen, to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
-    { key: "zakat", label: "Zakat", icon: HandCoins, to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "beta" },
+    { key: "income-fund", label: "Income fund", icon: Sprout, level: "full", to: "/app/services/income-fund", match: { prefix: ["/app/services/income-fund"] } },
+    { key: "estate", label: "Estate planning", icon: ScrollText, level: "full", to: "/app/services/estate-planning", match: { prefix: ["/app/services/estate-planning"] }, tag: "beta" },
+    { key: "tax", label: "Tax", icon: Receipt, level: "full", to: "/app/services/tax", match: { prefix: ["/app/services/tax"] }, tag: "soon" },
+    { key: "planner", label: "Planner sessions", icon: NotebookPen, level: "full", to: "/app/services/financial-planner", match: { prefix: ["/app/services/financial-planner", "/app/services/cfp-sessions"] }, tag: "soon" },
+    { key: "zakat", label: "Zakat", icon: HandCoins, level: "full", to: "/app/services/zakat", match: { prefix: ["/app/services/zakat"] }, tag: "beta" },
     { key: "vault", label: "Vault", icon: Archive, to: "/app/vault", match: { prefix: ["/app/vault"] } },
   ],
 ];
@@ -113,6 +117,10 @@ export function itemActive(item: NavItem, path: string) {
 }
 
 const byKey = (k: string) => SIDEBAR.flat().find((i) => i.key === k)!;
+
+const inFull = (i: NavItem) => i.level === "full";
+/** Simple view's sidebar: one short group, then everything else under a More row. */
+export const SIMPLE_NAV = { shown: SIDEBAR.flat().filter((i) => !inFull(i)), more: SIDEBAR.flat().filter(inFull) };
 
 /** Mobile bottom tab bar (Figma 93:238): four destinations, then More. */
 export const MOBILE_TABS: { key: string; label: string; icon: LucideIcon; to: string; area?: string; prefix?: string }[] = [
@@ -128,6 +136,10 @@ export const MORE_GROUPS: { label: string; items: NavItem[] }[] = [
   { label: "Services", items: ["income-fund", "estate", "tax", "planner", "zakat", "vault"].map(byKey) },
 ];
 
+/** The same sheet in Simple view: what stays, then the rest behind its More row. */
+const sheetItems = MORE_GROUPS.flatMap((g) => g.items);
+export const SIMPLE_MORE = { shown: sheetItems.filter((i) => !inFull(i)), more: sheetItems.filter(inFull) };
+
 const matches = (path: string, to: string) =>
   to === "/app" ? path === "/app" || path === "/app/" : path === to || path.startsWith(to + "/");
 
@@ -141,6 +153,24 @@ export function areaFor(path: string): Area | null {
 }
 
 export const isActivePath = matches;
+
+/** The tab a path is on. The most specific match wins (/app/invest or /app/invest/…); hash tabs are never the current one. */
+export function activePage(area: Area, path: string): SubPage | undefined {
+  return [...area.pages].filter((p) => !p.hash).sort((a, b) => b.to.length - a.to.length)
+    .find((p) => matches(path, p.to) || (p.activeFor ?? []).some((pre) => matches(path, pre)));
+}
+
+/** True when the phone tab bar goes to this area, so on a phone it was never under More. */
+export function onTabBar(path: string): boolean {
+  const area = areaFor(path);
+  return !!area && activePage(area, path)?.level !== "full" && MOBILE_TABS.some((t) => t.area === area.key);
+}
+
+/** True for pages Simple view lists under More. */
+export function isFullOnly(path: string): boolean {
+  const area = areaFor(path);
+  return SIDEBAR.flat().some((i) => inFull(i) && itemActive(i, path)) || (!!area && activePage(area, path)?.level === "full");
+}
 
 // Pages that are not in the sidebar but still need a top-bar title.
 const EXTRA_TITLES: { prefix: string; title: string }[] = [

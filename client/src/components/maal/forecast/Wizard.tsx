@@ -4,9 +4,10 @@ import { toast } from "sonner";
 import { ArrowLeft, ChartSpline, ChevronRight, CalendarHeart, Gauge, Info, Minus, Plus, ShieldCheck, X } from "lucide-react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
-import { usePrivacy } from "@/components/maal/home/prefs";
+import { usePrivacy, useView } from "@/components/maal/home/prefs";
 import { getSpendingSettings } from "@/components/maal/spending/settings/api";
 import { getReportTransactions } from "@/components/maal/spending/reports/api";
+import { birthDateFor, quickErrors, quickExpenses } from "../../../../../shared/quick-forecast.mjs";
 import { averageFullMonths } from "../../../../../shared/goals.mjs";
 import { txnDay } from "../../../../../shared/spending-overview.mjs";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
@@ -19,7 +20,7 @@ import "./forecast.css";
 import "./wizard.css";
 
 const STEPS = ["intro", "about", "accounts", "income", "expenses", "liabilities", "retirement", "planning", "ready", "creating"] as const;
-type Step = (typeof STEPS)[number];
+type Step = (typeof STEPS)[number] | "quick";
 const STATES = ["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"];
 
 const NUMBERED: Step[] = ["about", "accounts", "income", "expenses", "liabilities", "retirement", "planning"];
@@ -30,12 +31,16 @@ export function ForecastWizard() {
   const [setup, setSetup] = useState<Setup | null>(null);
   const [count, setCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<Step>("intro");
+  // Simple view asks three questions; the full steps are one tap away.
+  const start: Step = useView() === "simple" ? "quick" : "intro";
+  const [step, setStep] = useState<Step>(start);
+  const [age, setAge] = useState<number | null>(null);
+  const [made, setMade] = useState<Step>("ready");
   const [s, setS] = useState<ForecastSettings | null>(null);
   const [then, setThen] = useState<"view" | "events">("view");
 
   useEffect(() => {
-    getForecast().then((d) => { setSetup(d.setup); setS(d.setup.defaults); setCount(d.scenarios.length); })
+    getForecast().then((d) => { setSetup(d.setup); setS(d.setup.defaults); setAge(ageOn(d.setup.defaults.dateOfBirth, d.setup.asOf)); setCount(d.scenarios.length); })
       .catch((e) => setError(e instanceof Error ? e.message : "Couldn't load your details."));
   }, []);
 
@@ -47,10 +52,12 @@ export function ForecastWizard() {
     return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
   }, [navigate, step]);
 
-  const i = STEPS.indexOf(step);
+  const i = step === "quick" ? 0 : STEPS.indexOf(step);
   const go = (to: Step) => { setStep(to); document.querySelector(".fw-scroll")?.scrollTo({ top: 0 }); };
+  /** Back from the first full step. The short form shows the age of the birthday typed there. */
+  const toStart = () => { if (start === "quick" && s?.dateOfBirth && setup) setAge(ageOn(s.dateOfBirth, setup.asOf)); go(start); };
   const next = () => go(STEPS[Math.min(STEPS.length - 1, i + 1)]);
-  const back = () => (i === 0 ? navigate({ to: "/app/forecast" }) : go(STEPS[i - 1]));
+  const back = () => (i === 0 ? navigate({ to: "/app/forecast" }) : i === 1 ? toStart() : go(STEPS[i - 1]));
   const patch = (p: Partial<ForecastSettings>) => setS((x) => (x ? { ...x, ...p } : x));
 
   return (
@@ -60,21 +67,23 @@ export function ForecastWizard() {
         <span className="fc-label">{NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : "Forecast"}</span>
         {step !== "creating" ? <Link to="/app/forecast" className="mh-btn-outline fw-close">Close <X aria-hidden /></Link> : <span />}
       </header>
-      <div className="fw-progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length - 1} aria-valuenow={Math.min(i + 1, STEPS.length - 1)} aria-valuetext={NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : undefined} aria-label="Progress">
+      {step !== "quick" && <div className="fw-progress" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS.length - 1} aria-valuenow={Math.min(i + 1, STEPS.length - 1)} aria-valuetext={NUMBERED.includes(step) ? `Step ${NUMBERED.indexOf(step) + 1} of ${NUMBERED.length}` : undefined} aria-label="Progress">
         <span style={{ width: `${((i + 1) / (STEPS.length - 1)) * 100}%` }} />
-      </div>
+      </div>}
       <div className="fw-scroll">
         {error ? (
           <div className="fw-center"><p role="alert">{error}</p><Link to="/app/forecast" className="mh-btn-outline">Back to Forecast</Link></div>
         ) : !setup || !s ? (
           <div className="fw-center"><div className="fc-skeleton fw-skel" aria-busy="true" aria-label="Loading" /></div>
         ) : step === "creating" ? (
-          <Creating settings={s} name={`Scenario ${count + 1}`} onDone={(id) => navigate({ to: "/app/forecast", search: then === "events" ? { scenario: Number(id), events: 1 } : { scenario: Number(id) } })} onError={() => go("ready")} />
+          <Creating settings={s} name={`Scenario ${count + 1}`} onDone={(id) => navigate({ to: "/app/forecast", search: then === "events" ? { scenario: Number(id), events: 1 } : { scenario: Number(id) } })} onError={() => go(made)} />
         ) : step === "ready" ? (
-          <Ready onView={() => { setThen("view"); go("creating"); }} onEvents={() => { setThen("events"); go("creating"); }} />
+          <Ready onView={() => { setMade("ready"); setThen("view"); go("creating"); }} onEvents={() => { setMade("ready"); setThen("events"); go("creating"); }} />
         ) : (
           <div className="fw-split">
             <div className="fw-form">
+              {step === "quick" && <Quick s={s} setup={setup} age={age} onAge={setAge} patch={patch}
+                onCreate={(p) => { patch(p); setMade("quick"); setThen("view"); go("creating"); }} onAll={(p) => { patch(p); go("about"); }} />}
               {step === "intro" && <Intro onNext={next} />}
               {step === "about" && <About s={s} setup={setup} patch={patch} onNext={next} />}
               {step === "accounts" && <Accounts setup={setup} onNext={next} />}
@@ -130,6 +139,38 @@ function Intro({ onNext }: { onNext: () => void }) {
       <p className="fc-fine">Illustration only. HelloMaal doesn’t guarantee results. The forecast uses current Australian tax, super and Age Pension rules; the method is under How this works on the Forecast page.</p>
       <div className="fw-note"><ShieldCheck aria-hidden /><span>Education only. HelloMaal doesn’t provide financial advice or recommend products.</span></div>
       <Continue onClick={onNext} label="Get started" />
+    </>
+  );
+}
+
+/** Simple view: a first forecast from three answers, with the usual defaults for the rest. */
+function Quick({ s, setup, age, onAge, patch, onCreate, onAll }: {
+  s: ForecastSettings; setup: Setup; age: number | null; onAge: (v: number | null) => void; patch: (p: Partial<ForecastSettings>) => void;
+  onCreate: (p: Partial<ForecastSettings>) => void; onAll: (p: Partial<ForecastSettings>) => void;
+}) {
+  const { months, firstDay, lastDay, loading } = useMonthlyExpenses(setup.asOf);
+  // Empty is not the same as $0, which is a fair answer.
+  const [noIncome, setNoIncome] = useState(!(s.annualIncome > 0));
+  const errors: { age?: string; retirementAge?: string } = quickErrors({ age, retirementAge: s.retirementAge || null });
+  const average = averageFullMonths(months.map((m) => ({ ...m, key: m.key.slice(0, 7) })), firstDay, lastDay, setup.asOf.slice(0, 7));
+  const ready = age != null && s.retirementAge > 0 && !noIncome && !errors.age && !errors.retirementAge;
+  const saved = s.dateOfBirth ?? setup.defaults.dateOfBirth;
+  return (
+    <>
+      <Title>Your forecast in three answers</Title>
+      <NumberField id="fw-q-age" label="Your age" value={age ?? ""} onChange={(v) => onAge(Number(v) || null)} error={errors.age} />
+      <NumberField id="fw-q-income" label="Yearly income before tax" money value={noIncome ? "" : s.annualIncome}
+        onChange={(v) => { setNoIncome(String(v ?? "") === ""); patch({ annualIncome: Number(v) || 0 }); }} />
+      <NumberField id="fw-q-retire" label="Retirement age" value={s.retirementAge || ""} onChange={(v) => patch({ retirementAge: Number(v) || 0 })} error={errors.retirementAge} />
+      <Continue label="See my forecast" disabled={!ready || loading} onClick={() => onCreate({
+        dateOfBirth: birthDateFor(age!, saved, setup.asOf),
+        monthlyExpenses: quickExpenses(s.monthlyExpenses, average, setup.lifestyle.single.reasonable),
+      })} />
+      <p className="fc-fine fw-tight">Using typical figures for the rest. <button type="button" className="fw-inline" onClick={() => onAll({
+        // A birthday is only carried over if it is the member's own.
+        dateOfBirth: age != null && age === ageOn(saved, setup.asOf) ? saved : null,
+      })}>Change them</button></p>
+      <Legal />
     </>
   );
 }
@@ -405,9 +446,13 @@ function Ready({ onView, onEvents }: { onView: () => void; onEvents: () => void 
         <div><strong>Add life events</strong><p>Like buying a home. About 2 minutes.</p></div>
         <ChevronRight aria-hidden />
       </button>
-      <p className="fc-fine fw-legal">This forecast is hypothetical and based on your accounts and the details you enter. Results aren’t guaranteed and shouldn’t be read as a prediction. It’s general information for education only and doesn’t consider your objectives, financial situation or needs. All figures are in today’s dollars and assume current tax, super and Age Pension rules.</p>
+      <Legal />
     </div>
   );
+}
+
+function Legal() {
+  return <p className="fc-fine fw-legal">This forecast is hypothetical and based on your accounts and the details you enter. Results aren’t guaranteed and shouldn’t be read as a prediction. It’s general information for education only and doesn’t consider your objectives, financial situation or needs. All figures are in today’s dollars and assume current tax, super and Age Pension rules.</p>;
 }
 
 function Creating({ settings, name, onDone, onError }: { settings: ForecastSettings; name: string; onDone: (id: string) => void; onError: () => void }) {

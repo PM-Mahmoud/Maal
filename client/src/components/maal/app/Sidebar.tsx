@@ -1,10 +1,11 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronDown, Ellipsis, Sparkles } from "lucide-react";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
-import { SIDEBAR, itemActive, type NavItem } from "@/components/maal/nav/sections";
+import { useView } from "@/components/maal/home/prefs";
+import { SIDEBAR, SIMPLE_NAV, itemActive, type NavItem } from "@/components/maal/nav/sections";
 import { BetaBadge } from "./BetaBadge";
 import { GlassBar } from "./GlassBar";
 import { FoldButton } from "./FoldButton";
@@ -37,6 +38,28 @@ export function NavRow({ item, path, onNavigate }: { item: NavItem; path: string
     >
       <Icon aria-hidden /><span className="as-item-label">{item.label}</span>{tag}
     </Link>
+  );
+}
+
+/** Simple view's list: six areas, then a More row with the rest under it. Open by itself while you are on one of them. */
+function SimpleNav({ path }: { path: string }) {
+  const inMore = SIMPLE_NAV.more.some((i) => itemActive(i, path));
+  const [open, setOpen] = useState(inMore);
+  // Opened while drawing, so the list can scroll to the current row straight after.
+  const [was, setWas] = useState(inMore);
+  if (was !== inMore) { setWas(inMore); if (inMore) setOpen(true); }
+  return (
+    <>
+      <div className="as-group">
+        {SIMPLE_NAV.shown.map((item) => <NavRow key={item.key} item={item} path={path} />)}
+        <button type="button" className="as-item as-item--more" aria-expanded={open} aria-controls="as-more-nav" title="More" onClick={() => setOpen((o) => !o)}>
+          <Ellipsis aria-hidden /><span className="as-item-label">More</span><ChevronDown className="as-chev" aria-hidden />
+        </button>
+      </div>
+      <div id="as-more-nav" className="as-group" hidden={!open}>
+        {SIMPLE_NAV.more.map((item) => <NavRow key={item.key} item={item} path={path} />)}
+      </div>
+    </>
   );
 }
 
@@ -77,6 +100,7 @@ export function AskBar() {
  */
 export function Sidebar({ showAsk }: { showAsk: boolean }) {
   const { pathname } = useLocation();
+  const simple = useView() === "simple";
   const collapsed = useFolded("left");
   const [peek, setPeek] = useState(false);
   const open = !collapsed || peek;
@@ -90,7 +114,7 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
     if (!list || !row) return;
     const over = row.getBoundingClientRect().bottom - (list.getBoundingClientRect().bottom - parseFloat(getComputedStyle(list).paddingBottom));
     if (over > 0) list.scrollTop += over;
-  }, [pathname]);
+  }, [pathname, simple]);
   return (
     <div className="as-side" data-collapsed={collapsed}>
       <aside className="as-side-in" id="app-sidebar" aria-label="Sidebar" data-strip={!open || undefined} data-peek={(collapsed && peek) || undefined}
@@ -112,7 +136,7 @@ export function Sidebar({ showAsk }: { showAsk: boolean }) {
           <FoldButton side="left" />
         </div>
         <nav ref={nav} aria-label="Main navigation" className="as-nav">
-          {SIDEBAR.map((group, i) => (
+          {simple ? <SimpleNav path={pathname} /> : SIDEBAR.map((group, i) => (
             <div key={i} className="as-group">
               {group.map((item) => <NavRow key={item.key} item={item} path={pathname} />)}
             </div>

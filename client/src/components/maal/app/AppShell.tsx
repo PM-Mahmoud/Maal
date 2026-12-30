@@ -1,12 +1,14 @@
 import { AiHost } from "@/components/maal/ai/Host";
 import { useLocation } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Disclaimer } from "@/components/maal/Disclaimer";
 import { TrainingConsentProvider } from "@/components/maal/app/TrainingConsentProvider";
-import { initPrivacy } from "@/components/maal/home/prefs";
+import { firstTimeSimple, initPrivacy, setView, useView } from "@/components/maal/home/prefs";
 import "@/components/maal/home/home.css";
 import "./shell.css";
 import "./look.css";
+import { isFullOnly, onTabBar } from "@/components/maal/nav/sections";
 import { FooterNoteSlot } from "./FooterNote";
 import { Sidebar } from "./Sidebar";
 import { TabTitle } from "./TabTitle";
@@ -64,6 +66,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => { initPrivacy(); }, []);
 
+  const main = useRef<HTMLElement>(null);
+  const simple = useView() === "simple";
+  useEffect(() => {
+    if (simple && firstTimeSimple()) toast("Simple view on. Switch back anytime in the gear menu.");
+  }, [simple]);
+
   if (bare) {
     return (
       <div className="mh-shell min-h-screen">
@@ -81,7 +89,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div ref={body} className="as-shell-body flex-1 min-w-0 flex flex-col">
         <MobileTopBar />
         {!isHome && <PageTop />}
-        <main className="mh-main flex-1 min-w-0">
+        <main ref={main} tabIndex={-1} className="mh-main flex-1 min-w-0 outline-none">
+          {simple && !locked && isFullOnly(location.pathname) && (
+            <p className="as-fullnote mh-gutter-x" data-tabbed={onTabBar(location.pathname) || undefined}>Part of Full view. <button type="button" onClick={() => { setView("full"); main.current?.focus({ preventScroll: true }); }} aria-label="Switch to Full view">Switch</button></p>
+          )}
           {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
           <MembershipGate>{children}</MembershipGate>
         </main>
