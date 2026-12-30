@@ -48,8 +48,12 @@ export function PctPill({ value, signed = false, suffix }: { value: number | nul
   );
 }
 
-/** ASX open / closed pill. */
-export function MarketPill({ label, open }: { label: string; open: boolean }) {
+/** One pill per share market: ASX, then US. */
+export function MarketPills({ markets }: { markets: ({ label: string; open: boolean } | undefined)[] }) {
+  return <span className="iv-markets">{markets.map((m) => m && <MarketPill key={m.label} label={m.label} open={m.open} />)}</span>;
+}
+
+function MarketPill({ label, open }: { label: string; open: boolean }) {
   return <span className="iv-market" data-open={open ? "true" : "false"}><Clock aria-hidden />{label}</span>;
 }
 
@@ -57,7 +61,7 @@ type Benefit = { icon: ComponentType<{ "aria-hidden"?: boolean }>; title: string
 const BENEFITS: Benefit[] = [
   { icon: ChartPie, title: "See your whole portfolio", text: "Track every account and holding, with daily balance changes." },
   { icon: Layers, title: "Understand your allocation", text: "See how your money is spread across ETFs, shares and crypto." },
-  { icon: Newspaper, title: "Follow the market", text: "HelloMaal AI sums up what moved the ASX and why." },
+  { icon: Newspaper, title: "Follow the market", text: "HelloMaal AI sums up what moved the ASX and Wall Street, and why." },
 ];
 
 /**

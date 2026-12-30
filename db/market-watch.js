@@ -44,15 +44,20 @@ async function listHeldTickers(userId) {
   return rows.map((r) => r.ticker);
 }
 
-/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive): coins only, everything else, or both (crypto: null). */
-async function listPositionRows(userId, tickers, { crypto = false } = {}) {
+/** investments rows whose ticker matches one of `tickers` (exact, case-insensitive): coins only, everything else, or both (crypto: null).
+ * asx: true leaves out a bare ticker that was picked as a US listing, which is another company's share. */
+async function listPositionRows(userId, tickers, { crypto = false, asx = false } = {}) {
   const list = (tickers || []).map((t) => String(t).toUpperCase()).filter(Boolean);
   if (!list.length) return [];
   const { rows } = await pool.query(
-    `SELECT units, value, cost_basis, currency FROM investments
+    `SELECT units, value, cost_basis, currency FROM investments i
       WHERE user_id = $1 AND UPPER(TRIM(ticker)) = ANY($2::text[])
-        AND (LOWER(COALESCE(kind, '')) = 'crypto') = COALESCE($3::boolean, LOWER(COALESCE(kind, '')) = 'crypto')`,
-    [userId, list, crypto]
+        AND (LOWER(COALESCE(kind, '')) = 'crypto') = COALESCE($3::boolean, LOWER(COALESCE(kind, '')) = 'crypto')
+        AND NOT ($4::boolean AND EXISTS (
+          SELECT 1 FROM invest_manual_holdings m
+           WHERE m.user_id = $1 AND m.investment_id = i.id AND UPPER(m.symbol) = UPPER(TRIM(i.ticker))
+             AND m.symbol NOT LIKE '%.AX' AND m.exchange ~* '^(US|NASDAQ|NYSE)'))`,
+    [userId, list, crypto, asx]
   );
   return rows;
 }

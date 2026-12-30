@@ -6,7 +6,7 @@ import { ArrowLeft, Briefcase, Building2, ChartNoAxesColumn } from "lucide-react
 import { AreaChart } from "@/components/maal/AreaChart";
 import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, signedCents } from "@/components/maal/home/format";
-import { RANGES, ago, currencyPrefix, day, getHistory, getHolding, isCoin, mwKeys, pct, price, tone, type Range } from "./api";
+import { RANGES, ago, currencyPrefix, day, getHistory, getHolding, isCoin, marketTag, mwKeys, pct, price, tone, type Range } from "./api";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { displaySymbol } from "@/components/maal/invest/format";
 import { Skel, StarButton } from "./parts";
@@ -36,22 +36,25 @@ const num = (n: number | null | undefined, digits = 2) => (n == null || !Number.
 export function HoldingDetailPage({ symbol }: { symbol: string }) {
   const sym = symbol.toUpperCase();
   const coin = isCoin(sym);
-  const ticker = coin ? displaySymbol(sym) : sym;
+  const ticker = displaySymbol(sym);
+  const asx = marketTag(sym) === "ASX";
   const [range, setRange] = useState<Range>("1M");
   const h = useQuery({ queryKey: mwKeys.holding(sym), queryFn: () => getHolding(sym), staleTime: 60 * 1000 });
   const hist = useQuery({ queryKey: mwKeys.history(sym, range), queryFn: () => getHistory(sym, range), staleTime: 10 * 60 * 1000, placeholderData: keepPreviousData });
   const w = useWatchlist();
   const d = h.data;
-  const currency = d?.profile?.currency || "USD";
+  const currency = d?.profile?.currency || (asx ? "AUD" : "USD");
   const on = w.data ? w.starred.has(sym) : !!d?.watchlisted;
   const points = hist.data?.points ?? [];
+  // An ASX listing the data plan doesn't price: one line, not an empty chart and a list of dashes.
+  const unpriced = asx && !h.isLoading && !d?.quote && !hist.isLoading && points.length < 2;
 
   return (
     <div className="mh hp iv mw">
       <div className="mh-page">
         <Link to="/app/invest/market-watch" className="mw-back"><ArrowLeft aria-hidden />Market watch</Link>
         <div className="mw-hd-head">
-          <AssetLogo symbol={ticker} kind={coin ? "crypto" : "stock"} size={48} />
+          <AssetLogo symbol={coin ? ticker : sym} kind={coin ? "crypto" : "stock"} size={48} />
           <div style={{ minWidth: 0 }}>
             <h1 className="mw-hd-title">{d?.profile?.name || ticker}</h1>
             <p className="mw-hd-sub">{ticker}{coin ? " · Crypto" : d?.profile?.exchange ? ` · ${d.profile.exchange}` : ""}</p>
@@ -80,7 +83,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                   </>
                 ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>You don’t hold {ticker} in the investments you’ve added to HelloMaal.</p>}
               </HomeCard>
-              <HomeCard label="Key stats" labelId="mw-stats-label" icon={ChartNoAxesColumn}
+              {!(unpriced && !d?.metrics) && <HomeCard label="Key stats" labelId="mw-stats-label" icon={ChartNoAxesColumn}
                 fold={{ id: "holding.stats", short: "Stats", open: true }}>
                 {h.isLoading ? <Skel h={120} /> : (
                   <dl className="mw-facts">
@@ -96,9 +99,9 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                     </>}
                   </dl>
                 )}
-              </HomeCard>
+              </HomeCard>}
               {!coin && <HomeCard label="About" labelId="mw-about-label" icon={Building2}
-                fold={{ id: "holding.about", short: "About" }}>
+                fold={{ id: "holding.about", short: "About", open: unpriced }}>
                 {h.isLoading ? <Skel h={100} /> : d?.profile ? (
                   <dl className="mw-facts">
                     {[
@@ -116,12 +119,12 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                       </div>
                     )}
                   </dl>
-                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>Company details aren’t available for {sym}.</p>}
+                ) : <p className="mh-empty" style={{ textAlign: "left", padding: 0 }}>Company details aren’t available for {ticker}.</p>}
               </HomeCard>}
             </>
           )}>
               <HomeCard label="Price" labelId="mw-price-label"
-                actions={<AskMenu about={`${ticker}`} question={`${coin ? `Explain what ${d?.profile?.name || ticker} (${ticker}), the cryptocurrency, is and what usually moves its price.` : `Explain what ${d?.profile?.name || sym} (${sym}) does and what usually moves its share price.`} General information only, from an Australian investor's point of view.`} />}>
+                actions={<AskMenu about={`${ticker}`} question={`${coin ? `Explain what ${d?.profile?.name || ticker} (${ticker}), the cryptocurrency, is and what usually moves its price.` : `Explain what ${d?.profile?.name || ticker} (${asx ? "ASX:" : ""}${ticker}) does and what usually moves its share price.`} General information only, from an Australian investor's point of view.`} />}>
                 {h.isLoading ? <Skel h={40} w="40%" /> : d?.quote ? (
                   <>
                     <p className="mw-hd-price">{price(d.quote.price, currency)}</p>
@@ -129,12 +132,12 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                       {d.quote.change > 0 ? "+" : d.quote.change < 0 ? "−" : ""}{price(Math.abs(d.quote.change), currency)} ({pct(d.quote.percent)}) <span className="mh-muted">today</span>
                     </p>
                   </>
-                ) : <p className="mw-err">A live price isn’t available for {ticker}.{coin ? "" : " ASX-listed prices need a data plan HelloMaal doesn’t have yet."}</p>}
+                ) : <p className="mw-err">{asx ? "ASX prices are coming soon." : `A live price isn’t available for ${ticker}.`}</p>}
 
-                {coin ? <p className="mw-note">Price history isn’t available for crypto yet.</p> : <div className="mh-chart" style={{ height: 240 }}>
+                {coin ? <p className="mw-note">Price history isn’t available for crypto yet.</p> : !unpriced && <div className="mh-chart" style={{ height: 240 }}>
                   {hist.isLoading ? <Skel h={240} /> : points.length >= 2 ? (
                     <AreaChart data={points.map((p) => p.close)} labels={points.map((p) => day(p.date).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "2-digit" }))}
-                      height={240} sensitive={false} positive={(hist.data?.change ?? 0) >= 0} formatY={(v) => price(v, currency)} ariaLabel={`${sym} closing prices, ${RANGE_LABEL[range]}`} />
+                      height={240} sensitive={false} positive={(hist.data?.change ?? 0) >= 0} formatY={(v) => price(v, currency)} ariaLabel={`${ticker} closing prices, ${RANGE_LABEL[range]}`} />
                   ) : <div className="mh-chart-empty" style={{ height: 240, display: "grid", placeItems: "center" }}>Price history isn’t available for this range.</div>}
                 </div>}
                 {hist.data?.changePercent != null && (
@@ -142,7 +145,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                     <span data-tone={tone(hist.data.changePercent)}>{pct(hist.data.changePercent)}</span> over the {RANGE_LABEL[range]} (daily closes)
                   </p>
                 )}
-                {!coin && <div className="iv-ranges" role="group" aria-label="Chart range">
+                {!coin && !unpriced && <div className="iv-ranges" role="group" aria-label="Chart range">
                   {RANGES.map((r) => (
                     <button key={r} type="button" aria-pressed={r === range} onClick={() => setRange(r)}>{r}</button>
                   ))}
@@ -159,7 +162,7 @@ export function HoldingDetailPage({ symbol }: { symbol: string }) {
                       </li>
                     ))}
                   </ul>
-                ) : <p className="mh-empty">No company news in the past week.</p>}
+                ) : <p className="mh-empty">No recent company news.</p>}
               </HomeCard>}
           </PanelLayout>
         )}

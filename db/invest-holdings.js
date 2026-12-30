@@ -8,7 +8,7 @@ function createInvestDb(pool = require('./pool')) {
     const { rows } = await pool.query(
       `SELECT i.id, i.name, i.kind, i.ticker, i.units, i.value, i.cost_basis, i.currency,
               i.source, i.account_reference, i.include_in_net_worth, i.created_at, i.updated_at,
-              m.investment_id AS manual_id, m.symbol AS manual_symbol, m.account_name AS manual_account,
+              m.investment_id AS manual_id, m.symbol AS manual_symbol, m.exchange AS manual_exchange, m.account_name AS manual_account,
               m.unit_cost AS manual_unit_cost, m.last_price AS manual_last_price,
               m.purchase_date AS manual_purchase_date,
               la.institution_name AS institution
@@ -122,7 +122,8 @@ function createInvestDb(pool = require('./pool')) {
            (investment_id, user_id, symbol, account_name, unit_cost, purchase_date, last_price)
          VALUES ($2, $1, $3, $4, $5, $6, $7)
          ON CONFLICT (investment_id) DO UPDATE
-           SET symbol = EXCLUDED.symbol, account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
+           SET exchange = CASE WHEN invest_manual_holdings.symbol = EXCLUDED.symbol THEN invest_manual_holdings.exchange END,
+               symbol = EXCLUDED.symbol, account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
                purchase_date = EXCLUDED.purchase_date, last_price = EXCLUDED.last_price, updated_at = NOW()
          WHERE invest_manual_holdings.user_id = $1`,
         [userId, id, h.symbol, h.account_name, h.unit_cost, h.purchase_date, figures.price || null]
