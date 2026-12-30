@@ -52,3 +52,23 @@ test('an investment property says so', async () => {
   const { body } = await entry({ kind: 'property', name: 'Unit', propertyType: 'investment', amount: '600k' });
   assert.equal(accountTypeLabel(buildHomeAccounts({ properties: [{ id: 1, ...body }] })[0]), 'Investment property');
 });
+
+test('a property keeps its address and home loan, and its net worth is what is left', async () => {
+  const { buildHomeAccounts } = await import('../shared/home-accounts.mjs');
+  const { table, body } = await entry({ kind: 'property', name: 'Unit', amount: '$850,000', address: ' 1 Example St ', homeLoan: '420k' });
+  assert.equal(table, 'properties');
+  assert.equal(body.address, '1 Example St');
+  assert.equal(body.value, 850000);
+  assert.equal(body.mortgage_balance, 420000);
+  // PostgreSQL returns BIGINT columns as text.
+  const [account] = buildHomeAccounts({ properties: [{ id: 1, ...body, value: '850000', mortgage_balance: '420000' }] });
+  assert.equal(account.balance, 430000);
+});
+
+test('a property without an address or loan saves neither, and a bad loan is refused', async () => {
+  const { body } = await entry({ kind: 'property', name: 'Unit', amount: '600k' });
+  assert.equal(body.address, null);
+  assert.equal(body.mortgage_balance, 0);
+  assert.match((await entry({ kind: 'property', homeLoan: 'lots' })).error, /^Home loan owing needs to be a number/);
+  assert.match((await entry({ kind: 'property', homeLoan: '-5' })).error, /^Home loan owing can’t be a minus amount/);
+});
