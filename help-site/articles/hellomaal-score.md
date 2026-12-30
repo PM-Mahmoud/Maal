@@ -15,15 +15,15 @@ A credit score is worked out by a credit reporting body from your borrowing hist
 
 Each part is scored from 0 to 100, then combined by weight.
 
-- **Liquidity (30%).** How many months of expenses you could cover. One month scores 45, three months 80 and six months 100. Once you have about three months of transactions, a third of this part is how much of the money coming in gets spent.
-- **Debt-to-income (20%).** Your debts, and all your repayments, compared with your income. Card balances you carry from month to month count for more. Your home loan counts through its repayments, not its size. HECS-HELP counts the same way: your yearly compulsory repayment is included here, and the balance comes off your net worth.
-- **Super adequacy (20%).** Where your super is heading by 67, in today’s dollars, compared with the ASFA comfortable retirement standard. From 67, your balance is compared with what should be left at your age.
-- **Wealth accumulation (15%).** Your net worth compared with the middle for Australians your age, using Australian Bureau of Statistics figures, and whether it grew over the past year.
-- **Risk protection (15%).** Income protection, life or disability cover, a signed will and an enduring power of attorney. Anything that doesn’t apply to you is left out.
+- **Cash buffer (30%).** Also called liquidity. How many months of expenses you could cover. One month scores 45, three months 80 and six months 100. Once you have about three months of transactions, a third of this part is how much of the money coming in gets spent.
+- **Debts vs income (20%).** Also called debt-to-income. Your debts, and all your repayments, compared with your income. Card balances you carry from month to month count for more. Your home loan counts through its repayments, not its size. HECS-HELP counts the same way: your yearly compulsory repayment is included here, and the balance comes off your net worth.
+- **Super on track (20%).** Also called super adequacy. Where your super is heading by 67, in today’s dollars, compared with the ASFA comfortable retirement standard. From 67, your balance is compared with what should be left at your age.
+- **Net worth for your age (15%).** Also called wealth accumulation. Your net worth compared with the middle for Australians your age, using Australian Bureau of Statistics figures, and whether it grew over the past year.
+- **Safety net (15%).** Also called risk protection. Income protection, life or disability cover, a signed will and an enduring power of attorney. Anything that doesn’t apply to you is left out.
 
 ## If a detail is missing
 
-We don’t guess. A part with missing details is left out, the other parts count for more, and your score says how many parts it’s based on. You need Liquidity, Debt-to-income and at least one other part to see a score. HelloMaal lists what to add.
+We don’t guess. A part with missing details is left out, the other parts count for more, and your score says how many parts it’s based on. You need Cash buffer, Debts vs income and at least one other part to see a score. HelloMaal lists what to add.
 
 ## The two-week limit
 
@@ -39,7 +39,7 @@ With less than two weeks of expenses within reach, your score can’t go above 6
 
 ## The free score and your score in the app
 
-The free score at [hellomaal.com/score]({{SITE}}/score) is an estimate from six answers, and it takes about two minutes. It uses the same formula, but covers three parts: debt-to-income, super and wealth. It can’t see your savings, spending or cover, so your score in the app can be quite different.
+The free score at [hellomaal.com/score]({{SITE}}/score) is an estimate from six answers, and it takes about two minutes. It uses the same formula, but covers three parts: debts, super and net worth. It can’t see your savings, spending or cover, so your score in the app can be quite different.
 
 ## What moves your score
 

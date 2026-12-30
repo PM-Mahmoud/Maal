@@ -192,7 +192,7 @@
       <div class="pp-card sc-pillars">
         <h2 class="pp-h3">Your five parts</h2>
         ${pillars}
-        <p class="pp-small">This is an estimate from ${res.measured} of the 5 parts. We don’t ask about your cash, spending or cover here, so Liquidity and Risk protection are left out instead of guessed. Debt covered by what you own is treated like a home loan and judged on its repayments.</p>
+        <p class="pp-small">This is an estimate from ${res.measured} of the 5 parts. We don’t ask about your cash, spending or cover here, so your cash buffer and safety net are left out instead of guessed. Debt covered by what you own is treated like a home loan and judged on its repayments.</p>
       </div>
       <div class="pp-card sc-next">
         <h2 class="pp-h3">Your next 3 things to understand</h2>

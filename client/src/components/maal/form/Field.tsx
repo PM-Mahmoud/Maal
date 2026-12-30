@@ -1,6 +1,7 @@
 // The one form box for every form in the app (DESIGN.md section 5, Input).
 // The label sits inside the empty box, then shrinks and stays at the top.
 // Number boxes take numbers only and say so when something else is typed.
+import { Why } from "../MoreText";
 import {
   useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
   type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
@@ -16,6 +17,9 @@ const WARN_MS = 4000;
 export type FieldProps = {
   label: string;
   hint?: ReactNode;
+  /** The reasoning behind the hint, folded under it. */
+  why?: ReactNode;
+  whyLabel?: string;
   error?: ReactNode;
   /** An (i) button or tip, at the right of the box. */
   info?: ReactNode;
@@ -37,7 +41,7 @@ function useNumbersOnly() {
 }
 
 /** The box, its label and the line under it. Put one of the controls below inside. */
-export function Field({ label, hint, error, info, id, className, prefix, trailing, area, bare, children }: FieldProps & {
+export function Field({ label, hint, why, whyLabel, error, info, id, className, prefix, trailing, area, bare, children }: FieldProps & {
   prefix?: ReactNode; trailing?: ReactNode; area?: boolean;
   /** For tables and rows that name the box themselves: no label, 44px high. */
   bare?: boolean; children: ReactNode;
@@ -59,6 +63,7 @@ export function Field({ label, hint, error, info, id, className, prefix, trailin
       </div>
       {numbersOnly ? <p id={note} className="mf-err" role="alert">Numbers only</p>
         : error ? <p id={note} className="mf-err" role="alert">{error}</p>
+        : hint && why ? <div className="mf-hint"><Why id={note} hint={hint} label={whyLabel}>{why}</Why></div>
         : hint ? <p id={note} className="mf-hint">{hint}</p> : null}
     </div>
   );
@@ -120,7 +125,7 @@ export function Area({ value, onChange, placeholder = " ", ...rest }: Omit<Texta
 
 // ── The five boxes forms use ────────────────────────────────────────────────
 
-const split = <T extends FieldProps>({ label, hint, error, info, id, className, ...rest }: T) => ({ box: { label, hint, error, info, id, className }, rest });
+const split = <T extends FieldProps>({ label, hint, why, whyLabel, error, info, id, className, ...rest }: T) => ({ box: { label, hint, why, whyLabel, error, info, id, className }, rest });
 
 export function TextField(props: FieldProps & Parameters<typeof Input>[0]) {
   const { box, rest } = split(props);

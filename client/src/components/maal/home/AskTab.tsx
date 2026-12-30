@@ -21,13 +21,13 @@ export function scoreSummary(score: MaalScore): string {
   if (!pillars.length) return "";
   pillars.sort((a, b) => Number(b.score) - Number(a.score));
   const best = pillars[0];
-  const start = `Your strongest area is ${best.label.toLowerCase()}, at ${Math.round(Number(best.score))} out of 100.`;
+  const start = `Strongest: ${best.label}, ${Math.round(Number(best.score))} out of 100.`;
   if (score.capped) return `${start} Your score is held at ${Math.round(score.score)} until you have two weeks of expenses within reach.`;
   // The parts worth the most points, not just the lowest ones.
   const low = pillars.filter((p) => p.key !== best.key && p.lift).sort((a, b) => Number(b.lift) - Number(a.lift)).slice(0, 2);
-  const lows = low.map((p) => p.label.toLowerCase());
+  const lows = low.map((p) => p.label);
   const tail = lows.length === 2 ? `${lows[0]} and ${lows[1]}` : lows[0];
-  return `${start}${tail ? ` Improving ${tail} would lift your score the most.` : ""}`;
+  return `${start}${tail ? ` Most room to grow: ${tail}.` : ""}`;
 }
 
 function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean }) {
@@ -41,7 +41,7 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
           </Popover.Trigger>
           <Popover.Portal>
             <Popover.Content align="end" sideOffset={8} className="mh mh-menu hp-info">
-              <p>One score out of 100 across five parts: liquidity 30%, debt-to-income 20%, super adequacy 20%, wealth accumulation 15% and risk protection 15%.</p>
+              <p>One score out of 100 across five parts: cash buffer 30%, debts vs income 20%, super on track 20%, net worth for your age 15% and safety net 15%.</p>
               <p>A part with missing details is left out, not guessed. It’s for education only.</p>
             </Popover.Content>
           </Popover.Portal>

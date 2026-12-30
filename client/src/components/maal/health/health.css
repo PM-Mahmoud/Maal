@@ -193,6 +193,7 @@
 .fh-empty { display: flex; align-items: center; gap: 8px; }
 .fh-empty > svg { flex: none; width: 20px; height: 20px; color: var(--mh-muted); }
 
+.fh-term { margin: 0; }
 .fh-iconhead { display: flex; align-items: center; gap: 8px; }
 
 /* Locked */

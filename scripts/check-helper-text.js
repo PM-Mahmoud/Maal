@@ -20,14 +20,12 @@ const BUDGET = {
   'components/maal/briefs/MarketBriefStory.tsx': 1,
   'components/maal/checkout/CheckoutPage.tsx': 2,
   'components/maal/equity/AddEquityDialog.tsx': 3,
-  'components/maal/equity/EditCompanyDialog.tsx': 1,
   'components/maal/equity/EquityOverview.tsx': 1,
   'components/maal/estate/builder/steps-a.tsx': 2,
   'components/maal/forecast/EventForms.tsx': 1,
   'components/maal/forecast/Wizard.tsx': 1,
   'components/maal/goals/GoalsPage.tsx': 1,
   'components/maal/goals/actions.tsx': 1,
-  'components/maal/health/HealthPage.tsx': 3,
   'components/maal/health/StepPanel.tsx': 2,
   'components/maal/invest/PortfolioCard.tsx': 1,
   'components/maal/market-watch/EarningsCard.tsx': 1,
@@ -45,7 +43,7 @@ const BUDGET = {
   'components/maal/spending/reports/ReportsPage.tsx': 1,
   'components/maal/spending/transactions/SecondaryViews.tsx': 1,
   'components/maal/spending/transactions/TransactionsPage.tsx': 2,
-  'components/maal/zakat/ZakatPage.tsx': 7,
+  'components/maal/zakat/ZakatPage.tsx': 2,
   'routes/index.tsx': 3,
 };
 

@@ -200,7 +200,6 @@ export function Tip({ text }: { text: string }) {
 function CompanyStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) => void }) {
   return (
     <>
-      <p className="eq-lead">Add the company details so HelloMaal can chart your vesting, value your grants and estimate tax.</p>
       <TextField label="Company name" value={draft.name} onChange={(name) => set({ name })} placeholder="e.g. Kestrel Robotics" maxLength={80} autoFocus />
       <NumberField label="Market value per share" dollars decimals={4} info={<Tip text="The value used for tax. For listed companies it's usually the share price; private companies often get a valuation each year." />} value={draft.market_value} onChange={(market_value) => set({ market_value })} />
       <NumberField label="Latest share price" dollars decimals={4} info={<Tip text="The most recent price per share: the ASX price, or the price in the company's latest funding round or share sale." />} value={draft.latest_share_price} onChange={(latest_share_price) => set({ latest_share_price })} />
@@ -212,7 +211,7 @@ function CompanyStep({ draft, set }: { draft: Draft; set: (p: Partial<Draft>) =>
 function GrantTypeStep({ value, onChange }: { value: GrantType; onChange: (v: GrantType) => void }) {
   return (
     <fieldset className="eq-fieldset">
-      <legend className="eq-lead">What kind of grant is it? Adding it lets HelloMaal chart your vesting and estimate what it's worth.</legend>
+      <legend className="eq-lead">What kind of grant is it?</legend>
       {GRANT_TYPES.map((g) => (
         <Radio key={g.key} name="gtype" card checked={value === g.key} onChange={() => onChange(g.key)}>
           <span className="eq-gt-title">{g.label} <span className="eq-tag" style={tagStyle(g.key)}>{g.tag}</span></span>
