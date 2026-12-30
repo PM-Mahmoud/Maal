@@ -12,7 +12,7 @@ const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
 const marketdata = require('./marketdata');
 const grounding = require('./grounding');
 const marketNews = require('./market-news');
-const { asxListing, asxOnly } = require('../lib/listings');
+const { asxListing, marketMeant } = require('../lib/listings');
 const financialdatasets = require('./financialdatasets');
 const quant = require('../lib/quant');
 const researchDb = require('../db/research');
@@ -237,12 +237,16 @@ async function gather(question, tickers) {
 
   // Depth: price series (Financial Datasets) for the quant phase + fundamentals.
   // US listings only: its CSL is Carlisle, not the ASX's CSL.
-  const asx = tickers.filter((t) => asxOnly(t, question));
+  const meant = (m) => tickers.filter((t) => marketMeant(t, question) === m);
+  const [asx, us, unclear] = [meant('ASX'), meant('US'), meant(null)];
+  if (unclear.length) {
+    contextChunks.push(`${unclear.map((t) => `${t} is ${asxListing(`${t}.AX`).name} on the ASX and may be a different company in the US`).join('; ')}. Say which one you mean, and give no figures for it beyond the sources.`);
+  }
   if (asx.length) {
     contextChunks.push(`Listed on the ASX: ${asx.map((t) => `${asxListing(`${t}.AX`)?.name || t} (ASX:${t})`).join(', ')}. No price history or fundamentals are available for ASX listings, so give no figures for them beyond the sources.`);
   }
   if (financialdatasets.hasFinancialDatasets()) {
-    for (const t of tickers.filter((x) => !asx.includes(x))) {
+    for (const t of us) {
       try {
         const closes = await financialdatasets.getCloseSeries(t, { days: 400 });
         if (closes.length >= 3) seriesBySymbol[t] = closes;

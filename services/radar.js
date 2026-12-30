@@ -7,7 +7,7 @@ const { safeError } = require('../lib/safe-log');
 const advisor = require('./advisor');
 const marketdata = require('./marketdata');
 const grounding = require('./grounding');
-const { marketOf, asxOnly } = require('../lib/listings');
+const { marketOf, marketMeant } = require('../lib/listings');
 const radarDb = require('../db/radar');
 const { isRadarDue } = require('../lib/radar-logic');
 const { findUserById } = require('../db/users');
@@ -34,8 +34,10 @@ async function evaluateRadar(radar, user, profile) {
   // Quotes for any tickers on the radar
   const symbols = (radar.symbols && radar.symbols.length) ? radar.symbols : extractSymbols(radar.prompt);
   if (symbols.length && marketdata.hasMarketData()) {
-    // An ASX ticker is asked for as one: the US company with the same letters is a different share.
-    const listed = symbols.map((s) => (marketOf(s) === 'US' && asxOnly(s, radar.prompt) ? `${s}.AX` : s));
+    // An ASX ticker is asked for as one, and one that could be either company gets
+    // no price: an alert on the wrong company's price is worse than none.
+    const meant = (s) => (marketOf(s) === 'US' ? marketMeant(s, radar.prompt) : 'as typed');
+    const listed = symbols.filter((s) => meant(s)).map((s) => (meant(s) === 'ASX' ? `${s}.AX` : s));
     const quotes = await marketdata.getQuotes(listed);
     if (quotes.length) {
       dataChunks.push('Live quotes:\n' + quotes.map((q) =>
@@ -43,8 +45,8 @@ async function evaluateRadar(radar, user, profile) {
     }
     // Company news for the first symbol
     try {
-      const news = await marketdata.getCompanyNews(listed[0], 3);
-      if (news.length) dataChunks.push(`Recent ${symbols[0]} news:\n` + news.map((n) => `- ${n.headline}`).join('\n'));
+      const news = listed.length ? await marketdata.getCompanyNews(listed[0], 3) : [];
+      if (news.length) dataChunks.push(`Recent ${listed[0]} news:\n` + news.map((n) => `- ${n.headline}`).join('\n'));
     } catch (e) { /* ignore */ }
   }
 

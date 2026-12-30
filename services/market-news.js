@@ -6,7 +6,7 @@
 // member and cached. Empty without a key, never throws.
 
 const grounding = require('./grounding');
-const { asxListing } = require('../lib/listings');
+const { asxListing, shortName } = require('../lib/listings');
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -41,13 +41,19 @@ function takeTurns({ AU = [], US = [] }) {
   return out;
 }
 
+// Names that are also everyday words, other companies or abbreviations: these
+// count only in a story that mentions the ASX.
+const COMMON_NAMES = new Set(['GPT', 'CAR', 'XYZ', 'SEK', 'STO', 'ORG', 'BPT', 'VEA', 'ALQ', 'APA', 'AMP', 'ASX', 'CGF', 'EDV', 'RGN', 'ARF', 'BOE', 'ORI']);
+
 /** The story has to name the company: its ticker, or its name without "Group" and the like. */
 function mentions(listing, { title, snippet }) {
   const ticker = listing.symbol.replace(/\.AX$/, '');
-  const name = listing.name.replace(/ (Group|Holdings|Energy|Resources|of Australia)$/i, '');
   const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const text = `${title || ''} ${snippet || ''}`;
-  return new RegExp(`\\b${esc(name)}\\b`, 'i').test(text) || new RegExp(`\\b(ASX:\\s?${esc(ticker)}|${esc(ticker)}\\.AX)\\b`, 'i').test(text);
+  if (new RegExp(`\\b(ASX:\\s?${esc(ticker)}|${esc(ticker)}\\.AX)\\b`, 'i').test(text)) return true;
+  const common = COMMON_NAMES.has(ticker);
+  const named = new RegExp(`\\b${esc(common ? listing.name : shortName(listing.name))}\\b`).test(text);
+  return named && (!common || (ticker !== 'ASX' && /\bASX\b/.test(text)));
 }
 
 /** News for a listing in the ASX directory → [{ headline, source, url, datetime }]. */
@@ -60,4 +66,4 @@ async function getAsxCompanyNews(symbol) {
       .map((n) => ({ headline: n.title, source: n.source, url: n.url, datetime: n.datePublished })));
 }
 
-module.exports = { getHeadlines, takeTurns, mentions, getAsxCompanyNews, _clearForTests: () => cache.clear() };
+module.exports = { recent, getHeadlines, takeTurns, mentions, getAsxCompanyNews, _clearForTests: () => cache.clear() };

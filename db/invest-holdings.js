@@ -122,7 +122,8 @@ function createInvestDb(pool = require('./pool')) {
            (investment_id, user_id, symbol, account_name, unit_cost, purchase_date, last_price)
          VALUES ($2, $1, $3, $4, $5, $6, $7)
          ON CONFLICT (investment_id) DO UPDATE
-           SET symbol = EXCLUDED.symbol, account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
+           SET exchange = CASE WHEN invest_manual_holdings.symbol = EXCLUDED.symbol THEN invest_manual_holdings.exchange END,
+               symbol = EXCLUDED.symbol, account_name = EXCLUDED.account_name, unit_cost = EXCLUDED.unit_cost,
                purchase_date = EXCLUDED.purchase_date, last_price = EXCLUDED.last_price, updated_at = NOW()
          WHERE invest_manual_holdings.user_id = $1`,
         [userId, id, h.symbol, h.account_name, h.unit_cost, h.purchase_date, figures.price || null]

@@ -97,7 +97,7 @@ async function getNews() {
     title: n.headline, snippet: n.summary, url: n.url, source: n.source, datePublished: n.datetime,
   }));
   // Australian and US headlines take turns at the front, so any cut-off list keeps both.
-  const economy = [...rba, ...calendar].map((n) => ({ ...n, market: 'AU' }));
+  const economy = [...rba, ...calendar].map((n) => ({ ...n, market: marketNews.recent(7)(n) ? 'AU' : null }));
   return dedupeNews([...marketNews.takeTurns(headlines), ...economy, ...finnhub].filter((n) => n && n.title)).slice(0, 20);
 }
 

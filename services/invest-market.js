@@ -49,11 +49,13 @@ function quotable(symbol, kind) {
 
 /** US dollars per A$1 (daily reference rate), cached an hour; null when unavailable. */
 function audUsdRate() {
+  const { getAudUsd } = require('./market-brief');
   return cached('audusd', 60 * 60 * 1000, async () => {
-    const fx = await require('./market-brief').getAudUsd();
-    if (!fx) throw new Error('no exchange rate');
-    return fx.rate;
-  }).catch(() => null);
+    const fx = await getAudUsd().catch(() => null);
+    // A failure is kept for a minute, so a slow source isn't asked again by every request.
+    if (!fx) cache.get('audusd').exp = Date.now() + 60 * 1000;
+    return fx ? fx.rate : null;
+  });
 }
 
 /** { SYMBOL: { price, percent, change, currency, price_aud } } for the given holdings. */
@@ -61,12 +63,13 @@ async function getQuotesFor(items) {
   const out = {};
   if (!marketdata.hasMarketData()) return out;
   const wanted = [...new Map((items || []).filter((i) => quotable(i.symbol, i.kind)).map((i) => [i.symbol, i])).keys()].slice(0, 40);
+  const rate = wanted.some((s) => listingCurrency(s) === 'USD') ? await audUsdRate() : null;
   for (const sym of wanted) {
     try {
       const q = await marketdata.getQuote(sym);
       if (!q) continue;
       const currency = listingCurrency(sym);
-      const priceAud = currency === 'AUD' ? q.price : usdToAud(q.price, await audUsdRate());
+      const priceAud = currency === 'AUD' ? q.price : usdToAud(q.price, rate);
       out[sym] = { price: q.price, percent: q.percent, change: q.change, currency, price_aud: priceAud };
     } catch (_) { /* skip one */ }
   }

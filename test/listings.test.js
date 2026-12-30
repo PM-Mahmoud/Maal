@@ -41,13 +41,13 @@ test('the same letters on two markets are two companies unless dual listed', () 
   assert.deepEqual(day.items.map((i) => [i.symbol, i.mine]), [['RIO', true], ['CSL', false]]);
 });
 
-test('research reads an ASX ticker as the ASX company', () => {
-  assert.equal(L.asxOnly('CSL', 'How is CSL going?'), true);
-  assert.equal(L.asxOnly('CSL', 'How is NYSE:CSL going?'), false);
-  assert.equal(L.asxOnly('BHP', 'How is BHP going?'), false);
-  assert.equal(L.asxOnly('BHP', 'How is ASX:BHP going?'), true);
-  assert.equal(L.asxOnly('AAPL', 'How is AAPL going?'), false);
-  assert.equal(L.asxOnly('CSL(', 'CSL('), false);
+test('a ticker in a question is only priced when it is clear which company it is', () => {
+  const m = (t, q) => L.marketMeant(t, q);
+  assert.deepEqual([
+    m('CSL', 'How is CSL going?'), m('ALL', 'Is Allstate (ALL) fairly valued?'), m('ALL', 'Tell me if ALL drops below US$190'), m('CSL', 'How is NYSE:CSL going?'),
+    m('CBA', 'Is Commonwealth Bank (CBA) expensive?'), m('WOW', 'How is WOW doing on the ASX?'), m('BHP', 'How is BHP going?'), m('BHP', 'How is ASX:BHP going?'), m('AAPL', 'How is AAPL going on the ASX?'),
+  ], [null, null, 'US', 'US', 'ASX', 'ASX', 'US', 'ASX', 'US']);
+  assert.equal(m('CSL(', 'CSL('), 'US', 'odd characters are not a pattern');
 });
 
 test('US market hours and holidays match the NYSE calendar', () => {
@@ -61,11 +61,14 @@ test('US market hours and holidays match the NYSE calendar', () => {
 });
 
 test('a US holding is valued in AUD only when it was picked as a US listing', () => {
-  const row = (o) => ({ id: 1, kind: 'stock', units: '10', value: '1000', cost_basis: '900', currency: 'AUD', source: 'manual', ...o });
+  const row = (o) => ({ id: 1, manual_symbol: o.manual_exchange ? o.ticker : null, kind: 'stock', units: '10', value: '1000', cost_basis: '900', currency: 'AUD', source: 'manual', ...o });
   const usd = { price: 65, percent: 2, currency: 'USD', price_aud: 100.5 };
   const one = (r, symbol) => H.buildHoldings([row(r)], { quotes: { [symbol]: usd }, live: true })[0];
   const apple = one({ ticker: 'AAPL', manual_exchange: 'US' }, 'AAPL');
   assert.deepEqual([apple.value, apple.price, apple.live, apple.day_change_pct], [1005, 100.5, true, 2]);
+  // Picked as Apple, then the ticker was changed on Accounts: the US tag was for Apple.
+  const changed = one({ ticker: 'CSL', manual_symbol: 'AAPL', manual_exchange: 'US' }, 'CSL');
+  assert.deepEqual([changed.value, changed.live, changed.day_change_pct], [1000, false, null]);
   const typed = one({ ticker: 'AAPL' }, 'AAPL');
   assert.deepEqual([typed.value, typed.live, typed.day_change_pct], [1000, false, 2]);
   // 'BHP' typed by hand may be the ASX share, which is half a US one.
@@ -104,4 +107,22 @@ test('company news for an ASX listing names the company', async () => {
   grounding.searchNews = async () => [story('Woolworths lifts sales'), story('Coles opens stores'), story('Shares in ASX:WOW rise')];
   assert.deepEqual((await marketNews.getAsxCompanyNews('WOW.AX')).map((n) => n.headline), ['Woolworths lifts sales', 'Shares in ASX:WOW rise']);
   assert.deepEqual(await marketNews.getAsxCompanyNews('ZZZ.AX'), []);
+  const says = (symbol, title) => marketNews.mentions(L.asxListing(symbol), { title });
+  assert.deepEqual([says('GPT.AX', 'OpenAI launches GPT-6'), says('XYZ.AX', 'Senators Block tax bill'), says('SEK.AX', 'Miners seek approval'), says('STO.AX', 'Santos beat Palmeiras')], [false, false, false, false]);
+  assert.deepEqual([says('STO.AX', 'Santos leads the ASX higher'), says('GPT.AX', 'GPT Group lifts ASX property shares')], [true, true]);
+});
+
+test('a failed exchange rate is asked for once, not per holding', async () => {
+  process.env.FINNHUB_API_KEY = 'test';
+  let fx = 0;
+  global.fetch = async (url) => {
+    if (/frankfurter/.test(url)) { fx++; throw new Error('down'); }
+    return { ok: true, status: 200, json: async () => ({ c: 10, d: 1, dp: 11, h: 1, l: 1, pc: 9 }) };
+  };
+  const { getQuotesFor } = require('../services/invest-market');
+  const items = ['AAA', 'BBB', 'CCC', 'DDD'].map((symbol) => ({ symbol, kind: 'stock' }));
+  const q = await getQuotesFor(items);
+  await getQuotesFor(items);
+  assert.equal(q.AAA.price_aud, null);
+  assert.equal(fx, 2, 'one try at each of the two addresses');
 });

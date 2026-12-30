@@ -22,7 +22,7 @@ const express = require('express');
 const { safeError } = require('../lib/safe-log');
 const mw = require('../lib/market-watch');
 const sources = require('../lib/market-watch-sources');
-const { canonical, marketOf } = require('../lib/listings');
+const { canonical, marketOf, sameCompany } = require('../lib/listings');
 
 // US-listed SPDR sector ETFs, one per GICS sector (S&P 500 sectors). The free
 // data tier cannot quote ASX sector indices; labelled as proxies in the UI.
@@ -276,18 +276,18 @@ function createMarketWatchRouter() {
         sources.getMetrics(symbol),
         newsLoad.catch(() => []),
         // A full pair such as BINANCE:BTCUSDT can't be mistaken for a fund, so its coin rows count.
-        db().listPositionRows(userId, mw.positionTickers(symbol), { crypto: symbol.includes(':') ? null : false }).catch(() => []),
+        db().listPositionRows(userId, mw.positionTickers(symbol), { crypto: symbol.includes(':') ? null : false, asx: marketOf(symbol) === 'ASX' && sameCompany(symbol).length === 1 }).catch(() => []),
         db().listWatchlist(userId).catch(() => []),
       ]);
       res.json({
-        symbol,
+        symbol: typed,
         available: !!(profile || quote),
         profile,
         quote,
         metrics,
         news: (news || []).slice(0, 6).map(({ headline, source, url, datetime }) => ({ headline, source, url, datetime })),
         position: mw.positionSummary(positionRows),
-        watchlisted: saved.some((r) => r.symbol === symbol),
+        watchlisted: saved.some((r) => canonical(r.symbol) === symbol),
       });
     } catch (e) {
       console.error('[market-watch] holding failed:', safeError(e));
