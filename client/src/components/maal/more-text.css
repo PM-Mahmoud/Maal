@@ -23,7 +23,7 @@
 .mh-explain > summary svg { width: 15px; height: 15px; }
 .mh-explain > div { max-width: 68ch; padding-bottom: 4px; }
 .mh-explain p { margin: 0 0 4px; }
-.mf-hint .mh-why, .mf-hint .mh-why > summary { font-size: inherit; font-weight: 400; }
+.mh-why > summary { font-weight: 400; }
 .mf-hint .mh-why > summary { min-height: 24px; }
 .mh-why-label { white-space: nowrap; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; }
 @media print { .mh-explain > div { display: block; } }

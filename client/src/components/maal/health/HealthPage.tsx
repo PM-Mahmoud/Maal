@@ -188,7 +188,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
     <PreviousNote data={data} />
     <section className="mh-card fh-pad fh-notyet" aria-labelledby="fh-notyet-h">
       <h2 id="fh-notyet-h" className="fh-serif">A few details and your score is ready</h2>
-      <p className="fh-muted">You need Cash buffer, Debts vs income and one more part.</p>
+      <p className="fh-muted">You need the first two and one more.</p>
       <ul className="fh-parts">
         {data.parts.map((p) => {
           const Icon = PART_ICONS[p.key] ?? Gauge;
@@ -590,9 +590,10 @@ function PartDetail({ part, steps, onHow, onOpen, actions, onEdit }: {
   return (
     <section className="mh-card fh-pad fh-detail" aria-labelledby="fh-detail-h">
       <div className="fh-card-top">
-        <h2 className="fh-h3 fh-iconhead fh-grow" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><Icon aria-hidden /></span>{part.label}{PART_TERMS[part.key] && <small className="fh-term">Also called {PART_TERMS[part.key]}</small>}</h2>
+        <h2 className="fh-h3 fh-iconhead fh-grow" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><Icon aria-hidden /></span>{part.label}</h2>
         <button type="button" className="fh-info" aria-label="How your HelloMaal Score works" onClick={onHow}><Info aria-hidden /></button>
       </div>
+      {PART_TERMS[part.key] && <p className="fh-fine fh-term">Also called {PART_TERMS[part.key]}</p>}
       <p className="fh-big"><span className="fh-num-xl">{part.score ?? "–"}</span><span className="fh-of">{part.score === null ? "Not in your score yet" : `out of 100 · ${Math.round(part.weight * 100)}% of your score`}</span></p>
       <p className="fh-ptext">{maskMoney(part.summary)}{part.lift ? ` This part can add up to ${part.lift} more ${part.lift === 1 ? "point" : "points"}.` : ""}</p>
       <h3 className="fh-label fh-mt">{part.key === "protection" ? "Your answers" : "Your figures"}</h3>

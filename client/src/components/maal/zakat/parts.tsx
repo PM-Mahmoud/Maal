@@ -1,4 +1,5 @@
 import * as Form from "../form/Field";
+import { Why } from "../MoreText";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -36,15 +37,15 @@ export function Field({ suffix, prefix, money = true, ...rest }: Omit<Parameters
 }
 
 /** Two side-by-side choice tiles (Weight/Value, Silver/Gold, Lunar/Gregorian). */
-export function Choice<T extends string>({ label, value, onChange, options, info, hint }: {
-  label: string; value: T; onChange: (v: T) => void; info?: ReactNode; hint?: ReactNode;
+export function Choice<T extends string>({ label, value, onChange, options, info, hint, why }: {
+  label: string; value: T; onChange: (v: T) => void; info?: ReactNode; hint?: string; why?: ReactNode;
   options: { value: T; label: string; meta?: string; badge?: string }[];
 }) {
   const lid = useId();
   return (
     <div className="zk-field">
       <div className="zk-label-row"><span id={lid} className="zk-label">{label}</span>{info}</div>
-      <div className="zk-choice" role="radiogroup" aria-labelledby={lid}>
+      <div className="zk-choice" role="radiogroup" aria-labelledby={lid} aria-describedby={hint ? `${lid}-hint` : undefined}>
         {options.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className="zk-choice-btn"
             onClick={() => onChange(o.value)}>
@@ -56,7 +57,7 @@ export function Choice<T extends string>({ label, value, onChange, options, info
           </button>
         ))}
       </div>
-      {hint && <div className="mf-hint">{hint}</div>}
+      {hint && <div className="mf-hint"><Why id={`${lid}-hint`} hint={hint}>{why}</Why></div>}
     </div>
   );
 }

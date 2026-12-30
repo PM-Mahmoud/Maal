@@ -24,10 +24,10 @@ export function MoreText({ lead, children, className = "" }: { lead: ReactNode; 
 }
 
 /** A hint of a few words with the reasoning one tap away: "Jewellery you wear often is optional. Why?" */
-export function Why({ hint, label = "Why?", children }: { hint: ReactNode; label?: string; children: ReactNode }) {
+export function Why({ hint, label = "Why?", id, children }: { hint: ReactNode; label?: string; id?: string; children: ReactNode }) {
   return (
     <details className="mh-explain mh-why">
-      <summary><span>{hint} <span className="mh-why-label">{label}</span></span></summary>
+      <summary><span><span id={id}>{hint}</span> <span className="mh-why-label">{label}</span></span></summary>
       <div>{children}</div>
     </details>
   );
