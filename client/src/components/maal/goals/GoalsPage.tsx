@@ -123,7 +123,6 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
   } else if (all.length === 0) {
     body = (
       <>
-        <div className="gl-head">{headActions}</div>
         <EmptyState suggestions={goalSuggestions([], { monthlyExpenses: data.monthlyExpenses, debts: (data.ctx?.accounts ?? []).filter((a) => a.kind === "debt").map((a) => ({ name: a.name, balance: a.balance })) })}
           onNew={() => actions.openNew()} onSuggestion={onSuggestion} />
         <section aria-labelledby="gl-sources-h"><h2 id="gl-sources-h" className="mh-title">Where goals come from</h2><SourceTiles data={data} goals={[]} empty /></section>

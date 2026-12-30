@@ -70,7 +70,7 @@ type Tab = "overview" | "transactions" | "budget" | "recurring" | "categories" |
 const LOCKED: Record<Tab, { title: ReactNode; text: string }> = {
   overview: { title: <><em>Track</em> your spending</>, text: "See where your money goes." },
   transactions: { title: <>See <em>every</em> transaction</>, text: "All your accounts in one list, sorted for you." },
-  budget: { title: <>Set a <em>budget</em> that fits</>, text: "Set a monthly limit. See what’s left." },
+  budget: { title: <>Set a <em>budget</em> that fits</>, text: "Add your transactions first, then set a monthly limit." },
   recurring: { title: <>Never <em>miss</em> a bill</>, text: "See which bills are coming up." },
   categories: { title: <>Your spending, <em>sorted</em></>, text: "Choose what counts towards your spending." },
   reports: { title: <>Reports that <em>explain</em> your money</>, text: "Money in and out, over any period." },

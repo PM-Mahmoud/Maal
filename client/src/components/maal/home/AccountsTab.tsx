@@ -160,7 +160,7 @@ function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
           ))}
         </div>
         <p className="sp-hero-note">
-          {canConnectBank ? "Connecting a bank is read-only. HelloMaal can’t move your money." : "Add accounts by hand or upload a statement. Bank connections are coming soon."}
+          {canConnectBank ? "Connect a bank or add accounts by hand. HelloMaal can’t move your money." : "Add accounts by hand for now. HelloMaal can’t move your money."}
         </p>
       </section>
     </div>

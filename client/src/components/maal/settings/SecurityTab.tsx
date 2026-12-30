@@ -153,7 +153,7 @@ function TwoStepCard({ status, onChanged }: { status: TwoFactorStatus | null; on
       <p className="st-lede" style={{ margin: 0 }}>
         {needsPassword
           ? "Set a password first. The code we email is a second step after it."
-          : "We’ll email a 6-digit code each time. Changing this signs you out on your other devices."}
+          : "A 6-digit code, on top of your password or Google. Changing this signs you out on your other devices."}
       </p>
       {status && dialog && (
         <TwoStepDialog mode={dialog} status={status}
@@ -255,7 +255,7 @@ function IphoneCard() {
 
   return (
     <Card label="iPhone app" labelId="st-iphone">
-      <p className="st-lede">Changing your password or two-step verification signs them all out.</p>
+      <p className="st-lede">Changing your password or two-step verification signs out all your iPhones.</p>
       {error && <p className="st-err" role="alert">{error}</p>}
       {!error && devices.length === 0 && <p className="st-note">No iPhones are signed in.</p>}
       {devices.map((d) => (

@@ -166,7 +166,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
   const unassigned = data.savings - otherPlanned;
   const monthlyHint = !data.budgetSet
     ? "Set a budget in Spending to plan from a savings target."
-    : `${need && date ? `Needed to reach ${aud(targetNum)} by ${monthYear(date)}: ${aud(need)} a month. ` : ""}${aud(Math.max(0, unassigned))} of your ${aud(data.savings)} savings target is free.`;
+    : `${need && date ? `Needed to reach ${aud(targetNum)} by ${monthYear(date)}: ${aud(need)} a month. ` : ""}${aud(Math.max(0, unassigned))} of your ${aud(data.savings)} savings target is unassigned.`;
 
   const todayIso = [data.today.getFullYear(), data.today.getMonth() + 1, data.today.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
   const errors = {
@@ -270,7 +270,7 @@ export function GoalWizard({ mode, data, onClose, onSaved, onDelete }: {
             accountChoices.length ? undefined : kind === "debt" ? "Add a debt in Accounts first." : "Add a bank account in Accounts first.")}
           {kind !== "debt" && option("category", Tag, "A spending category", "Count transfers you tag to a category, like Emergency fund.",
             <>
-              <Field label="Category" trailing={<ChevronDown />} hint="Tag transfers to it in Transactions, or make a rule.">
+              <Field label="Category" trailing={<ChevronDown />} hint={category === NEW_CATEGORY ? "We’ll add it to your Categories. Tag transfers to it in Transactions." : "Tag transfers to it in Transactions, or make a rule."}>
                 <Select value={category} onChange={setCategory}>
                     <option value={NEW_CATEGORY}>New category</option>
                     {data.categories.filter((c) => c.kind === "expense").map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}

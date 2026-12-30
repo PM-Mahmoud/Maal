@@ -14,6 +14,9 @@ test('long helper text is found in elements and in props', () => {
   assert.deepEqual(longLines(`<p className="st-note">${long}</p>`), [long]);
   assert.deepEqual(longLines(`<p className="hp-small hp-muted m-0" style={{ margin: 0 }}>${long}</p>`), [long]);
   assert.deepEqual(longLines(`<Field label="Price" hint="${long}" />`), [long]);
+  assert.deepEqual(longLines(`<Field hint={ready ? "Short." : "${long}"} />`), [long]);
+  assert.deepEqual(longLines(`<p className="st-note">{ready ? "Short." : "${long}"}</p>`), [long]);
+  assert.deepEqual(longLines(`<p onClick={() => go()} className={\`st-note \${tone}\`}>${long}</p>`), [long]);
 });
 
 test('short helper text, other text and code inside braces are left alone', () => {

@@ -19,23 +19,24 @@ const BUDGET = {
   'components/maal/ai/Personalise.tsx': 1,
   'components/maal/briefs/MarketBriefStory.tsx': 1,
   'components/maal/checkout/CheckoutPage.tsx': 2,
+  'components/maal/equity/AddEquityDialog.tsx': 3,
   'components/maal/equity/EditCompanyDialog.tsx': 1,
   'components/maal/equity/EquityOverview.tsx': 1,
-  'components/maal/estate/builder/steps-a.tsx': 1,
-  'components/maal/forecast/CustomiseData.tsx': 1,
-  'components/maal/forecast/EventForms.tsx': 2,
+  'components/maal/estate/builder/steps-a.tsx': 2,
+  'components/maal/forecast/CustomiseData.tsx': 2,
+  'components/maal/forecast/EventForms.tsx': 3,
   'components/maal/forecast/ForecastPage.tsx': 2,
-  'components/maal/forecast/Wizard.tsx': 2,
-  'components/maal/goals/GoalsPage.tsx': 2,
+  'components/maal/forecast/Wizard.tsx': 3,
+  'components/maal/goals/GoalsPage.tsx': 1,
   'components/maal/goals/actions.tsx': 1,
-  'components/maal/health/HealthPage.tsx': 5,
+  'components/maal/health/HealthPage.tsx': 3,
   'components/maal/health/StepPanel.tsx': 2,
   'components/maal/invest/PortfolioCard.tsx': 1,
-  'components/maal/invest/ui.tsx': 1,
   'components/maal/market-watch/EarningsCard.tsx': 1,
+  'components/maal/market-watch/MarketRecapCard.tsx': 1,
   'components/maal/services/IncomeFundPage.tsx': 1,
   'components/maal/settings/MembershipTab.tsx': 1,
-  'components/maal/settings/SecurityTab.tsx': 3,
+  'components/maal/settings/SecurityTab.tsx': 4,
   'components/maal/spending/breakdown/AiBudgetBuilder.tsx': 2,
   'components/maal/spending/breakdown/ManageCategoriesDrawer.tsx': 1,
   'components/maal/spending/budget/BudgetSetup.tsx': 1,
@@ -46,13 +47,12 @@ const BUDGET = {
   'components/maal/spending/reports/ReportsPage.tsx': 1,
   'components/maal/spending/transactions/SecondaryViews.tsx': 1,
   'components/maal/spending/transactions/TransactionsPage.tsx': 2,
-  'components/maal/vault/VaultPage.tsx': 1,
   'components/maal/zakat/ZakatPage.tsx': 7,
   'routes/index.tsx': 3,
 };
 
-const HELPER = /<(\w+)\b[^<>]*className="[^"]*(?:muted|hint|note|sub|lede|help)(?:[\s"][^<>]*)?>([\s\S]*?)<\/\1>/g;
-const PROP = /\b(?:hint|sub|lede|info)(?:=|:\s*)"([^"]+)"/g;
+const HELPER = /<(\w+)\b(?:[^<>]|=>)*className=(?:"|\{`)[^"`]*-(?:muted|hint|note|sub|lede|help)(?=[\s"`])(?:[^<>]|=>)*>([\s\S]*?)<\/\1>/g;
+const PROP = /\b(?:hint|sub|lede|info)(?:=|:\s*)(?=["{])/g;
 
 /** The words a reader sees: tags and {expressions} count as one short word. */
 function plain(text) {
@@ -61,11 +61,29 @@ function plain(text) {
   return out.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Text written as a string inside code, such as {ready ? "One" : "Two"}. */
+function literals(code) {
+  return [...code.matchAll(/"([^"\n]*)"|`([^`]*)`/g)].map((m) => plain((m[1] ?? m[2]).replace(/\$\{/g, '{')));
+}
+
+/** The {…} that starts at `from`, brackets balanced. */
+function braced(source, from) {
+  let depth = 0;
+  for (let i = from; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}') { depth -= 1; if (!depth) return source.slice(from, i + 1); }
+  }
+  return '';
+}
+
 function longLines(source) {
   const found = [];
-  for (const m of source.matchAll(HELPER)) found.push(plain(m[2]));
-  for (const m of source.matchAll(PROP)) found.push(m[1]);
-  return found.filter((t) => t.length > MAX);
+  for (const m of source.matchAll(HELPER)) found.push(plain(m[2]), ...literals(m[2]));
+  for (const m of source.matchAll(PROP)) {
+    const at = m.index + m[0].length;
+    found.push(...literals(source[at] === '{' ? braced(source, at) : source.slice(at, source.indexOf('"', at + 1) + 1)));
+  }
+  return [...new Set(found)].filter((t) => t.length > MAX);
 }
 
 function scan(root) {

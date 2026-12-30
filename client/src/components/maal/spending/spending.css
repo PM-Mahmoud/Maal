@@ -163,7 +163,7 @@ html.dark .sp-switch:not([aria-checked="true"]) { background: #3A4842; }
 .sp-switch:disabled { opacity: .5; cursor: default; }
 .sp-switch:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: 2px; }
 
-/* ---------- Locked (no accounts) hero + benefits ---------- */
+/* ---------- Locked (no accounts) hero ---------- */
 .sp-hero {
   position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center;
   padding: clamp(32px, 5vw, 64px) clamp(16px, 4vw, 48px) clamp(32px, 4vw, 48px); border-radius: var(--mh-radius);
