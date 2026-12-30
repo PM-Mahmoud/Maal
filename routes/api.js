@@ -2841,7 +2841,7 @@ router.all('/v1/:table', async (req, res) => {
 });
 
 // Keep unknown API paths on the same authentication and JSON error contract.
-router.all(['/v1', '/v1/*'], (req, res) => {
+router.all(['/v1', '/v1/{*splat}'], (req, res) => {
   if (!req.session?.userId) return res.status(401).json({ error: 'Not authenticated' });
   return res.status(404).json({ error: 'Not found' });
 });
