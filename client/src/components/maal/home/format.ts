@@ -48,10 +48,6 @@ export function signedWhole(n: number) {
   const v = Number.isFinite(n) ? Math.round(n) : 0;
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${whole.format(Math.abs(v))}`;
 }
-/** Words after a chart change: "this month", "this year" … */
-export function rangePhrase(range: string) {
-  return ({ "1W": "this week", "1M": "this month", "3M": "in 3 months", YTD: "this year", "1Y": "in the past year", ALL: "all time" } as Record<string, string>)[range] ?? "";
-}
 /** "Updated today" / "Updated yesterday" / "Updated 2 Dec". */
 export function updatedLabel(iso?: string | null, now = new Date()) {
   if (!iso) return "";

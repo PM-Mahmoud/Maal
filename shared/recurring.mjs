@@ -332,6 +332,17 @@ export function manualToRecurring(row, today = new Date()) {
 }
 
 /**
+ * A merchant read in two accounts gets a key for each. Where the member already
+ * saved a decision under the merchant's plain key (`former_key`), the account it
+ * was about goes on using that key. `savedKeys` holds every key with a decision.
+ */
+export function keepSavedKeys(detected, savedKeys) {
+  const saved = new Set(savedKeys);
+  return (detected || []).map(({ former_key: former, ...row }) =>
+    (former && saved.has(former) && !saved.has(row.merchant_key) ? { ...row, merchant_key: former } : row));
+}
+
+/**
  * Merge auto-detected recurring rows with the user's manual items and
  * decisions. `rows` are recurring_items DB rows with status:
  *   active    — a manual item (shown; if source_key matches a detected
@@ -346,12 +357,17 @@ export function mergeRecurring(detected, rows, today = new Date()) {
   const confirmed = new Set();
   const replaced = new Set();
   const manual = [];
+  const byKey = new Map((detected || []).filter((d) => d.merchant_key).map((d) => [d.merchant_key, d]));
   for (const r of rows || []) {
     const key = r.source_key || null;
     if (r.status === "dismissed") { if (key) dismissed.add(key); continue; }
     if (r.status === "confirmed") { if (key) confirmed.add(key); continue; }
     if (key) replaced.add(key);
-    manual.push(manualToRecurring(r, today));
+    // An edit changes how the item reads, not which payments it is made of.
+    const from = key ? byKey.get(key) : null;
+    manual.push({ ...manualToRecurring(r, today),
+      ...(from?.loan_repayment && { loan_repayment: true }),
+      ...(from?.account_reference !== undefined && { account_reference: from.account_reference, description: from.description }) });
   }
   const auto = [];
   for (const d of detected || []) {

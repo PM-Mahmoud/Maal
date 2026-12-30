@@ -127,9 +127,10 @@ async function recurring(userId) {
   const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
   const ordinaryRows = await txnDb.withRelationships(userId, rows);
   const { getEffectivePayments } = require('../db/transaction-detail');
-  const detected = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
-  const { mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
+  const found = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
+  const { keepSavedKeys, mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
   const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
+  const detected = keepSavedKeys(found, [...manualRows.map((r) => r.source_key), ...cancelRows.map((r) => r.key)]);
   // Cancelled items leave `recurring` (so they stop counting in upcoming
   // bills) unless a charge came back after the cancel day.
   const { active, cancelled } = applyCancellations(mergeRecurring(detected, manualRows), cancelRows, detected);

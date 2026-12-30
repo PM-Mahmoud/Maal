@@ -65,6 +65,7 @@ export function AddRecurringDialog({ state, items = [], transactions, transactio
     const name = String(t.merchant || t.description || "Recurring payment").trim().slice(0, 80);
     // Already detected under the same name? Save over it rather than adding a duplicate.
     const match = items.find((i) => i.source === "detected" && i.merchant_key
+      && (i.account_reference === undefined || i.account_reference === (t.account_reference || null))
       && (i.description || i.merchant).trim().slice(0, 80).toLowerCase() === name.toLowerCase());
     const frequency: Frequency = match?.cadence ?? "monthly";
     setPicked(t);

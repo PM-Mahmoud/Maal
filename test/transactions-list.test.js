@@ -46,20 +46,20 @@ const ROWS = [
     const names = m.accountNames([
       cash(1, 'Government Benefit', 'bankfeed-a:aaUT09'), cash(2, 'Part-time Worker', 'bankfeed-a:bbUT09'),
       cash(3, 'Everyday', 'bankfeed-a:cc01', 'CommBank'), cash(4, 'Everyday', 'bankfeed-a:dd02', 'NAB'),
-      cash(5, 'Saver', 'bankfeed-a:ee03'), cash(6, 'saver', 'bankfeed-a:ff04'),
+      { ...cash(5, 'Saver', 'bankfeed-a:ee03'), account_ending: '1041' }, { ...cash(6, 'saver', 'bankfeed-a:ff04'), account_ending: '6085' },
       cash(7, 'Wallet', null, null),
     ], [{ id: 9, label: 'Home Loan', institution: 'NAB', account_reference: 'bankfeed-a:gg05' }, { id: 8, label: 'Typed loan' }]);
     const label = (key) => names.get(key)?.label;
     assert.deepStrictEqual([...names.keys()].map(label), ['Government Benefit', 'Part-time Worker', 'Everyday, CommBank', 'Everyday, NAB',
-      'Saver, Sandbox Bank ••ee03', 'saver, Sandbox Bank ••ff04', 'Wallet', 'Home Loan']);
+      'Saver, Sandbox Bank ••1041', 'saver, Sandbox Bank ••6085', 'Wallet', 'Home Loan']);
     assert.strictEqual(names.get('bankfeed-a:aaUT09').fullName, 'Government Benefit, Sandbox Bank');
     assert.strictEqual(names.get('bankfeed-a:cc01').fullName, 'Everyday, CommBank');
     assert.strictEqual(names.get('cash:7').cashAccountId, '7');
     assert.strictEqual(names.get('bankfeed-a:gg05').cashAccountId, undefined, 'a transaction can not be added to a loan');
-    assert.strictEqual(m.accountEnding('bankfeed-a:abcd1234'), '1234');
     const same = m.accountNames([cash(1, 'Cash', null, null), cash(2, 'Cash', null, null), cash(3, 'Saver', 'bankfeed-a:aa09'), cash(4, 'Saver', 'bankfeed-a:bb-aa09')]);
     assert.strictEqual(new Set([...same.values()].map((a) => a.label)).size, 4);
     assert.strictEqual(same.get('cash:2').label, 'Cash 2');
+    assert.strictEqual(same.get('bankfeed-a:bb-aa09').label, 'Saver, Sandbox Bank 2', 'the provider\'s own id is never shown as an account number');
   });
 
   await test('detail flags are read defensively', () => {
@@ -142,6 +142,15 @@ const ROWS = [
     assert.deepStrictEqual(m.summarise([]), { count: 0, from: null, to: null, moneyIn: 0, moneyOut: 0, net: 0 });
     // 0.1 + 0.2 must not drift
     assert.strictEqual(m.summarise([{ amount: 0.1 }, { amount: 0.2 }]).moneyIn, 0.3);
+  });
+
+  await test('moves between own accounts are listed but not money out or in', () => {
+    const moves = [{ amount: -500, relationship_type: 'internal_transfer' }, { amount: 500, relationship_type: 'internal_transfer' }, { amount: -80, relationship_type: 'card_repayment' }];
+    const s = m.summarise([{ amount: -20.5 }, { amount: 100 }, { amount: 5, relationship_type: 'refund' }, ...moves]);
+    assert.deepStrictEqual([s.count, s.moneyOut, s.moneyIn, s.net], [6, -20.5, 105, 84.5]);
+    // A list of nothing but moves would otherwise say $0.
+    const only = m.summarise(moves);
+    assert.deepStrictEqual([only.moneyOut, only.moneyIn], [-580, 500]);
   });
 
   await test('date presets follow the AU financial year', () => {

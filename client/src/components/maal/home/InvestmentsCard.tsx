@@ -4,10 +4,10 @@ import type { LogoAssetKind } from "@/lib/logo-url.mjs";
 import { Link } from "@tanstack/react-router";
 import { TrendingDown, TrendingUp } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
-import { holdingReturn, seriesChange, sliceSeries, type HomeRange } from "../../../../../shared/home-accounts.mjs";
+import { holdingReturn, rangePhrase, seriesChange, sliceSeries, type HomeRange } from "../../../../../shared/home-accounts.mjs";
 import { AreaChart } from "./AreaChart";
 import { AskSparkButton, HomeCard } from "./HomeCard";
-import { aud, audCents, rangePhrase } from "./format";
+import { aud, audCents } from "./format";
 
 const INV_RANGES: HomeRange[] = ["1W", "1M", "3M", "YTD", "1Y"];
 
@@ -64,7 +64,7 @@ export function InvestmentsCard({
               <p className="hp-change m-0" data-tone={change < 0 ? "down" : change > 0 ? "up" : "flat"}>
                 <Trend aria-hidden />
                 <span className="mh-amount">{change >= 0 ? "+" : "−"}{Math.abs(pct).toFixed(1)}%</span>
-                <span>{rangePhrase(range)}</span>
+                <span>{rangePhrase(range, points)}</span>
               </p>
             )}
           </div>
