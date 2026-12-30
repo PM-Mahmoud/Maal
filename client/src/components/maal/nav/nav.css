@@ -13,4 +13,4 @@
 .mn-tab:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
 .mn-tab--more { gap: 4px; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
 .mn-tab--more svg { width: 16px; height: 16px; }
-@media (max-width: 767.98px) { .mn-tab { padding: 0 12px; } .mn-tabs:has(.mn-tab--more) .mn-tab { padding: 0 9px; } }
+@media (max-width: 767.98px) { .mn-tab { padding: 0 12px; } .mn-tabs:has(.mn-tab--more) .mn-tab { padding: 0 8px; } }
