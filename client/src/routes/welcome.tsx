@@ -57,7 +57,7 @@ const HEARD = [
 ] as const;
 
 const SAFETY = [
-  { icon: <Eye size={20} strokeWidth={1.75} />, title: "Read-only access", body: "When bank connections launch, HelloMaal will see balances and transactions. It can’t move money or make payments." },
+  { icon: <Eye size={20} strokeWidth={1.75} />, title: "Read-only access", body: "When bank connections launch, HelloMaal will see balances and transactions. It can’t move your money." },
   { icon: <ShieldCheck size={20} strokeWidth={1.75} />, title: "Through an accredited provider", body: "Your bank will share data only with your consent under Australia’s Consumer Data Right, via an accredited data recipient." },
   { icon: <Unlink size={20} strokeWidth={1.75} />, title: "You stay in control", body: "You’ll be able to remove a connection at any time, and we’ll stop collecting its data." },
 ];
@@ -166,7 +166,7 @@ function Welcome() {
           {step === "goals" && (
             <>
               <h1 className="wc-h1">Welcome to HelloMaal{firstName ? `, ${firstName}` : ""}. Where would you like to start?</h1>
-              <p className="wc-sub">Choose what matters most to you right now. You can pick more than one. HelloMaal AI starts from these when you ask where to begin.</p>
+              <p className="wc-sub">What matters most right now? Pick any.</p>
               <div className="wc-goals" role="group" aria-label="Your goals">
                 {GOALS.map((g) => {
                   const on = goals.includes(g.id);
@@ -191,7 +191,7 @@ function Welcome() {
           {step === "connect" && (
             <>
               <h1 className="wc-h1">See all your money in one place</h1>
-              <p className="wc-sub">Bank connections are coming soon. For now, you can add accounts by hand or import a statement, or skip this step.</p>
+              <p className="wc-sub">Bank connections are coming soon. For now, add accounts by hand or import a statement.</p>
               <ul className="wc-safety">
                 {SAFETY.map((p) => (
                   <li key={p.title}>
@@ -211,7 +211,7 @@ function Welcome() {
           {step === "heard" && (
             <>
               <h1 className="wc-h1 wc-h1-sm">How did you hear about us?</h1>
-              <p className="wc-sub">Choose one. It helps us reach more people like you.</p>
+              <p className="wc-sub">Choose one.</p>
               <div className="wc-chips" role="radiogroup" aria-label="How did you hear about HelloMaal">
                 {HEARD.map(([id, label]) => (
                   <button key={id} type="button" role="radio" aria-checked={heard === id}
@@ -276,7 +276,7 @@ function ReferStep({ onDone }: { onDone: () => void }) {
   return (
     <>
       <h1 className="wc-h1">Invite friends to HelloMaal</h1>
-      <p className="wc-sub">Your link lets friends skip the waitlist. When {needed} of them become members, you get a reward on your next renewal.</p>
+      <p className="wc-sub">Friends skip the waitlist. When {needed} become members, you get a reward on your next renewal.</p>
       <p className="wc-label">How it works</p>
       <ul className="wc-card wc-rows">
         {REFER_STEPS.map((r) => (
@@ -348,7 +348,7 @@ function AllSetStep({ firstName }: { firstName: string }) {
   } else if (trial?.active) {
     const total = trial.daysLeft >= FALLBACK_OFFER.trialDays - 1 ? `${FALLBACK_OFFER.trialDays}-day ` : "";
     heading = `Your ${total}free trial has started${name}.`;
-    body = `Everything in HelloMaal is open to you${ends ? ` until ${ends}` : ` for ${trial.daysLeft} more day${trial.daysLeft === 1 ? "" : "s"}`}. No card needed. You’ll see how many days are left on your Home page.`;
+    body = `Everything in HelloMaal is open to you${ends ? ` until ${ends}` : ` for ${trial.daysLeft} more day${trial.daysLeft === 1 ? "" : "s"}`}. No card needed.`;
   } else if (usage?.paywalled) {
     body = "Your answers are saved. Join HelloMaal to keep using your dashboard.";
   }

@@ -48,7 +48,7 @@ export function MonthlyPlanDialog({ open, goals, savings, budgetSet, focusId, on
 
   return (
     <GlDialog open={open} onOpenChange={(v) => !v && onClose()} eyebrow="MONTHLY PLAN" title="Change monthly amounts"
-      sub={budgetSet ? <>Split your <span className="mh-amount">{aud(savings)}</span> Budget savings target across your goals. This plans your money; it doesn’t move it.</> : "Set a budget in Spending to get a savings target. You can still plan amounts here."}
+      sub={budgetSet ? <>Split your <span className="mh-amount">{aud(savings)}</span> savings target across goals. Nothing moves.</> : "Set a budget in Spending to get a savings target."}
       footer={<>
         <p className="gl-plan-left" data-over={left < 0 ? "" : undefined}>
           {budgetSet ? (left >= 0 ? <><span className="mh-amount">{aud(left)}</span> unassigned</> : <><span className="mh-amount">{aud(-left)}</span> over your savings target</>) : <><span className="mh-amount">{aud(assigned)}</span> a month planned</>}

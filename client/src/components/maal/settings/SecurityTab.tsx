@@ -86,7 +86,7 @@ function PasswordCard({ status }: { status: TwoFactorStatus | null }) {
   return (
     <Card label="Change password" labelId="st-password">
       {google ? (
-        <p className="st-lede" style={{ margin: 0 }}>You log in with Google, so there’s no HelloMaal password to change. Your Google account’s security settings apply.</p>
+        <p className="st-lede" style={{ margin: 0 }}>You log in with Google, so there’s no password to change here.</p>
       ) : (
         <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
           <p className="st-lede">Changing your password signs you out on your other devices.</p>
@@ -127,7 +127,7 @@ function SetPasswordCard() {
   }
   return (
     <Card label="Password" labelId="st-password">
-      <p className="st-lede">You log in with a code we email you, so your account has no password. You can add one with a link we’ll email you.</p>
+      <p className="st-lede">You log in with an emailed code. We can email you a link to add a password.</p>
       {error && <p className="st-err" role="alert" style={{ marginBottom: 12 }}>{error}</p>}
       {sentTo && <p className="st-inline-note" role="status" style={{ margin: "0 0 16px" }}><CircleCheck aria-hidden />We’ve emailed a link to {sentTo}. It works for one hour.</p>}
       <button type="button" className="st-btn st-btn--lg" onClick={() => void send()} disabled={busy}>
@@ -153,7 +153,7 @@ function TwoStepCard({ status, onChanged }: { status: TwoFactorStatus | null; on
       <p className="st-lede" style={{ margin: 0 }}>
         {needsPassword
           ? "Set a password first. The code we email is a second step after it."
-          : "We’ll email a 6-digit code each time you log in, with your password or Google. Changing this setting signs you out on your other devices."}
+          : "A 6-digit code, on top of your password or Google. Changing this signs you out on your other devices."}
       </p>
       {status && dialog && (
         <TwoStepDialog mode={dialog} status={status}
@@ -255,7 +255,7 @@ function IphoneCard() {
 
   return (
     <Card label="iPhone app" labelId="st-iphone">
-      <p className="st-lede">iPhones signed in to your account. Changing your password or two-step verification signs them all out.</p>
+      <p className="st-lede">Changing your password or two-step verification signs out all your iPhones.</p>
       {error && <p className="st-err" role="alert">{error}</p>}
       {!error && devices.length === 0 && <p className="st-note">No iPhones are signed in.</p>}
       {devices.map((d) => (
@@ -300,7 +300,7 @@ function YourDataCard() {
       <div className="st-data-row">
         <span className="st-data-text">
           <span className="st-data-title">Request a copy of your data</span>
-          <span className="st-note">We’ll send you a copy of the personal information HelloMaal holds about you. This opens a message to our team.</span>
+          <span className="st-note">Opens a message to our team.</span>
         </span>
         <button type="button" className="st-btn st-btn--secondary" aria-haspopup="dialog" onClick={() => openSupport({ topic: "data-request" })}>
           Request your data
@@ -332,7 +332,7 @@ function ActivityCard() {
   const shown = useMemo(() => (events ? (all ? events : events.slice(0, 5)) : []), [events, all]);
   return (
     <Card label="Recent activity" labelId="st-activity">
-      <p className="st-lede">Log-ins and security changes on your account. If something here wasn’t you, change your password.</p>
+      <p className="st-lede">If something here wasn’t you, change your password.</p>
       {failed && <p className="st-err" role="alert">Couldn’t load your recent activity right now.</p>}
       {!failed && events === null && <div className="st-skel" style={{ minHeight: 48 }} aria-busy="true" aria-label="Loading recent activity" />}
       {events && events.length === 0 && <p className="st-note">Nothing recorded yet.</p>}
@@ -356,7 +356,7 @@ function ActivityCard() {
           {all ? "Show less" : `Show all ${events.length}`}
         </button>
       )}
-      {days !== null && <p className="st-note" style={{ marginTop: 12 }}>Activity is kept for {days} days. HelloMaal keeps a shortened network label, not your full IP address.</p>}
+      {days !== null && <p className="st-note" style={{ marginTop: 12 }}>Kept for {days} days, without your full IP address.</p>}
     </Card>
   );
 }
