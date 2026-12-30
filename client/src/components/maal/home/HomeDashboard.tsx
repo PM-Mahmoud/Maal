@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { JoinPopup, TrialBanner } from "@/components/maal/checkout/MembershipPrompts";
+import { JoinPopup } from "@/components/maal/checkout/MembershipPrompts";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { SavedWidgets } from "@/components/maal/dashboard/SavedWidgets";
 import { accountsFor, filteredTotals, hasPartnerAccounts } from "../../../../../shared/home-accounts.mjs";
@@ -10,7 +10,7 @@ import { HomeInsights } from "./HomeInsights";
 import { InvestmentsCard } from "./InvestmentsCard";
 import { NetWorthCard } from "./NetWorthCard";
 import {
-  BriefCard, BudgetCard, CreditScoreCard, FinancialHealthCard, GoalsCard, MarketWatchCard, SetupCard,
+  BriefCard, BudgetCard, FinancialHealthCard, GoalsCard, MarketWatchCard, SetupCard,
 } from "./SideCards";
 import { SpendingCard } from "./SpendingCard";
 import { useWhose } from "./prefs";
@@ -41,7 +41,6 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
       <JoinPopup />
       <div className="mh-page">
         <HomeHeader name={data.name} tab={tab} />
-        <TrialBanner />
         {tab === "accounts" ? (
           <AccountsTab accounts={accounts} hiddenAccounts={hiddenAccounts} who={who} snapshots={data.snapshots}
             loading={data.loading} error={data.errors.accounts} onRefresh={() => void data.reload()} />
@@ -57,7 +56,6 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
                 <GoalsCard goals={data.loading ? null : data.goals} error={data.errors.goals} />
                 <SetupCard hasAccounts={data.loading ? true : data.hasAssetOrLiabilityRows}
                   hasBudget={!!data.budget} goals={data.loading ? null : (data.goals?.length ?? 0)} />
-                <CreditScoreCard />
               </>
             }>
               <NetWorthCard

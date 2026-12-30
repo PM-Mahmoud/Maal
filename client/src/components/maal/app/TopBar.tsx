@@ -4,6 +4,7 @@ import { Ellipsis, Gift, Plus } from "lucide-react";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
 import { MOBILE_TABS, MORE_GROUPS, areaFor, isActivePath, itemActive } from "@/components/maal/nav/sections";
+import { TrialChip } from "@/components/maal/checkout/MembershipPrompts";
 import { BetaBadge } from "./BetaBadge";
 import { DockFigure } from "./DockFigure";
 import { GlassBar } from "./GlassBar";
@@ -97,6 +98,7 @@ export function MobileTopBar() {
         <div className="flex items-center gap-2 min-w-0 as-mtop-logo">
           <Link to="/app" activeOptions={{ exact: true }} aria-label="HelloMaal home"><MaalLogo height={24} /></Link>
           <BetaBadge />
+          <TrialChip />
         </div>
         <DockFigure />
       </div>

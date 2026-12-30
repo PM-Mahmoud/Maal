@@ -1,10 +1,8 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gauge, Gift, GraduationCap, HandCoins,
-  HeartPulse, HousePlus, ListChecks, ScrollText, Landmark, Moon, Newspaper, PiggyBank, Shield, Sparkles, Sprout, Sun, Target, TrendingDown,
-  TrendingUp, X,
+  Bell, Calculator, ChevronDown, ChevronRight, CircleCheck, Clock, Flag, Gift, GraduationCap, HandCoins, HeartPulse, HousePlus, Landmark, ListChecks, Moon, Newspaper, PiggyBank, ScrollText, Shield, ShieldCheck, Sparkles, Sprout, Sun, Target, TrendingDown, TrendingUp, X,
 } from "lucide-react";
 import type { MaalScore } from "@/lib/maalScore";
 import { getMarketIndices } from "@/lib/markets.functions";
@@ -18,6 +16,8 @@ import { MarketBriefStory } from "../briefs/MarketBriefStory";
 import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
 import { goalStatus, isPastDue } from "../../../../../shared/goals.mjs";
 import { useInPanel } from "../app/SidePanel";
+import { useOptionalTrainingConsent } from "../app/TrainingConsentProvider";
+import { TrainingNotice } from "../app/TrainingNotice";
 import { AskSparkButton, HomeCard } from "./HomeCard";
 import { aud } from "./format";
 import { usePrivacy } from "./prefs";
@@ -141,7 +141,7 @@ export function BriefCard({ only }: { only?: BriefId }) {
 
 /* ───────────────────────── Set up your account ───────────────────────── */
 
-type SetupTask = { id: string; label: string; to: string; search?: Record<string, string>; hash?: string; icon: typeof Bell; done: boolean };
+type SetupTask = { id: string; label: string; to?: string; search?: Record<string, string>; hash?: string; icon: typeof Bell; done: boolean; body?: ReactNode };
 
 function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals: number | null }) {
   const [extra, setExtra] = useState<{ asked: boolean; notifications: boolean; invited: boolean; will: boolean } | null>(null);
@@ -163,7 +163,8 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
     });
     return () => { live = false; };
   }, []);
-  if (!extra || state.goals === null) return null;
+  const training = useOptionalTrainingConsent();
+  if (!extra || state.goals === null || training?.loading) return null;
   const tasks: SetupTask[] = [
     { id: "accounts", label: "Add your accounts", to: "/app/accounts/connect", icon: Landmark, done: state.hasAccounts },
     { id: "budget", label: "Set a monthly budget", to: "/app/spending/budget", icon: Calculator, done: state.hasBudget },
@@ -172,6 +173,10 @@ function useSetupTasks(state: { hasAccounts: boolean; hasBudget: boolean; goals:
     { id: "ask", label: "Ask HelloMaal a question", to: "/app/advisor", icon: Sparkles, done: extra.asked },
     { id: "notifications", label: "Turn on notifications", to: "/app/settings/notifications", icon: Bell, done: extra.notifications },
     { id: "invite", label: "Invite a friend", to: "/app/settings/refer", icon: Gift, done: extra.invited },
+    ...(training?.consent ? [{
+      id: "training", label: "Share data to improve our AI?", icon: ShieldCheck,
+      done: !training.consent.general.needsNotice, body: <TrainingNotice />,
+    }] : []),
   ];
   return tasks;
 }
@@ -189,6 +194,11 @@ export function SetupCard({ hasAccounts, hasBudget, goals }: { hasAccounts: bool
     <li key={t.id}>
       {t.done ? (
         <span className="hp-list-row hp-list-row--done"><CircleCheck aria-hidden /> {t.label}<span className="sr-only"> (done)</span></span>
+      ) : t.body ? (
+        <details className="hp-list-more">
+          <summary className="hp-list-row"><t.icon aria-hidden strokeWidth={1.75} /> {t.label}<ChevronDown aria-hidden /></summary>
+          <div className="hp-list-body">{t.body}</div>
+        </details>
       ) : (
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         <Link to={t.to} search={t.search as any} hash={t.hash} className="hp-list-row"><t.icon aria-hidden strokeWidth={1.75} /> {t.label}<ChevronRight aria-hidden /></Link>
@@ -317,21 +327,6 @@ export function GoalsCard({ goals, error }: { goals: HomeGoal[] | null; error?: 
             </Link>
           );
         })}
-      </div>
-    </HomeCard>
-  );
-}
-
-/* ───────────────────────── Credit score (Coming soon) ───────────────────────── */
-
-const BANDS = ["Weak", "Fair", "Good", "Very good", "Excellent"];
-const BAND_FILL = ["var(--mh-heat-1)", "var(--mh-heat-2)", "var(--mh-heat-3)", "var(--mh-heat-4)", "var(--mh-accent)"];
-
-export function CreditScoreCard() {
-  return (
-    <HomeCard label="Credit score" icon={Gauge} to="/app/credit-score" labelId="hp-credit-label" fold={{ id: "home-credit", short: "Credit", note: "Soon" }}>
-      <div className="hp-scale" aria-hidden>
-        {BANDS.map((b, i) => <span key={b}><i style={{ background: BAND_FILL[i] }} />{b}</span>)}
       </div>
     </HomeCard>
   );
