@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test, beforeEach, after } = require('node:test');
+const { EventEmitter } = require('node:events');
 const express = require('express');
 
 for (const key of ['STRIPE_SECRET_KEY', 'FEEDBACK_EMAIL', 'RESEND_API_KEY']) delete process.env[key];
@@ -101,7 +102,7 @@ test('feedback: saved for the key’s own member, with the website’s checks', 
   assert.equal(saved[0][1].length, 4000);
   assert.equal(saved[0][2].length, 200);
 
-  for (const message of ['', '   ', undefined]) {
+  for (const message of ['', '   ', undefined, { toString: 1 }, ['Hello']]) {
     const empty = await call('POST', '/api/v1/feedback', { key: KEYS[8], body: { message } });
     assert.equal(empty.status, 400);
     assert.deepEqual(await empty.json(), { error: 'Tell us a little more first.' });
@@ -123,6 +124,19 @@ test('feedback: 10 saved messages an hour per member, app and website together',
     assert.match((await refused.json()).error, /try again in an hour/);
   }
   assert.equal(saved.length, 10);
+  // Requests the caller cuts short are saved all the same, so they count too.
+  const { feedbackHandlers } = require('../routes/feedback');
+  const limiter = feedbackHandlers[feedbackHandlers.length - 2];
+  let passed = 0;
+  for (let i = 0; i < 12; i++) {
+    const res = Object.assign(new EventEmitter(), {
+      statusCode: 200, writableEnded: false, headersSent: false, setHeader() {}, getHeader() {}, status() { return this; }, send() {}, json() {},
+    });
+    await limiter({ session: { userId: 10 }, headers: {}, ip: '127.0.0.1', app: { get() {} } }, res, () => { passed += 1; });
+    res.emit('close');
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(passed, 10);
   // Someone else, and a signed-out caller, are answered as usual.
   assert.equal((await call('POST', '/api/v1/feedback', { key: KEYS[8], body: { message: 'Hello' } })).status, 200);
   assert.equal((await call('POST', '/api/v1/feedback', { body: { message: 'Hello' } })).status, 401);

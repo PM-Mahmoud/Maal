@@ -23,10 +23,16 @@ function requireMember(req, res, next) {
   next();
 }
 
+function requireMessage(req, res, next) {
+  const message = req.body && req.body.message;
+  req.feedbackMessage = typeof message === 'string' ? message.trim().slice(0, 4000) : '';
+  if (!req.feedbackMessage) return res.status(400).json({ error: 'Tell us a little more first.' });
+  next();
+}
+
 async function saveFeedback(req, res) {
   try {
-    const message = String(req.body.message || '').trim().slice(0, 4000);
-    if (!message) return res.status(400).json({ error: 'Tell us a little more first.' });
+    const message = req.feedbackMessage;
     const page = String(req.body.page || '').slice(0, 200);
     const userId = req.session.userId;
 
@@ -61,8 +67,9 @@ async function saveFeedback(req, res) {
     res.status(500).json({ error: 'Could not save feedback.' });
   }
 }
-// The limit counts per member, so it comes after the sign-in check.
-const feedbackHandlers = [requireMember, feedbackLimiter, saveFeedback];
+// The limit counts per member, so it comes after the sign-in check, and a blank
+// message doesn't use one up.
+const feedbackHandlers = [requireMember, requireMessage, feedbackLimiter, saveFeedback];
 router.post('/feedback', feedbackHandlers);
 
 module.exports = router;
