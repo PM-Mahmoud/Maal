@@ -261,7 +261,7 @@ There is no reduced-transparency fallback, so the glass itself must pass:
 
 - Simple hides and never removes or blocks. Navigation entries carry `level: "full"` in `nav/sections.ts` and move under More: at most seven sidebar rows, and three Spending tabs. The phone tab bar is the same in both.
 - A page listed under More still opens by address or link, with one line under its title: "Part of Full view. Switch".
-- Home keeps net worth, spending, left to spend, one next step and set up. Financial health drops the weights, the method and dismissed steps. A new forecast asks three questions.
+- Home keeps net worth, spending, left to spend, one next step, set up and any widgets the member saved. Financial health drops the weights, the method and dismissed steps. A new forecast asks three questions.
 - Hide a block by reading `useView()`, so it doesn't load its data either.
 
 **Motion** (rules board `763:287`).

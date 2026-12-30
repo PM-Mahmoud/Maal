@@ -45,7 +45,9 @@ export function NavRow({ item, path, onNavigate }: { item: NavItem; path: string
 function SimpleNav({ path }: { path: string }) {
   const inMore = SIMPLE_NAV.more.some((i) => itemActive(i, path));
   const [open, setOpen] = useState(inMore);
-  useEffect(() => { if (inMore) setOpen(true); }, [inMore]);
+  // Opened while drawing, so the list can scroll to the current row straight after.
+  const [was, setWas] = useState(inMore);
+  if (was !== inMore) { setWas(inMore); if (inMore) setOpen(true); }
   return (
     <>
       <div className="as-group">

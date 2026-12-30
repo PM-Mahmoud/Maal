@@ -4,7 +4,7 @@ import {
   ArrowLeft, Check, CircleCheck, Copy, CreditCard, Eye, Gauge, Gift, LayoutGrid, LayoutList, MessageCircle, Share, ShieldCheck, Unlink, Wallet,
 } from "lucide-react";
 import { Notice } from "@/components/maal/app/Notice";
-import { setView, type View } from "@/components/maal/home/prefs";
+import { chosenView, setView, type View } from "@/components/maal/home/prefs";
 import { DATA_RESET_KEY } from "@/components/maal/settings/api";
 import { supabase } from "@/integrations/api";
 import { MaalLogo } from "@/components/maal/MaalLogo";
@@ -87,7 +87,7 @@ function Welcome() {
   const [firstName, setFirstName] = useState("");
   const [goals, setGoals] = useState<string[]>([]);
   const [heard, setHeard] = useState<string | null>(null);
-  const [view, pickView] = useState<View>("simple");
+  const [view, pickView] = useState<View>(() => chosenView() ?? "simple");
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -115,6 +115,8 @@ function Welcome() {
       if (!sessionStorage.getItem(DATA_RESET_KEY)) return;
       sessionStorage.removeItem(DATA_RESET_KEY);
       setWasReset(true);
+      // Not a new member: keep the view they had.
+      pickView(chosenView() ?? "full");
     } catch { /* storage off */ }
   }, []);
 

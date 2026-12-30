@@ -54,8 +54,10 @@ export function ForecastWizard() {
 
   const i = step === "quick" ? 0 : STEPS.indexOf(step);
   const go = (to: Step) => { setStep(to); document.querySelector(".fw-scroll")?.scrollTo({ top: 0 }); };
+  /** Back from the first full step. The short form shows the age of the birthday typed there. */
+  const toStart = () => { if (start === "quick" && s?.dateOfBirth && setup) setAge(ageOn(s.dateOfBirth, setup.asOf)); go(start); };
   const next = () => go(STEPS[Math.min(STEPS.length - 1, i + 1)]);
-  const back = () => (i === 0 ? navigate({ to: "/app/forecast" }) : go(i === 1 ? start : STEPS[i - 1]));
+  const back = () => (i === 0 ? navigate({ to: "/app/forecast" }) : i === 1 ? toStart() : go(STEPS[i - 1]));
   const patch = (p: Partial<ForecastSettings>) => setS((x) => (x ? { ...x, ...p } : x));
 
   return (
@@ -152,7 +154,7 @@ function Quick({ s, setup, age, onAge, patch, onCreate, onAll }: {
   const errors: { age?: string; retirementAge?: string } = quickErrors({ age, retirementAge: s.retirementAge || null });
   const average = averageFullMonths(months.map((m) => ({ ...m, key: m.key.slice(0, 7) })), firstDay, lastDay, setup.asOf.slice(0, 7));
   const ready = age != null && s.retirementAge > 0 && !noIncome && !errors.age && !errors.retirementAge;
-  const saved = setup.defaults.dateOfBirth;
+  const saved = s.dateOfBirth ?? setup.defaults.dateOfBirth;
   return (
     <>
       <Title>Your forecast in three answers</Title>

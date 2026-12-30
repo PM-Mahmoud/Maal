@@ -64,7 +64,8 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-item--more .as-chev { width: 16px; height: 16px; transition: transform var(--mh-dur-base) var(--mh-ease-in); }
 .as-item--more[aria-expanded="true"] .as-chev { transform: rotate(180deg); }
 .as-group[hidden] { display: none; }
-.as-item--sheet { height: 44px; margin: 8px 0; }
+.as-item--sheet { height: 44px; margin: 8px 0; padding: 0; color: var(--mh-ink); font-weight: 500; }
+.as-item--sheet:hover { background: none; }
 .as-tag {
   flex-shrink: 0; display: inline-flex; align-items: center; height: 24px; padding: 0 8px;
   border-radius: var(--mh-radius-control); font-size: 12px; line-height: 18px; letter-spacing: .001em;
@@ -341,6 +342,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 /* One line on a page Simple view keeps under More, with the way to show everything. */
 .as-fullnote { margin: 0 0 12px; font-size: 13px; line-height: 20px; color: var(--mh-muted); }
 .as-top[data-tabs="true"] + .mh-main .as-fullnote { padding-top: 8px; }
+@media (max-width: 767.98px) { .as-fullnote[data-tabbed] { display: none; } }
 .as-fullnote button { padding: 0; border: 0; background: none; font: inherit; font-weight: 500; color: var(--mh-ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* ---------- More sheet (102:920) ---------- */

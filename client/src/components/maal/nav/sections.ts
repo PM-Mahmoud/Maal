@@ -160,6 +160,12 @@ export function activePage(area: Area, path: string): SubPage | undefined {
     .find((p) => matches(path, p.to) || (p.activeFor ?? []).some((pre) => matches(path, pre)));
 }
 
+/** True when the phone tab bar goes to this area, so on a phone it was never under More. */
+export function onTabBar(path: string): boolean {
+  const area = areaFor(path);
+  return !!area && activePage(area, path)?.level !== "full" && MOBILE_TABS.some((t) => t.area === area.key);
+}
+
 /** True for pages Simple view lists under More. */
 export function isFullOnly(path: string): boolean {
   const area = areaFor(path);

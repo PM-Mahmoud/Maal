@@ -7,7 +7,7 @@ import { setAmountsHidden } from "../../../../../shared/privacy-amounts.mjs";
  *     attribute the EJS dashboard used, so the concept carries across. Amounts
  *     marked `.mh-amount` are blurred app-wide by home.css while it's on, and
  *     named "Hidden" for screen readers by shared/privacy-amounts.mjs.
- *   - view           `maal.view` = "simple", or absent for Full, mirrored to
+ *   - view           `maal.view` = "simple" or "full" (absent = Full), mirrored to
  *     `html[data-view="simple"]`. Simple hides, and never removes: what is Full
  *     only is marked `level: "full"` in nav/sections.ts or reads useView().
  *   - graph hidden   `maal.home.graphHidden` = "1"
@@ -74,7 +74,13 @@ function applyViewAttr(view: View) {
 
 export function setView(view: View) {
   applyViewAttr(view);
-  write(VIEW_LEVEL_KEY, view === "simple" ? "simple" : null);
+  write(VIEW_LEVEL_KEY, view);
+}
+
+/** The view chosen in this browser, or null when nobody has chosen yet. */
+export function chosenView(): View | null {
+  const v = read(VIEW_LEVEL_KEY);
+  return v === "simple" || v === "full" ? v : null;
 }
 
 /** Simple or Full (the default). Another tab's choice arrives here too, so the attribute follows it. */

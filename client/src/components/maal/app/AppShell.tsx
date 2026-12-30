@@ -8,7 +8,7 @@ import { firstTimeSimple, initPrivacy, setView, useView } from "@/components/maa
 import "@/components/maal/home/home.css";
 import "./shell.css";
 import "./look.css";
-import { isFullOnly } from "@/components/maal/nav/sections";
+import { isFullOnly, onTabBar } from "@/components/maal/nav/sections";
 import { FooterNoteSlot } from "./FooterNote";
 import { Sidebar } from "./Sidebar";
 import { TabTitle } from "./TabTitle";
@@ -91,7 +91,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {!isHome && <PageTop />}
         <main ref={main} tabIndex={-1} className="mh-main flex-1 min-w-0 outline-none">
           {simple && !locked && isFullOnly(location.pathname) && (
-            <p className="as-fullnote mh-gutter-x">Part of Full view. <button type="button" onClick={() => { setView("full"); main.current?.focus({ preventScroll: true }); }} aria-label="Switch to Full view">Switch</button></p>
+            <p className="as-fullnote mh-gutter-x" data-tabbed={onTabBar(location.pathname) || undefined}>Part of Full view. <button type="button" onClick={() => { setView("full"); main.current?.focus({ preventScroll: true }); }} aria-label="Switch to Full view">Switch</button></p>
           )}
           {/* Paywall once the trial ends unpaid (Figma 505:4288); Settings stays open. */}
           <MembershipGate>{children}</MembershipGate>

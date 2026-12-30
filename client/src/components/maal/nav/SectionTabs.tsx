@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { Children, useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -15,7 +15,7 @@ export function TabRow({ label, activeKey, children }: { label: string; activeKe
     const tab = row?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!row || !tab) return;
     row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
-  }, [activeKey]);
+  }, [activeKey, Children.count(children)]); // eslint-disable-line react-hooks/exhaustive-deps -- Simple and Full have different tabs
   return <nav ref={ref} className="mn-tabs" aria-label={label}>{children}</nav>;
 }
 

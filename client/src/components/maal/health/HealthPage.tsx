@@ -523,6 +523,9 @@ function StepsView({ data, tab, onTab, onOpen, onStart, actions }: {
         ) : tab === "todo" && !by.progress.length ? <AllDone data={data} /> : (
           <div className="mh-card fh-pad fh-empty" role="tabpanel"><CircleDashed aria-hidden /><p className="fh-muted">{empty[tab]}</p></div>
         )}
+        {!tabs.some((t) => t.key === "dismissed") && by.dismissed.length > 0 && (
+          <button type="button" className="hp-link fh-mt" onClick={() => onTab("dismissed")}>Dismissed ({by.dismissed.length}) <ChevronRight aria-hidden /></button>
+        )}
       </div>
     </PanelLayout>
   );
