@@ -515,3 +515,28 @@ test('when the check cannot finish, the stream ends in an error and no final ans
   assert.doesNotMatch(body, /event: final/);
   assert.equal(packets(body).at(-1)[0], 'error');
 });
+
+test('each member gets 10 second looks a month, and an unreadable counter means none (HEL-412)', async (t) => {
+  let allowance;
+  t.mock.method(require('../services/advisor'), 'chatRich', async (...args) => {
+    allowance = args[6].secondLooks;
+    return { reply: 'ok', widgets: [], followUps: [], citations: [], live: true };
+  });
+  const asked = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-test-user': '8' }, body: JSON.stringify({ message: 'Explain super.', history: [] }) });
+  assert.equal(asked.status, 200);
+  await asked.text();
+  const calls = [];
+  let counter = async () => 10;
+  t.mock.method(usage, 'incrementIfUnder', (...args) => { calls.push(args); return counter(); });
+  t.mock.method(usage, 'giveBack', async (...args) => { calls.push(args); throw new Error('down'); });
+  t.mock.method(console, 'error', () => {});
+  const month = require('../lib/plan-limits').periodKey();
+  assert.equal(await allowance.take(), true);
+  assert.deepEqual(calls[0], [8, 'second_looks', 10, month]);
+  counter = async () => null;
+  assert.equal(await allowance.take(), false);
+  counter = async () => { throw new Error('down'); };
+  assert.equal(await allowance.take(), false);
+  await allowance.giveBack();
+  assert.deepEqual(calls.at(-1), [8, 'second_looks', month]);
+});

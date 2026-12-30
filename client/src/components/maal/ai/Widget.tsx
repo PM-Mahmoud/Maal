@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { WidgetSpec } from "@/lib/widgets.functions";
 import { AreaChart } from "@/components/maal/home/AreaChart";
 import { aud } from "@/components/maal/home/format";
+import { MoneyChart, isMoneyChart } from "./MoneyChart";
 import { Donut, StatCards, Table } from "@/components/maal/WidgetRenderer";
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -26,6 +27,14 @@ function monthAxis(dates: string[]): string[] {
  * server-side from the member's own records, never by the model.
  */
 export function AiWidget({ widget, action }: { widget: WidgetSpec; action?: ReactNode }) {
+  if (isMoneyChart(widget)) {
+    return (
+      <figure className="ai-widget ai-widget--chart">
+        <figcaption className="ai-kicker">{widget.title}</figcaption>
+        <MoneyChart widget={widget} action={action} />
+      </figure>
+    );
+  }
   const line = widget.type === "line";
   const pts: number[] = line ? (widget.data?.points ?? []) : [];
   const dates: string[] = line ? (widget.data?.labels ?? []) : [];
