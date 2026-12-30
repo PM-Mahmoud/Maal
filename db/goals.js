@@ -12,6 +12,7 @@ const { pool } = require('./auth');
 const assetsDb = require('./assets');
 const { getProfileByUserId } = require('./profiles');
 const { snapshotValuesFromProfile } = require('./snapshots');
+const { withSharedReads } = require('../lib/shared-reads');
 const { deriveGoalProgress, defaultSourceForCategory, isSourceMissing } = require('../lib/goal-progress');
 
 const SOURCE_TYPES = new Set(['manual', 'net_worth', 'cash', 'super', 'investments', 'debts', 'account', 'category']);
@@ -73,17 +74,28 @@ async function listGoalAccounts(userId) {
   ];
 }
 
+// The same accounts from the rows the asset summary reads, for their balances only.
+async function accountBalances(userId) {
+  const { cashAccounts = [], debts = [] } = await assetsDb.listAccountRows(userId);
+  return [
+    ...cashAccounts.map((r) => ({ key: `cash:${r.id}`, balance: num(r.balance) })),
+    ...debts.map((r) => ({ key: `debt:${r.id}`, balance: num(r.balance) })),
+  ];
+}
+
 // Live { netWorth, cash, super, investments, debts, accounts, categories } for
 // a user. Totals are computed exactly like the dashboard/snapshots so a goal
 // and the net-worth tiles agree.
 async function getLiveFinancials(userId, { categories = [], accounts = null } = {}) {
-  const profile = (await getProfileByUserId(userId)) || {};
-  const assetSummary = await assetsDb.getAssetSummary(userId);
-  const effective = assetsDb.mergeAssetSummaryIntoProfile(profile, assetSummary);
+  const [profile, assetSummary, accountRows, categoryValues] = await withSharedReads(() => Promise.all([
+    getProfileByUserId(userId),
+    assetsDb.getAssetSummary(userId),
+    accounts || accountBalances(userId),
+    categoryTotals(userId, categories).catch(() => ({})),
+  ]));
+  const effective = assetsDb.mergeAssetSummaryIntoProfile(profile || {}, assetSummary);
   const v = snapshotValuesFromProfile(effective);
-  // null = the accounts couldn't load, so no goal is told its account is gone.
-  const accountRows = accounts || await listGoalAccounts(userId).catch(() => null);
-  const byKey = accountRows && Object.fromEntries(accountRows.map((a) => [a.key, a.balance]));
+  const byKey = Object.fromEntries(accountRows.map((a) => [a.key, a.balance]));
   return {
     netWorth: v.netWorth,
     cash: v.cashBalance,
@@ -91,7 +103,7 @@ async function getLiveFinancials(userId, { categories = [], accounts = null } = 
     investments: v.investBalance,
     debts: v.debtsTotal,
     accounts: byKey,
-    categories: await categoryTotals(userId, categories).catch(() => ({})),
+    categories: categoryValues,
   };
 }
 

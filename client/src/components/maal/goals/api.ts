@@ -156,7 +156,7 @@ export function useGoalsData() {
 
 export type GoalsData = ReturnType<typeof useGoalsData>;
 
-/** Active goals only (Home, Budget, onboarding checklist): GET /api/v1/goals. */
+/** Active goals only (Forecast, Budget): GET /api/v1/goals. */
 export async function listActiveGoals(): Promise<Goal[]> {
   const r = await fetch("/api/v1/goals", { credentials: "include" });
   const j = await read<unknown>(r, "Your goals couldn’t load.");

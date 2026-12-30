@@ -31,18 +31,28 @@ function useInitials() {
   return initials || "Me";
 }
 
+// One read per page load: the header is drawn again on every page.
+let savedColour: Promise<string | null> | null = null;
+function loadColour(): Promise<string | null> {
+  const read = fetch("/api/v1/profile", { credentials: "include" })
+    .then((r) => { if (!r.ok) throw new Error("Profile request failed."); return r.json(); })
+    .then((p) => p?.profile_colour ?? null);
+  savedColour = read;
+  // A failed read isn't kept, so the next page tries again.
+  read.catch(() => { if (savedColour === read) savedColour = null; });
+  return read;
+}
+
 /** "Your colour" from Settings → Profile, shown as a ring on the avatar. */
 function useProfileColour() {
   const [colour, setColour] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    const load = () => fetch("/api/v1/profile", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((p) => { if (live) setColour(p?.profile_colour ?? null); })
-      .catch(() => {});
-    void load();
-    window.addEventListener(PROFILE_UPDATED_EVENT, load);
-    return () => { live = false; window.removeEventListener(PROFILE_UPDATED_EVENT, load); };
+    const show = (read: Promise<string | null>) => { read.then((c) => { if (live) setColour(c); }).catch(() => {}); };
+    const reload = () => show(loadColour());
+    show(savedColour ?? loadColour());
+    window.addEventListener(PROFILE_UPDATED_EVENT, reload);
+    return () => { live = false; window.removeEventListener(PROFILE_UPDATED_EVENT, reload); };
   }, []);
   return colour;
 }
