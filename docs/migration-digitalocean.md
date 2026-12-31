@@ -17,7 +17,8 @@ Cloudflare Pages and doesn't move. Render runs one web service.
 1. Create the app from `.do/app.yaml` in Sydney. Don't add any domain to it.
    Done on 31 December: the app is named `hellomaal`. DigitalOcean refuses
    `disable_edge_cache` and `disable_email_obfuscation` without a custom domain,
-   so check on the copy that email addresses show and answers stream.
+   so `lib/keep-emails-readable.js` protects the addresses in our pages instead.
+   Check on the copy that they show and that answers stream.
 2. Copy every variable Render sets, exactly. `MIGRATION_DATABASE_URL` and
    `DB_APP_ROLE` go on the `migrate` job only. Leave `ORIGIN_SECRET` empty for
    now, or the temporary address answers 403.

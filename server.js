@@ -134,6 +134,8 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Layout engine (every view passes layout: false; kept for express-ejs-layouts compatibility)
 app.use(expressLayouts);
+// Stops DigitalOcean's edge hiding the email addresses in our pages.
+app.use(require('./lib/keep-emails-readable').keepEmailsInViews);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
 
