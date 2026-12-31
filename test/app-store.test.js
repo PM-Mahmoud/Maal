@@ -46,18 +46,26 @@ function sign(payload, by = apple) {
 
 // ── In-memory stand-ins ──
 const TOKENS = { 7: '11111111-1111-4111-8111-111111111111', 8: '22222222-2222-4222-8222-222222222222', 9: '99999999-9999-4999-8999-999999999999' };
-let users; let saved; let stripeSubs; let stripeDown;
+let users; let saved; let stripeSubs; let stripeDown; let closed; let closeFails;
 const db = {
   accountToken: async (id) => TOKENS[id],
   userForToken: async (t) => { const id = Object.keys(TOKENS).find((k) => TOKENS[k] === t); return id && users[id] ? Number(id) : null; },
-  ownerOf: async (o) => saved.get(o)?.userId ?? null,
+  find: async (o) => saved.get(o) ?? null,
+  settlePlan: async (id, { ended = [], except = null }) => {
+    if (!users[id]) return 'gone';
+    const live = [...saved.values()].some((r) => r.userId === Number(id) && r.originalTransactionId !== except && rules.isLive(r));
+    const paid = ['member', 'pro', 'max'].includes(users[id].plan) && !ended.includes(users[id].plan);
+    if (!paid) users[id].plan = live ? 'member' : 'free';
+    return live ? 'active' : 'ended';
+  },
+  unpaidWithPurchase: async () => [...saved.values()].filter((r) => users[r.userId]?.plan === 'free' && rules.isLive(r)).map((r) => r.userId),
   listForUser: async (id) => [...saved.values()].filter((r) => r.userId === Number(id)),
   save: async (userId, row) => {
     const s = saved.get(row.originalTransactionId);
     const newer = !s || row.purchasedAt > s.purchasedAt;
     if (!newer && !(s.userId === Number(userId) && +row.purchasedAt === +s.purchasedAt && row.signedAt >= s.signedAt)) return false;
     const keep = s && !row.renewalKnown && s.transactionId === row.transactionId;
-    saved.set(row.originalTransactionId, { ...row, userId: Number(userId), ...(keep ? { autoRenews: s.autoRenews, graceUntil: s.graceUntil, renewsProductId: s.renewsProductId } : {}) });
+    saved.set(row.originalTransactionId, { ...row, userId: Number(userId), ...(keep ? { autoRenews: s.autoRenews, graceUntil: s.graceUntil, renewsProductId: s.renewsProductId, inBillingRetry: s.inBillingRetry } : {}) });
     return true;
   },
   lapsedMembers: async (cutoff) => [...new Set([...saved.values()].map((r) => r.userId))].filter((id) => users[id]?.plan === 'member'
@@ -67,7 +75,7 @@ const pool = { query: async (_sql, [id]) => ({ rows: users[id] ? [users[id]] : [
 const env = { APP_STORE_BILLING: 'on', APP_STORE_APPLE_ID: '1234567890', APP_STORE_SANDBOX_EMAILS: 'reviewer@example.invalid' };
 const make = (over = {}) => createAppStore({
   db, pool, env, roots: { certificates: () => [apple.rootCert] }, onlineChecks: false,
-  setUserPlan: async (id, plan) => { users[id].plan = plan; },
+  closeOpenSessions: async (_stripe, customer) => { closed.push(customer); if (closeFails) throw new Error('Stripe down'); },
   getStripe: () => (stripeDown ? null : {}),
   listLiveSubscriptions: async () => stripeSubs,
   log: { warn() {}, error() {}, log() {} }, ...over,
@@ -96,7 +104,7 @@ beforeEach(() => {
     8: { plan: 'free', email: 'b@example.invalid', stripe_customer_id: null },
     20: { plan: 'free', email: 'reviewer@example.invalid', stripe_customer_id: null },
   };
-  saved = new Map(); stripeSubs = []; stripeDown = false;
+  saved = new Map(); stripeSubs = []; stripeDown = false; closed = []; closeFails = false;
 });
 
 test('a purchase Apple signed makes its buyer a member', async () => {
@@ -268,12 +276,43 @@ test('Apple messages: forged ones are refused, ones with nothing for us are acce
   assert.equal(users[7].plan, 'free');
 });
 
-test('the daily check ends a membership whose ending never reached us, after three days', async () => {
+test('handing an Apple Account over: if the last member can’t be checked, nothing moves until it can', async () => {
+  saved.set('100', { ...rules.rowFrom(transaction({ expiresDate: now - DAY / 2, purchaseDate: now - 31 * DAY })), userId: 7 });
+  users[7] = { ...users[7], plan: 'member', stripe_customer_id: 'cus_7' };
+  const again = sign(transaction({ transactionId: '140', appAccountToken: TOKENS[8] }));
+  stripeDown = true;
+  await assert.rejects(store.recordPurchase(8, users[8].email, again));
+  assert.equal(saved.get('100').userId, 7);
+  stripeDown = false;
+  assert.equal(await store.recordPurchase(8, users[8].email, again), 'active');
+  assert.deepEqual([users[7].plan, users[8].plan], ['free', 'member']);
+});
+
+test('buying in the app closes a website payment page left open, and a fault there doesn’t undo the purchase', async () => {
+  users[7].stripe_customer_id = 'cus_7'; closeFails = true;
+  assert.equal(await store.recordPurchase(7, users[7].email, sign(transaction())), 'active');
+  assert.deepEqual([closed, users[7].plan], [['cus_7'], 'member']);
+});
+
+test('Apple may still charge: while it retries, for 60 days, unless cancelled or refunded', () => {
+  const failed = rules.rowFrom(transaction({ purchaseDate: now - 60 * DAY, expiresDate: now - 30 * DAY }), renewal({ isInBillingRetryPeriod: true }));
+  const may = (over, days = 0) => rules.mayStillCharge({ ...failed, ...over }, new Date(now + days * DAY));
+  assert.equal(rules.isLive(failed), false);
+  assert.deepEqual([may({}), may({}, 31), may({ autoRenews: false }), may({ revokedAt: new Date() }), may({ inBillingRetry: false })], [true, false, false, false, false]);
+  // A renewal's message can be a little late.
+  assert.equal(may({ inBillingRetry: null, expiresAt: new Date(now - 1000) }), true);
+});
+
+test('the daily check ends a membership whose ending never reached us, after a week', async () => {
   users[7].plan = 'member';
-  saved.set('100', { ...rules.rowFrom(transaction({ purchaseDate: now - 33 * DAY, expiresDate: now - 2 * DAY })), userId: 7 });
-  assert.deepEqual(await store.clearLapsed(), { ended: 0, failed: 0 });
-  assert.deepEqual(await store.clearLapsed({ nowMs: now + 2 * DAY }), { ended: 1, failed: 0 });
+  saved.set('100', { ...rules.rowFrom(transaction({ purchaseDate: now - 36 * DAY, expiresDate: now - 6 * DAY })), userId: 7 });
+  assert.deepEqual(await store.dailyCheck(), { ended: 0, restored: 0, failed: 0 });
+  assert.deepEqual(await store.dailyCheck({ nowMs: now + 2 * DAY }), { ended: 1, restored: 0, failed: 0 });
   assert.equal(users[7].plan, 'free');
+  // Paid for, but switched off by a fault: switched back on.
+  saved.set('100', { ...rules.rowFrom(transaction()), userId: 7 });
+  assert.deepEqual(await store.dailyCheck(), { ended: 0, restored: 1, failed: 0 });
+  assert.equal(users[7].plan, 'member');
 });
 
 test('the membership card for an Apple membership', () => {

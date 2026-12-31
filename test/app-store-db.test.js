@@ -25,7 +25,7 @@ test('iPhone app purchases in PostgreSQL', {
   const row = (over = {}) => ({
     originalTransactionId: '100', transactionId: '100', environment: 'Production', productId: 'com.hellomaal.app.membership.month',
     priceCents: 1499, currency: 'aud', startedAt: at(0), purchasedAt: at(0), expiresAt: at(30), graceUntil: null, revokedAt: null,
-    renewalKnown: false, autoRenews: null, renewsProductId: null, signedAt: at(0), ...over,
+    renewalKnown: false, autoRenews: null, renewsProductId: null, inBillingRetry: null, signedAt: at(0), ...over,
   });
   const one = async (userId) => (await db.listForUser(userId))[0];
 
@@ -54,7 +54,7 @@ test('iPhone app purchases in PostgreSQL', {
     assert.equal(await db.save(1, row({ signedAt: at(1), revokedAt: at(1) })), false);
     assert.equal(await db.save(2, row({ signedAt: at(9) })), false);
     assert.equal((await one(1)).revokedAt, null);
-    assert.equal(await db.ownerOf('100'), 1);
+    assert.equal((await db.find('100')).userId, 1);
     // A renewal starts clean. One for an earlier period no longer counts, however late it is signed.
     assert.equal(await db.save(1, row({ transactionId: '101', purchasedAt: at(30), expiresAt: at(60), signedAt: at(30) })), true);
     r = await one(1);
@@ -62,7 +62,7 @@ test('iPhone app purchases in PostgreSQL', {
     assert.equal(await db.save(1, row({ signedAt: at(50) })), false);
     // A newer purchase with the same Apple Account, made by another member, is theirs.
     assert.equal(await db.save(2, row({ transactionId: '102', purchasedAt: at(61), expiresAt: at(91), signedAt: at(61) })), true);
-    assert.equal(await db.ownerOf('100'), 2);
+    assert.equal((await db.find('100')).userId, 2);
     assert.deepEqual(await db.listForUser(1), []);
 
     // Ended before the cut-off, and still a member. Any later one keeps them out of the list.
@@ -74,9 +74,43 @@ test('iPhone app purchases in PostgreSQL', {
     assert.deepEqual(await db.lapsedMembers(at(111)), [2]); // 3 is on free already
 
     await assert.rejects(db.save(1, row({ originalTransactionId: '400', environment: 'Xcode' })));
+
+    // The plan follows the purchases. Real clock here, because the SQL uses NOW().
+    const soon = (days) => new Date(Date.now() + days * DAY);
+    const planOf = async (id) => (await pool.query('SELECT plan FROM users WHERE id = $1', [id])).rows[0].plan;
+    const live = { originalTransactionId: '500', transactionId: '500', purchasedAt: soon(-1), signedAt: soon(-1), expiresAt: soon(29) };
+    await pool.query("UPDATE users SET plan = 'free' WHERE id = 1");
+    await pool.query('DELETE FROM app_store_subscriptions WHERE user_id = 3');
+    assert.equal(await db.settlePlan(1), 'ended');
+    await db.save(1, row(live));
+    assert.deepEqual(await db.unpaidWithPurchase(), [1]);
+    assert.equal(await db.settlePlan(1), 'active');
+    assert.equal(await planOf(1), 'member');
+    assert.equal(await db.settlePlan(1, { ended: ['member'] }), 'active'); // still paid through Apple
+    assert.equal(await planOf(1), 'member');
+    assert.equal(await db.settlePlan(1, { ended: ['member'], except: '500' }), 'ended');
+    assert.equal(await planOf(1), 'free');
+    assert.equal(await db.settlePlan(999), 'gone');
+    await pool.query("UPDATE users SET plan = 'pro' WHERE id = 1");
+    await db.settlePlan(1, { ended: ['member'] });
+    assert.equal(await planOf(1), 'pro');
+    // In the grace period, then not.
+    await db.save(1, row({ ...live, transactionId: '501', purchasedAt: soon(-0.5), expiresAt: soon(-0.1), graceUntil: soon(3), renewalKnown: true }));
+    assert.equal(await db.settlePlan(1), 'active');
+
+    // A purchase saved while an ending is being settled: whichever finishes last, the member keeps what they paid for.
+    for (let i = 0; i < 25; i++) {
+      await pool.query("UPDATE users SET plan = 'member' WHERE id = 3");
+      await pool.query('DELETE FROM app_store_subscriptions WHERE user_id = 3');
+      await Promise.all([
+        db.settlePlan(3, { ended: ['member'] }),
+        db.save(3, row({ ...live, originalTransactionId: '600', transactionId: '600' })).then(() => db.settlePlan(3)),
+      ]);
+      assert.equal(await planOf(3), 'member');
+    }
     // Everything goes with the account.
     await pool.query('DELETE FROM users WHERE id = 2');
-    assert.equal(await db.ownerOf('100'), null);
+    assert.equal(await db.find('100'), null);
     assert.equal(Number((await pool.query('SELECT COUNT(*) AS n FROM app_store_accounts WHERE user_id = 2')).rows[0].n), 0);
   } finally {
     await pool.end();

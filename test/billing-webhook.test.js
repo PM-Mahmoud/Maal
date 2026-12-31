@@ -133,6 +133,17 @@ function cache(rel, exports) {
 }
 cache('../db/users.js', usersStub);
 cache('../db/pool.js', poolStub);
+// The locking SQL is covered by test/app-store-db.test.js against PostgreSQL.
+const appStoreDb = require('../db/app-store');
+cache('../db/app-store.js', {
+  ...appStoreDb,
+  settlePlan: async (id, { ended }) => {
+    const live = (applePurchases.get(Number(id)) || []).some((r) => !r.revoked_at && r.expires_at > new Date());
+    assert.deepStrictEqual([...ended], ['member', 'pro', 'max']);
+    await usersStub.setUserPlan(id, live ? 'member' : 'free');
+    return live ? 'active' : 'ended';
+  },
+});
 cache('../db/stripe-events.js', stripeEventsStub);
 cache('../services/referrals.js', referralsStub);
 require.cache[require.resolve('stripe')] = {
@@ -432,6 +443,34 @@ async function test(name, fn) {
     assert.strictEqual(users.get(80).plan, 'member');
     const m = (await request(as, 'GET', '/billing/membership')).json;
     assert.deepStrictEqual([m.paid, m.managedBy, m.price, m.paymentMethod, m.hasBilling, m.appStore.canBuy], [true, 'apple', '$14.99', 'Apple', false, false]);
+  });
+
+  await test('while Apple retries a failed card there is no access, and no second membership to buy', async () => {
+    users.set(83, { plan: 'free', stripe_customer_id: null });
+    applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: true }));
+    const as = makeApp({ userId: 83, email: 'apple@example.test' });
+    const m = (await request(as, 'GET', '/billing/membership')).json;
+    assert.deepStrictEqual([m.paid, m.managedBy, m.pastDue], [false, 'apple', true]);
+    assert.match((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, /billing=already/);
+    assert.deepStrictEqual(checkoutCreates, []);
+    // Apple gave up, or they cancelled: they can join here.
+    applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: false }));
+    assert.strictEqual((await request(as, 'GET', '/billing/membership')).json.managedBy, null);
+    await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form });
+    assert.strictEqual(checkoutCreates.length, 1);
+  });
+
+  await test('paid on the website but not switched on yet: the app offers nothing', async () => {
+    process.env.APP_STORE_BILLING = 'on'; process.env.APP_STORE_APPLE_ID = '1234567890';
+    try {
+      users.set(84, { plan: 'free', stripe_customer_id: 'cus_84' });
+      subscriptions.set('sub_84', sub('sub_84', 'cus_84', 'active', { amount: 14990 }));
+      users.set(85, { plan: 'free', stripe_customer_id: 'cus_gone' }); // Stripe can't say
+      for (const userId of [84, 85]) {
+        const m = (await request(makeApp({ userId, email: 'x@example.test' }), 'GET', '/billing/membership')).json;
+        assert.deepStrictEqual([m.appStore.available, m.appStore.canBuy, m.appStore.accountToken], [true, false, null]);
+      }
+    } finally { delete process.env.APP_STORE_BILLING; delete process.env.APP_STORE_APPLE_ID; }
   });
 
   await test('a Stripe membership ending leaves an Apple one alone', async () => {

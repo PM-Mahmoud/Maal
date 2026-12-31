@@ -37,6 +37,7 @@ module.exports = {
         revoked_at              TIMESTAMPTZ,
         auto_renews             BOOLEAN,
         renews_product_id       TEXT,
+        in_billing_retry        BOOLEAN,
         signed_at               TIMESTAMPTZ NOT NULL,
         updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );

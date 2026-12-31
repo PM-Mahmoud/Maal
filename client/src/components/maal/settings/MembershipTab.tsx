@@ -234,7 +234,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         <JoinCard title="Keep everything when your trial ends"
           text={`${prices} Renews automatically, cancel any time.`} />
       )}
-      {state === "ended" && (
+      {state === "ended" && !apple && (
         <JoinCard title={endedOn ? "Your membership has ended" : "Your free trial has ended"}
           text={`Your accounts, goals and documents are still here. Join to pick up where you left off. ${prices}`} />
       )}

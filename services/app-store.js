@@ -17,7 +17,8 @@ const appleRoots = require('../lib/apple-root-certificates');
 const { LIVE_STATUSES } = require('../lib/subscription-state');
 
 // An ended purchase we never heard about is cleared this long after it ended.
-const MISSED_ENDING_MS = 3 * membership.DAY_MS;
+// Longer than Apple goes on repeating a message we failed to take.
+const MISSED_ENDING_MS = 7 * membership.DAY_MS;
 
 class AppStoreError extends Error {
   constructor(code) { super(code); this.code = code; }
@@ -37,7 +38,7 @@ function defaultStripe() {
 function createAppStore({
   db = require('../db/app-store'),
   pool = require('../db/pool'),
-  setUserPlan = (...args) => require('../db/users').setUserPlan(...args),
+  closeOpenSessions = (...args) => require('./membership-checkout').closeOpenSessions(...args),
   getStripe = defaultStripe,
   listLiveSubscriptions = require('./stripe-subscriptions').listLiveSubscriptions,
   env = process.env,
@@ -86,14 +87,22 @@ function createAppStore({
     return rows[0] || null;
   }
 
-  /** The Apple purchase paying for this member's access now, or null. Works with the feature off, so nobody who paid is dropped. */
-  async function livePurchase(userId) {
-    try {
-      return rules.liveRow(await db.listForUser(userId));
-    } catch (err) {
-      if (err && err.code === '42P01') return null; // the tables aren't there yet, so nobody has bought
+  // Works with the feature off, so nobody who paid is dropped.
+  async function purchasesOf(userId) {
+    try { return await db.listForUser(userId); }
+    catch (err) {
+      if (err && err.code === '42P01') return []; // the tables aren't there yet, so nobody has bought
       throw err;
     }
+  }
+
+  /** The Apple purchase paying for this member's access now, or null. */
+  const livePurchase = async (userId) => rules.liveRow(await purchasesOf(userId));
+
+  /** The Apple purchase that Apple may still charge for, with or without access now, or null. */
+  async function chargeablePurchase(userId) {
+    const rows = await purchasesOf(userId);
+    return rules.liveRow(rows) || rows.find((r) => rules.mayStillCharge(r)) || null;
   }
 
   async function paysWithStripe(customerId) {
@@ -108,25 +117,35 @@ function createAppStore({
     }
   }
 
-  /** Make users.plan match what is being paid for. Pro and Max are never touched. */
-  async function syncPlan(userId) {
+  /** Make users.plan match what is being paid for. Pro and Max are never touched. `except`: see db settlePlan. */
+  async function syncPlan(userId, except = null) {
     const user = await userRow(userId);
     if (!user) return 'gone';
-    if (await livePurchase(userId)) {
-      if (!membership.isPaidPlan(user.plan)) await setUserPlan(userId, membership.MEMBERSHIP.key);
-      return 'active';
-    }
-    if (String(user.plan).toLowerCase() === membership.MEMBERSHIP.key && !(await paysWithStripe(user.stripe_customer_id))) {
-      await setUserPlan(userId, 'free');
-    }
-    return 'ended';
+    const live = rules.liveRow((await purchasesOf(userId)).filter((r) => r.originalTransactionId !== except));
+    const paid = live || String(user.plan).toLowerCase() !== membership.MEMBERSHIP.key || await paysWithStripe(user.stripe_customer_id);
+    const state = await db.settlePlan(userId, { ended: paid ? [] : [membership.MEMBERSHIP.key], except });
+    if (state === 'active') await closeCheckout(user.stripe_customer_id);
+    return state;
   }
 
-  /** A Stripe membership ended. The member goes to free unless Apple is still being paid. */
+  // A payment page left open on the website must not be payable as well. The
+  // purchase already counts, so a fault here is only logged.
+  async function closeCheckout(customerId) {
+    const stripe = customerId && getStripe();
+    if (!stripe) return;
+    try { await closeOpenSessions(stripe, customerId); }
+    catch (err) { log.error('[app-store] an open checkout page could not be closed:', safeError(err)); }
+  }
+
+  /** A Stripe membership ended. The member goes to free unless Apple is still being paid (true). */
   async function endStripePlan(userId) {
-    const live = await livePurchase(userId);
-    await setUserPlan(userId, live ? membership.MEMBERSHIP.key : 'free');
-    return !!live;
+    try {
+      return await db.settlePlan(userId, { ended: membership.PAID_PLANS }) === 'active';
+    } catch (err) {
+      if (!err || err.code !== '42P01') throw err;
+      await require('../db/users').setUserPlan(userId, 'free');
+      return false;
+    }
   }
 
   function notePrice(row) {
@@ -149,18 +168,26 @@ function createAppStore({
     const { owner, before } = await ownersOf(transaction);
     if (owner !== null && owner !== Number(userId)) throw new AppStoreError('other_account');
     notePrice(row);
-    if (!(await db.save(userId, row)) && (await db.ownerOf(row.originalTransactionId)) !== Number(userId)) {
+    await handOver(before, userId, row);
+    if (!(await db.save(userId, row)) && (await db.find(row.originalTransactionId))?.userId !== Number(userId)) {
       throw new AppStoreError('other_account'); // an old purchase, or saved for someone else a moment ago
     }
-    if (before !== null && before !== Number(userId)) await syncPlan(before);
     return syncPlan(userId);
   }
 
   // The id sent with the purchase says whose it is. Without one that is still
-  // in use, it stays with the member it was last saved for (`before`).
+  // in use, it stays with the member it was last saved for (`before.userId`).
   async function ownersOf(transaction) {
-    const before = await db.ownerOf(String(transaction.originalTransactionId));
-    return { owner: await db.userForToken(transaction.appAccountToken) ?? before, before };
+    const before = await db.find(String(transaction.originalTransactionId));
+    return { owner: await db.userForToken(transaction.appAccountToken) ?? before?.userId ?? null, before };
+  }
+
+  // A newer purchase with the same Apple Account by another member: the last
+  // one's membership is settled first, so a fault leaves everything to try again.
+  async function handOver(before, userId, row) {
+    if (before && before.userId !== Number(userId) && row.purchasedAt > before.purchasedAt) {
+      await syncPlan(before.userId, row.originalTransactionId);
+    }
   }
 
   /**
@@ -182,24 +209,28 @@ function createAppStore({
     if (userId === null) return 'unknown_member'; // their account was deleted
     if (environment === 'Sandbox' && !mayUseSandbox((await userRow(userId))?.email)) return 'sandbox_ignored';
     notePrice(row);
+    await handOver(before, userId, row);
     const saved = await db.save(userId, row);
-    if (before !== null && before !== userId) await syncPlan(before);
     // Also after an older message: an earlier try may have saved it and then failed here.
     const state = await syncPlan(userId);
     return saved ? state : 'older_message';
   }
 
-  /** Daily: end memberships whose ending Apple never managed to tell us about. */
-  async function clearLapsed({ nowMs = Date.now() } = {}) {
+  /**
+   * Daily: end memberships whose ending Apple never managed to tell us about,
+   * and switch on any that were paid for but not switched on.
+   */
+  async function dailyCheck({ nowMs = Date.now() } = {}) {
     let members;
-    try { members = await db.lapsedMembers(new Date(nowMs - MISSED_ENDING_MS)); }
-    catch (err) { if (err && err.code === '42P01') return { ended: 0, failed: 0 }; throw err; }
-    let ended = 0; let failed = 0;
+    try {
+      members = [...await db.lapsedMembers(new Date(nowMs - MISSED_ENDING_MS)), ...await db.unpaidWithPurchase()];
+    } catch (err) { if (err && err.code === '42P01') return { ended: 0, restored: 0, failed: 0 }; throw err; }
+    const result = { ended: 0, restored: 0, failed: 0 };
     for (const userId of members) {
-      try { if (await syncPlan(userId) === 'ended') ended += 1; }
-      catch (err) { failed += 1; log.error('[app-store] could not check an ended membership:', safeError(err)); }
+      try { result[await syncPlan(userId) === 'active' ? 'restored' : 'ended'] += 1; }
+      catch (err) { result.failed += 1; log.error('[app-store] a membership could not be checked:', safeError(err)); }
     }
-    return { ended, failed };
+    return result;
   }
 
   /** What the app's plan page needs. `paid` is whether the member already has a membership. */
@@ -213,7 +244,7 @@ function createAppStore({
     };
   }
 
-  return { livePurchase, syncPlan, endStripePlan, recordPurchase, handleNotification, clearLapsed, offerFor, availableTo };
+  return { livePurchase, chargeablePurchase, endStripePlan, recordPurchase, handleNotification, dailyCheck, offerFor, availableTo };
 }
 
 let shared;

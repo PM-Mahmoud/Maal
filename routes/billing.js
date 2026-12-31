@@ -433,7 +433,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
 
   try {
     // Already paying through Apple in the iPhone app: never sell a second one.
-    if (await appStore().livePurchase(req.session.userId)) {
+    if (await appStore().chargeablePurchase(req.session.userId)) {
       return res.redirect(303, '/app/settings/membership?billing=already');
     }
     // Everyone pays the same price (new and re-joining members alike).
@@ -584,7 +584,7 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     const customerId = rows[0] && rows[0].stripe_customer_id;
 
     // Paid through Apple: only the member can cancel that, in Apple's settings.
-    if (await appStore().livePurchase(req.session.userId) && !(customerId && (await listLiveSubscriptions(stripe, customerId)).length)) {
+    if (await appStore().chargeablePurchase(req.session.userId) && !(customerId && (await listLiveSubscriptions(stripe, customerId)).length)) {
       return res.redirect('/app/settings/membership');
     }
 
@@ -658,7 +658,7 @@ router.post('/cancel', requireAuthJson, async (req, res) => {
     let outcome = 'downgraded';
     const customerId = stripe ? await customerIdFor(req.session.userId) : null;
     const live = stripe && customerId ? await listLiveSubscriptions(stripe, customerId) : [];
-    if (!live.length && await appStore().livePurchase(req.session.userId)) {
+    if (!live.length && await appStore().chargeablePurchase(req.session.userId)) {
       return res.status(409).json({ error: MANAGED_BY_APPLE, code: 'managed_by_apple' });
     }
     if (!live.length) {
@@ -780,15 +780,19 @@ async function membershipHandler(req, res) {
     const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
     const plan = String((rows[0] && rows[0].plan) || 'free').toLowerCase();
     const customerId = rows[0] && rows[0].stripe_customer_id;
-    const answer = async (summary) => {
+    const answer = async (summary, { stripePays = false } = {}) => {
       const live = await appStore().livePurchase(req.session.userId);
+      // Apple's renewal failed and it is still trying the card: no access, but
+      // joining again would mean paying twice.
+      const retrying = !live && !summary.paid && await appStore().chargeablePurchase(req.session.userId);
+      if (retrying) summary = { ...summary, pastDue: true };
       // Someone paying twice sees the website one, which they can cancel here.
       const throughApple = live && !(summary.paid && (summary.renewsOn || summary.endsOn));
       const shown = throughApple ? appStoreSummary(live) : summary;
       return res.json({
         ...shown,
-        managedBy: throughApple ? 'apple' : shown.paid && shown.hasBilling ? 'stripe' : null,
-        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid),
+        managedBy: throughApple || retrying ? 'apple' : shown.paid && shown.hasBilling ? 'stripe' : null,
+        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid || stripePays),
       });
     };
     const stripe = getStripe();
@@ -799,8 +803,12 @@ async function membershipHandler(req, res) {
       // there is billing to manage and a membership that ended.
       // Without an answer from Stripe the page still opens, so they can join.
       const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })
-        .catch((err) => { console.error('[billing] past membership lookup failed:', safeError(err)); return { data: [] }; });
-      return await answer(membershipSummary({ plan, hasCustomer: data.length > 0, past: data }));
+        .catch((err) => { console.error('[billing] past membership lookup failed:', safeError(err)); return { data: null }; });
+      const past = data || [];
+      // Paid on the website but not switched on yet, or Stripe can't say: the app must not sell another.
+      return await answer(membershipSummary({ plan, hasCustomer: past.length > 0, past }), {
+        stripePays: !data || past.some((s) => LIVE_SUBSCRIPTION_STATUSES.includes(s.status)),
+      });
     }
     const live = await listLiveSubscriptions(stripe, customerId);
     let sub = primarySubscription(live);

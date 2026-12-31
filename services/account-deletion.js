@@ -38,7 +38,7 @@ async function defaultDeps() {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
   const { revokeAllConsents, forgetMember } = require('./bankfeed-consents');
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember, appleMembership: (id) => require('./app-store').appStore().livePurchase(id) };
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember, appleMembership: (id) => require('./app-store').appStore().chargeablePurchase(id) };
 }
 
 /**
