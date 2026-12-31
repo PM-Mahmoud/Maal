@@ -70,6 +70,8 @@ envs:
   - { key: ISAACUS_API_KEY, type: SECRET, scope: RUN_TIME }
   # Market data + search
   - { key: FINNHUB_API_KEY, type: SECRET, scope: RUN_TIME }
+  # Changes nothing until TWELVE_DATA_ENABLED is "true" too (DEPLOY.md).
+  - { key: TWELVE_DATA_API_KEY, type: SECRET, scope: RUN_TIME }
   - { key: EXA_API_KEY, type: SECRET, scope: RUN_TIME }
   - { key: FINANCIAL_DATASETS_API_KEY, type: SECRET, scope: RUN_TIME }
   # Vault object storage (Cloudflare R2)
