@@ -44,45 +44,53 @@ Done on 31 December at `do-test.hellomaal.com`. What it showed:
   Transform Rule, so the secret and hostname headers arrive. It also sets
   `X-Maal-Client-IP`, so DigitalOcean has `VISITOR_IP_HEADER=X-Maal-Client-IP`.
 - With `ORIGIN_SECRET` set, the `*.ondigitalocean.app` address answers 403 to
-  everything except `/health`.
+  everything except `/health` and public build files its edge already holds.
 - Passed: public pages, emailed-code sign-in, the visitor's own address in the
   security list, app pages, and Ask HelloMaal streaming.
-- Not tried yet: opening a Vault file stored by Render, finishing a Google sign-in (Google doesn't know the practice
-  hostname), admin, a real Stripe event.
+- Not tried yet: uploading a Vault file or opening one stored by Render,
+  finishing a Google sign-in (Google doesn't know the practice hostname), admin,
+  and a real Stripe event.
 
 **Limit:** Workers Free allows 100,000 requests a day, reset at midnight UTC.
 Past that every address answers error 1027, webhooks included. Move to Workers
-Paid (US$5 a month) before opening to the public.
+Paid (US$5 a month) before opening to the public. If 1027 ever appears, upgrade,
+or delete the routes while Render still runs.
 
 ### 3. Switch (Mahmoud says yes first)
 
 1. Agree a quiet hour with no merges to `main`, and check DigitalOcean runs the
-   newest commit.
+   newest commit. Write down the four current DNS targets, outside this
+   public repo: they are the way back. Check that the "Origin headers" rule sets both
+   headers on all four hostnames.
 2. Deploy the Worker as `hellomaal-digitalocean`, with its `workers.dev` address
    off. Leave DNS alone.
-3. Add four fail-closed routes to it: `hellomaal.com/*`, `www.hellomaal.com/*`,
-   `app.hellomaal.com/*` and `admin.hellomaal.com/*`. Traffic moves when each
-   route is saved. Don't add `help.hellomaal.com`.
+3. Add the fail-closed route `admin.hellomaal.com/*` first and open admin through
+   Access. If it answers 404, the Access header didn't arrive: delete the route
+   and stop, and don't loosen the admin check. Then add `app.hellomaal.com/*`,
+   `www.hellomaal.com/*` and `hellomaal.com/*`. Traffic moves when each route is
+   saved. Don't add `help.hellomaal.com`.
 4. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email
-   code, `admin` opens through Access, a Stripe test event returns 200, the bank
-   feed webhook answers 401 without a signature (404 = feed off, 503 = secret
-   missing) and the callback works, cron-job.org's next runs succeed, and Sentry
-   shows the new release. `/health` answers 404 on public hostnames by design.
+   code, a Vault file uploads and one stored by Render opens, a Stripe test event
+   returns 200, the bank feed webhook answers 401 without a signature (404 = feed
+   off, 503 = secret missing) and the callback works, cron-job.org's next runs
+   succeed, and Sentry shows the new release. `/health` answers 404 on public hostnames by design.
 5. Remove the practice Worker, its route, the `do-test` DNS record and its entry
    in the Transform Rule.
 
 **Way back:** delete the four routes. DNS still points at Render, so traffic
 returns there at once. Nothing is lost, because both hosts use the same database
-and Vault storage. It works only while Render still runs.
+and Vault storage. It works only while Render still runs. Once DNS points at
+DigitalOcean (section 4), put the old targets back first, then delete the routes.
 
 ### 4. Stop Render (Mahmoud says yes again)
 
 1. Check that `VAULT_ENCRYPTION_KEY` and the other encryption keys are saved
-   outside Render. Deleting the service deletes its copy.
+   outside Render, and that a Vault file stored by Render opened on DigitalOcean.
+   Deleting the service deletes its copy.
 2. Moving the Render workspace to the free Hobby plan before 1 January should
    avoid the US$25 plan fee, and keeps the old service as the way back for about
    US$0.81 a day (2 GB size, billed by the second). Check the Billing page.
-3. Before deleting the service, point the four DNS records at the
+3. Just before deleting the service, point the four DNS records at the
    `*.ondigitalocean.app` address, still proxied, so no record names a Render
    address that someone else could claim. The Worker still answers for them.
 4. Delete the service when the way back isn't needed. Then remove `render.yaml`.
