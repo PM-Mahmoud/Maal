@@ -34,7 +34,7 @@ Back link to Market watch. Header: logo, name, ticker · exchange, star toggle. 
 - `GET /holding/:symbol` → `{ symbol, profile, quote, metrics, news, position, watchlisted }`
 - `GET /holding/:symbol/history?range=1M` → `{ range, points: [{ date, close }], change, changePercent }`
 
-Data: Finnhub (`FINNHUB_API_KEY`) for quotes, profile, metrics, search, crypto, earnings, news; financialdatasets (`FINANCIAL_DATASETS_API_KEY`) for daily price history; Frankfurter for AUD/USD. Everything degrades to empty states without keys.
+Data: Finnhub (`FINNHUB_API_KEY`) for quotes, profile, metrics, search, crypto, earnings, news; financialdatasets (`FINANCIAL_DATASETS_API_KEY`) for daily price history; Frankfurter for AUD/USD. Twelve Data (`TWELVE_DATA_API_KEY` with `TWELVE_DATA_ENABLED=true`) comes first for quotes and daily price history when it is on. Everything degrades to empty states without keys.
 
 Storage: `market_watchlist (user_id, symbol, name, created_at)`, migration `1764600200000`, additive. Every query filters by `user_id`.
 
@@ -57,8 +57,7 @@ Pure helpers: `lib/market-watch.js` (ASX status + holidays, sector bars, USD→A
 | Sectors, reporting dates | Needs a data plan | Yes |
 | Index moves | US-listed ETF proxy (EWA) | US-listed ETF proxies (SPY, QQQ) |
 
-ASX prices appear by themselves once `FINNHUB_API_KEY` is on a plan that quotes `.AX` symbols: suggestions add BHP and CBA on the ASX, and holding pages show the price and stats. Charts, sectors and reporting dates would still need their own source.
+ASX prices and charts appear by themselves once Twelve Data is on with a plan that covers the ASX (`services/twelvedata.js`): suggestions add BHP and CBA on the ASX, and holding pages show the price and chart. Key stats, sectors and reporting dates would still need their own source.
 
 ## Open questions
-- Which licensed source to use for ASX prices.
 - Early closes (ASX: Christmas Eve and New Year's Eve; US: the day after Thanksgiving and others) are not modelled.

@@ -6,13 +6,15 @@
 // SETUP (~1 min): sign up free at finnhub.io → copy the API key →
 // Render: Environment → FINNHUB_API_KEY = <key>. Free tier ~60 calls/min.
 
+const twelvedata = require('./twelvedata');
+
 const BASE = 'https://finnhub.io/api/v1';
 
 function apiKey() {
   return (process.env.FINNHUB_API_KEY || '').trim();
 }
 function hasMarketData() {
-  return !!apiKey();
+  return !!apiKey() || twelvedata.isEnabled();
 }
 
 // Tiny in-memory cache so repeated dashboard loads don't burn the rate limit.
@@ -41,7 +43,7 @@ const asxRefused = new Map(); // endpoint -> time to try again
 const isAsxCall = (path) => /[?&]symbol=[^&]*\.AX(&|$)/i.test(path);
 
 async function get(path) {
-  if (!hasMarketData()) return null;
+  if (!apiKey()) return null;
   const endpoint = path.split('?')[0];
   const asx = isAsxCall(path);
   if (asx && Date.now() < (asxRefused.get(endpoint) || 0)) return null;
@@ -59,11 +61,14 @@ async function get(path) {
   }
 }
 
-// Real-time quote for one symbol → { symbol, price, change, percent } or null
+// Latest quote for one symbol → { symbol, price, change, percent } or null.
+// Twelve Data answers first when it is switched on, then Finnhub.
 async function getQuote(symbol) {
   const sym = String(symbol || '').trim().toUpperCase();
   if (!sym) return null;
   return cached(`quote:${sym}`, 60 * 1000, async () => {
+    const first = await twelvedata.getQuote(sym);
+    if (first) return first;
     const q = await get(`/quote?symbol=${encodeURIComponent(sym)}`);
     if (!q || typeof q.c !== 'number' || q.c === 0) return null;
     return { symbol: sym, price: q.c, change: q.d, percent: q.dp, high: q.h, low: q.l, prevClose: q.pc };
