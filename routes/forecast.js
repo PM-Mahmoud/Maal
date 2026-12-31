@@ -20,7 +20,6 @@ const { project } = require('../lib/forecast-engine');
 const scenario = require('../lib/forecast-scenario');
 const { engineSummary, acceptAiSummary, summaryPrompt, withSummary } = require('../lib/forecast-summary');
 
-
 function defaultDeps() {
   return {
     db: require('../db/forecast'),
