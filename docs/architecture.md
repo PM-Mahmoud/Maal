@@ -27,7 +27,8 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
   `/login` asks for the app's account and then returns to that page.
 - The iPhone app's key works only under `/api` (`lib/app-sign-in.js`). `routes/member-api.js` serves the two website
   addresses the app also needs there: `GET /api/v1/membership` (read only) and `POST /api/v1/feedback`. Joining,
-  switching and cancelling stay on the website.
+  switching and cancelling stay on the website. Two-step sign-in can be changed with a key, but only together with the
+  password or a code emailed for that change, and every iPhone is then signed out.
 - Failed-login lockout: `users.locked_until` + `incrementFailedAttempts` (see `db/users.js`).
   OTP brute-force: `users.otp_attempts` / `otp_locked_until`.
 - 2FA: `users.two_factor_enabled` gates a 6-digit email OTP at login.

@@ -483,11 +483,13 @@ async function withSecurityAttempt(userId, verify) {
     if (user) {
       const locked = user.otp_locked_until > new Date();
       outcome = await verify(user, locked, {
-        consumeOtp: async (code) => {
+        // With { purpose }, only a code issued for exactly that counts.
+        consumeOtp: async (code, { purpose = null } = {}) => {
           const { rowCount } = await client.query(
             `DELETE FROM user_otp_codes
-             WHERE user_id = $1 AND code_hash = $2 AND expires_at > clock_timestamp()`,
-            [userId, hashOtp(code)]
+             WHERE user_id = $1 AND code_hash = $2 AND expires_at > clock_timestamp()
+               AND ($3::text IS NULL OR purpose = $3)`,
+            [userId, hashOtp(code), purpose]
           );
           if (rowCount) await clearLegacyOtp(userId, client);
           return rowCount > 0;

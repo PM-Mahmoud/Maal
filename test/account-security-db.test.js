@@ -135,6 +135,15 @@ async function main() {
     assert.equal(await users.withSecurityAttempt(2, async (_user, _locked, tx) => ((await tx.setTwoFactor(false)) ? 'success' : 'credentials_changed')), 'success');
     assert.equal((await pool.query('SELECT two_factor_enabled FROM users WHERE id = 2')).rows[0].two_factor_enabled, false);
     assert.equal((await pool.query('SELECT version FROM credential_versions WHERE user_id = 2')).rows[0].version, 4, 'the check does not advance the version');
+
+    // A code only counts for what it was issued for, when that is asked.
+    const tryCode = (opts) => users.withSecurityAttempt(2, async (_user, _locked, tx) => ((await tx.consumeOtp('123456', opts)) ? 'success' : 'wrong'));
+    await users.setOtp(2, '123456', new Date(Date.now() + 60000), { purpose: 'login' });
+    assert.equal(await tryCode({ purpose: 'app_disable' }), 'wrong');
+    assert.equal(await tryCode(), 'success', 'the website asks for no purpose');
+    await users.setOtp(2, '123456', new Date(Date.now() + 60000), { purpose: 'app_disable' });
+    assert.equal(await tryCode({ purpose: 'app_disable' }), 'success');
+    assert.equal(await tryCode({ purpose: 'app_disable' }), 'wrong', 'and only once');
     console.log('✓ Account security PostgreSQL contract passed');
   } finally {
     await pool.end();
