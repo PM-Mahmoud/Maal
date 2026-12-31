@@ -1,7 +1,7 @@
 // routes/feedback.js
 // In-app feedback and support reports — POST /feedback from the sidebar modals.
 //
-// routes/member-api.js serves the same handler at POST /api/v1/feedback.
+// routes/member-api.js serves the same handlers at POST /api/v1/feedback.
 //
 // Two destinations, in priority order:
 //   1. Postgres (`feedback` table) — the durable record. Must succeed.
@@ -16,12 +16,23 @@ const router = express.Router();
 const { addFeedback } = require('../db/feedback');
 const { sendTeamNotification } = require('../services/email');
 const { findUserById } = require('../db/users');
+const { feedbackLimiter } = require('../lib/rate-limiters');
 
-async function feedbackHandler(req, res) {
+function requireMember(req, res, next) {
   if (!req.session.userId) return res.status(401).json({ error: 'Not signed in.' });
+  next();
+}
+
+function requireMessage(req, res, next) {
+  const message = req.body && req.body.message;
+  req.feedbackMessage = typeof message === 'string' ? message.trim().slice(0, 4000) : '';
+  if (!req.feedbackMessage) return res.status(400).json({ error: 'Tell us a little more first.' });
+  next();
+}
+
+async function saveFeedback(req, res) {
   try {
-    const message = String(req.body.message || '').trim().slice(0, 4000);
-    if (!message) return res.status(400).json({ error: 'Tell us a little more first.' });
+    const message = req.feedbackMessage;
     const page = String(req.body.page || '').slice(0, 200);
     const userId = req.session.userId;
 
@@ -56,7 +67,10 @@ async function feedbackHandler(req, res) {
     res.status(500).json({ error: 'Could not save feedback.' });
   }
 }
-router.post('/feedback', feedbackHandler);
+// The limit counts per member, so it comes after the sign-in check, and a blank
+// message doesn't use one up.
+const feedbackHandlers = [requireMember, requireMessage, feedbackLimiter, saveFeedback];
+router.post('/feedback', feedbackHandlers);
 
 module.exports = router;
-module.exports.feedbackHandler = feedbackHandler;
+module.exports.feedbackHandlers = feedbackHandlers;

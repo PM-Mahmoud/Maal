@@ -1483,7 +1483,7 @@ async function s2CategorisedTransactions(userId) {
 // tested). The model (gateway 'cheap' role) only writes an explanation, which
 // lib/budget-wording.js strips of any number it didn't receive. Works with no
 // AI key and on the Free plan: the suggestion is returned without wording.
-// Generating wording requires same-origin intent and uses one Ask Maal message.
+// Generating wording requires same-origin intent, or the iPhone app's key, and uses one Ask Maal message.
 // ?wording=0 skips the model (e.g. when the user only re-opens the builder).
 // → { suggestion, wording: { summary, why[] } | null, wording_status }
 router.get('/v1/budgets/suggestion', async (req, res) => {
@@ -1503,9 +1503,11 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
   let wordingStatus = 'skipped';
   // Only the dashboard request may spend a credit. Express also sends HEAD
   // through GET handlers, and Fetch Metadata 'none' allows direct navigation.
+  // The iPhone app sends no browser headers. req.appSignIn is set only from its
+  // checked key, which another site can't attach the way a browser sends cookies.
   if (suggestion.enoughData && req.query.wording !== '0'
       && req.method === 'GET' && req.get('Sec-Fetch-Site') !== 'none'
-      && isOwnOriginRequest(req)) {
+      && (req.appSignIn || isOwnOriginRequest(req))) {
     const gateway = require('../services/gateway');
     if (!gateway.hasRole('cheap')) wordingStatus = 'unavailable';
     else {

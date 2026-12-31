@@ -1,4 +1,4 @@
-# DigitalOcean App Platform spec — Maal in Sydney (next to Neon ap-southeast-2).
+# DigitalOcean App Platform spec — HelloMaal in Sydney (next to Neon ap-southeast-2).
 # Replaces render.yaml. See docs/migration-digitalocean.md for the full runbook.
 #
 # Validate before use:   doctl apps spec validate .do/app.yaml
@@ -8,14 +8,15 @@
 # Paste the values in the DigitalOcean dashboard (App → Settings → App-Level
 # Environment Variables → Encrypt). Never put a real value in this file.
 
-name: maal
+name: hellomaal
 region: syd
 
-# DigitalOcean puts its own Cloudflare in front of every app. Left on, it
-# rewrites email addresses with a script our Content Security Policy blocks
-# (they show as "[email protected]"), and its cache holds back streamed answers.
-disable_email_obfuscation: true
-disable_edge_cache: true
+# DigitalOcean puts its own Cloudflare in front of every app, and it can rewrite
+# email addresses with a script our Content Security Policy blocks. It refuses
+# these two settings (31 Dec 2026) while the app has no custom domain, so they
+# are off here. Uncomment both if a domain is ever added to the app.
+# disable_email_obfuscation: true
+# disable_edge_cache: true
 
 # Shared by every component (web, worker, jobs). Values are set in the dashboard.
 envs:

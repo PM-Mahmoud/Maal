@@ -7,7 +7,7 @@ import { aud, updatedLabel } from "@/components/maal/home/format";
 import { dismissCard, useCardDismissed } from "@/components/maal/home/prefs";
 import { ConfirmDialog } from "@/components/maal/settings/ui";
 import { resolveInstitution } from "@/lib/institutions";
-import { connectionNotice, nameList, possibleDuplicates, sharingDate } from "../../../../../shared/bank-connections.mjs";
+import { connectionNotice, homeLoansTwice, nameList, possibleDuplicates, sharingDate } from "../../../../../shared/bank-connections.mjs";
 import { parseAccountParam, accountParam } from "../../../../../shared/account-detail.mjs";
 import type { HomeAccount } from "../../../../../shared/home-accounts.mjs";
 import { ACCOUNTS_CHANGED_EVENT, setPreference, updateAccountRow } from "./api";
@@ -33,10 +33,61 @@ export function BankNotice({ feeds }: { feeds: BankFeeds | null }) {
   );
 }
 
-/** Above the accounts: ones added by hand that the bank may now be sharing too. */
+/** Above the accounts: what may count twice, because the bank now shares it or because a home loan was typed in two places. */
 export function DuplicateNotices({ feeds, accounts }: { feeds: BankFeeds | null; accounts: HomeAccount[] }) {
-  if (!feeds?.connection) return null;
-  return <>{possibleDuplicates(accounts, bankKey).map((pair) => <DuplicateNotice key={pair.manual.id} {...pair} />)}</>;
+  return (
+    <>
+      {feeds?.connection && possibleDuplicates(accounts, bankKey).map((pair) => <DuplicateNotice key={pair.manual.id} {...pair} />)}
+      {homeLoansTwice(accounts).map((pair) => <HomeLoanNotice key={pair.debt.id} {...pair} />)}
+    </>
+  );
+}
+
+/** A home loan added as its own debt and typed on a property. "Count it once" hides the debt; the property keeps its loan. */
+function HomeLoanNotice({ debt, properties }: { debt: HomeAccount; properties: HomeAccount[] }) {
+  const key = `homeloan.${debt.id}.${properties.map((p) => p.id).join(".")}`;
+  const dismissed = useCardDismissed(key);
+  const [busy, setBusy] = useState(false);
+  if (dismissed) return null;
+  const count = async (include: boolean) => {
+    const row = parseAccountParam(accountParam(debt.id));
+    if (!row) throw new Error("We couldn’t update this account.");
+    await setPreference(row.table, row.rowId, { include_in_net_worth: include });
+    changed();
+  };
+  const undo = () => void count(true).catch(() => toast.error("We couldn’t put it back. Turn on Show in net worth on the loan."));
+  const fix = async () => {
+    setBusy(true);
+    try {
+      await count(false);
+      toast.success(`${debt.name} no longer counts in your net worth`, {
+        description: "The loan on your property still does.", action: { label: "Undo", onClick: undo },
+      });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "We couldn’t update this account.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="mh-card ac-notice" aria-label={`${debt.name} may count twice`}>
+      <span className="ac-tile" aria-hidden><Copy /></span>
+      <span className="ac-option-text">
+        <strong>Is your home loan counted twice?</strong>
+        <span>
+          {`${debt.name} (`}<span className="mh-amount">{aud(debt.categories.debts)}</span>{") is a debt, and "}
+          {properties.map((p, i) => (
+            <span key={p.id}>{i > 0 && (i === properties.length - 1 ? " and " : ", ")}{`${p.name} has a loan of `}<span className="mh-amount">{aud(p.categories.debts)}</span></span>
+          ))}
+          {". If it’s the same loan, count it once."}
+        </span>
+      </span>
+      <span className="ac-notice-actions">
+        <button type="button" className="ac-btn ac-btn--secondary" onClick={() => dismissCard(key)}>Keep both</button>
+        <button type="button" className="ac-btn ac-btn--secondary" disabled={busy} onClick={() => void fix()}>{busy ? "Saving…" : "Count it once"}</button>
+      </span>
+    </section>
+  );
 }
 
 function DuplicateNotice({ manual, connected }: { manual: HomeAccount; connected: HomeAccount[] }) {

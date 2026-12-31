@@ -6,6 +6,11 @@ const express = require('express');
 const { fetchMetadataGuard } = require('../lib/security-headers');
 const { name: sessionCookieName } = require('../lib/session-cookie');
 
+const appSignIn = require('../lib/app-sign-in');
+
+const APP_KEY = `hmapp_${'a'.repeat(43)}`;
+process.env.APP_SIGN_IN = 'on';
+let underLimit = true;
 const calls = [];
 const now = new Date();
 const previousMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -23,7 +28,7 @@ require('../db/users').findUserById = async (id) => ({ id });
 require('../services/access').forUser = async () => ({ plan: 'member' });
 require('../db/usage').incrementIfUnder = async (userId, feature) => {
   calls.push(['quota', userId, feature]);
-  return 1;
+  return underLimit ? 1 : null;
 };
 const gateway = require('../services/gateway');
 gateway.hasRole = () => true;
@@ -34,8 +39,11 @@ gateway.completeAs = async (role) => {
 
 const app = express();
 app.use(fetchMetadataGuard);
+app.use(appSignIn.createAttachAppSignIn({
+  db: { findByKey: async (hash) => (hash === appSignIn.hash(APP_KEY) ? { id: '1', userId: 8, credentialVersion: 0 } : null) },
+}));
 app.use((req, _res, next) => {
-  req.session = req.get('Cookie') === `${sessionCookieName}=test` ? { userId: 7 } : {};
+  if (!req.session) req.session = req.get('Cookie') === `${sessionCookieName}=test` ? { userId: 7 } : {};
   next();
 });
 app.use('/api', require('../routes/api'));
@@ -91,4 +99,37 @@ test('dashboard requests still spend one credit before generating wording', asyn
     assert.equal(body.wording.summary, 'Keep spending steady.');
     assert.deepEqual(calls, [['quota', 7, 'advisor_messages'], ['model', 'cheap']]);
   }
+});
+
+const fromApp = (key, headers = {}) => suggestion({ Authorization: `Bearer ${key}`, ...headers }, { authenticated: false });
+
+test('the iPhone app gets the wording for one credit of its own member', async () => {
+  calls.length = 0;
+  const body = await (await fromApp(APP_KEY)).json();
+  assert.equal(body.wording_status, 'ok');
+  assert.equal(body.wording.summary, 'Keep spending steady.');
+  assert.deepEqual(calls, [['quota', 8, 'advisor_messages'], ['model', 'cheap']]);
+});
+
+test('at the monthly limit the app and the website both get the figures alone', async (t) => {
+  t.after(() => { underLimit = true; });
+  underLimit = false;
+  for (const send of [() => fromApp(APP_KEY), () => suggestion({ 'Sec-Fetch-Site': 'same-origin' })]) {
+    calls.length = 0;
+    const body = await (await send()).json();
+    assert.equal(body.suggestion.enoughData, true);
+    assert.equal(body.wording, null);
+    assert.equal(body.wording_status, 'limit');
+    assert.deepEqual(calls.map((c) => c[0]), ['quota']);
+  }
+});
+
+test('a wrong key is refused, and another bearer token with a cookie does not get past the browser check', async () => {
+  calls.length = 0;
+  assert.equal((await fromApp(`hmapp_${'b'.repeat(43)}`)).status, 401);
+  // Not an app key at all: the cookie is what signs this in, so the check applies.
+  const res = await suggestion({ Authorization: 'Bearer something-else', 'Sec-Fetch-Site': 'cross-site' });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).wording_status, 'skipped');
+  assert.deepEqual(calls, []);
 });
