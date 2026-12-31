@@ -308,16 +308,27 @@ const FOLLOWUPS_HEADING_RE = new RegExp('(?:(^|\\n)' + HEADING_WORDS + ':?[*_]{0
 // repeat the questions already shown as buttons. A line with anything else in it,
 // such as a closing question of its own, stays, and so does an answer that would
 // be left empty.
-const TRAILING_BREAK_RE = /(?:\s|<br\s*\/?>)+$/i;
 const plainQuestion = (s) => s.toLowerCase().replace(/[‘’`]/g, "'").replace(/[^a-z0-9$%'.]+/g, ' ').replace(/^ ?\d+\. /, '').replace(/[ .]+$/, '').trim();
-function dropLeftovers(text, followUps) {
-  const buttons = new Set(followUps.map(plainQuestion));
-  let kept = text.replace(TRAILING_BREAK_RE, '');
+function trimBreaks(text) {
+  let out = text.trimEnd();
+  for (let m; (m = /<br\s{0,3}\/?>$/i.exec(out.slice(-10))); ) out = out.slice(0, -m[0].length).trimEnd();
+  return out;
+}
+function dropLeftovers(text, buttonQuestions) {
+  const buttons = new Set(buttonQuestions.map(plainQuestion));
+  let kept = trimBreaks(text);
+  let cut = false;
   while (kept) {
     const start = kept.lastIndexOf('\n') + 1;
-    const questions = kept.slice(start).split(/(?<=\?[*_"”]{0,3})\s+/).map(plainQuestion).filter(Boolean);
-    if (!questions.length || !questions.every((q) => buttons.has(q))) break;
-    kept = kept.slice(0, start).replace(TRAILING_BREAK_RE, '');
+    const line = kept.slice(start);
+    const questions = line.split(/(?<=\?[*_"”]{0,3})(?:\s|<br\s{0,3}\/?>)+/i).map(plainQuestion).filter(Boolean);
+    const repeated = questions.length > 0 && questions.every((q) => buttons.has(q));
+    // A lead-in such as "You might also ask:" has nothing under it once they go.
+    const leadIn = cut && line.length <= 80 && /^[^.!?]+:[*_]{0,3}$/.test(line.trim());
+    if (!repeated && !leadIn) break;
+    cut = true;
+    kept = trimBreaks(kept.slice(0, start));
+    if (leadIn) break;
   }
   return kept || text;
 }
@@ -338,20 +349,24 @@ function parseDirectives(raw) {
     } catch (e) { /* ignore malformed block */ }
   }
   let followUps = [];
+  let asked = []; // the same questions before they are cut to button length
   FOLLOWUPS_RE.lastIndex = 0;
   const fm = FOLLOWUPS_RE.exec(text);
   if (fm) {
     try {
       const arr = JSON.parse(fm[1].trim());
-      if (Array.isArray(arr)) followUps = arr.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 3);
+      if (Array.isArray(arr)) {
+        asked = arr.filter((x) => typeof x === 'string').slice(0, 3);
+        followUps = asked.map((x) => x.slice(0, 120));
+      }
     } catch (e) { /* ignore */ }
   }
   // Before the headings go, so one written above repeated questions goes too.
   const blockAt = fm ? fm.index : text.length;
-  const tidy = dropLeftovers(text.slice(0, blockAt), followUps) + '\n\n' + text.slice(blockAt);
+  const tidy = dropLeftovers(text.slice(0, blockAt), asked) + '\n\n' + text.slice(blockAt);
   const clean = tidy.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1$2').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
   // Again, for leftovers written after the block.
-  return { text: dropLeftovers(clean, followUps), widgetRequests, followUps };
+  return { text: dropLeftovers(clean, asked), widgetRequests, followUps };
 }
 
 // Build renderable widgets from validated requests + the data context. Unknown

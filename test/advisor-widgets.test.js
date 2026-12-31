@@ -88,6 +88,8 @@ test('a stray <br> and questions repeated from the buttons are cut from the end 
     answer + '\n\n- ' + qs.join('\n- ') + '\n' + block,
     answer + '\n\n1. ' + qs[0] + '\n2. ' + qs[1] + '\n\n<br>\n\n' + block,
     answer + '\n\n**Follow-up questions:**\n' + qs.join('\n') + '\n' + block,
+    answer + '\n\nYou might also ask:\n- ' + qs[0] + '\n' + block,
+    answer + '\n\n' + qs[0] + '<br>' + qs[1] + '\n' + block,
     answer + '\n\n**' + qs[0] + '** ' + qs[1] + '\n' + block,
   ]) assert.strictEqual(W.parseDirectives(raw).text, answer, JSON.stringify(raw));
   assert.deepStrictEqual(W.parseDirectives(answer + '\n' + qs.join(' ') + block).followUps, qs);
@@ -102,6 +104,12 @@ test('a closing question of the answer itself stays, and an answer is never empt
     'Line one<br>line two.',
     'What is a HELP debt?',
   ]) assert.strictEqual(W.parseDirectives(text + block).text, text);
+  const long = 'What happens to my repayments ' + 'and my balance '.repeat(8) + 'next year?';
+  assert.strictEqual(W.parseDirectives('Done.\n\n' + long + '\n```maal-followups [' + JSON.stringify(long) + ']```').text, 'Done.');
+  // A long run of spaces is not slow to trim.
+  const started = Date.now();
+  W.parseDirectives('a' + ' '.repeat(50000) + 'b');
+  assert.ok(Date.now() - started < 500);
   // No buttons: questions at the end are part of the answer.
   assert.strictEqual(W.parseDirectives('Done.\n\nHow is it indexed?').text, 'Done.\n\nHow is it indexed?');
 });

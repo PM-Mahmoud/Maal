@@ -249,6 +249,11 @@ test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', (
     ['My gift voucher expired after 18 months. Can they do that?', 'gift-cards-and-discount-vouchers'],
     ['My employer went into liquidation and still owes my super.', 'fair-entitlements-guarantee'],
     ["I'm on JobSeeker and having surgery. Do I keep looking for work?", 'social-security-guide/3/11/5/10'],
+    ['My boss went bust owing me super', 'fair-entitlements-guarantee'],
+    ['My employer went into liquidation and owes me super', 'fair-entitlements-guarantee'],
+    ["Company I work for went into liquidation, does FEG cover super?", 'fair-entitlements-guarantee'],
+    ['My two grandkids live with me full time, what help can I get?', 'family-assistance-guide/2/8/2/10'],
+    ["My gift card is two years old and the shop won't take it", 'gift-cards-and-discount-vouchers'],
     ['We are underinsured. What happens if we make a small claim?', 'ica1984220/s44'],
   ];
   for (const [q, page] of expected) {
@@ -256,7 +261,9 @@ test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', (
     assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
   }
   // Near misses stay clear of every new page.
-  for (const q of ['Should I sell my house and put the money into super?', "I'm behind on my mortgage. What can I do?", 'How much do supermarkets pay in tax?',
+  for (const q of ['Should I sell my house and put the money into super?', 'If I sell my house can I put the money into my super as a downsizer contribution?',
+    'Kidney surgery: is dental work covered by medicare?', 'My 70-year-old mum needs dental work, is there any help?', "I'm on JobSeeker and sold my broken car. Do I report it?",
+    'The stock market collapsed, should I move my super? I work for a big company', 'How long does it take for a gift card to arrive?', "I'm behind on my mortgage. What can I do?", 'How much do supermarkets pay in tax?',
     'How do I apply for a scholarship?', 'How do I nominate a beneficiary for my existing super?', 'Can I split super with my ex-wife in the divorce?',
     'How is child support worked out?', 'How much Family Tax Benefit will I get?', "I haven't given my bank my TFN. What happens to my interest?", 'How much HECS will I repay on $80,000?',
     'How much deposit do I need for a house in Sydney?', 'Should I renovate or save for a deposit in Sydney?', 'Can my sister witness my will in NSW?', 'Can I write a will online?',
