@@ -35,15 +35,29 @@ test('dollar amounts are read however they are typed', () => {
   assert.deepEqual(dollarAmounts('$1.2 million, $1.5m, 80,000 dollars'), [1200000, 1500000, 80000]);
   assert.deepEqual(dollarAmounts('I am 45, hurt in 2024, off work 12 months, postcode 2000'), []);
   assert.deepEqual(dollarAmounts('$450 a week'), []);
+  assert.deepEqual(dollarAmounts('$200 000, AUD 210,000, $1.2 mill and $300,000.50'), [200000, 210000, 1200000, 300001]);
 });
 
 test('a compensation and Centrelink question gets the worked weeks', () => {
   const text = workedFigures([Q], D);
   assert.match(text, /Lump sum \$200,000: half is \$100,000, which gives 74 weeks\./);
-  assert.match(text, /part of it is for lost earnings/);
+  assert.match(text, /includes lost earnings/);
   // A follow-up with a new amount, and one with none.
   assert.match(workedFigures([Q, 'What if it was $300,000?'], D), /\$300,000: half is \$150,000, which gives 111 weeks/);
   assert.match(workedFigures([Q, 'Does that stop my wife getting it too?'], D), /74 weeks/);
+});
+
+test('the settlement is picked out from other amounts, or no figure is given', () => {
+  const lines = (...qs) => (workedFigures(qs, D).match(/^- .*/gm) || []).join('|');
+  assert.match(lines("I'm getting a workers comp settlement. Legal fees are $30,000, medical bills $20,000, I earned $70,000 a year, and the lump sum is $200,000. When can I get Centrelink?"), /^- Lump sum \$200,000[^|]*74 weeks\.$/);
+  assert.match(lines(Q, 'What if I also had $5,000 in the bank?'), /^- Lump sum \$200,000/, 'an unrelated later amount does not replace it');
+  assert.equal(lines('My workers comp payout is $200,000 or $250,000. What about Centrelink?'), '', 'two candidates: not guessed');
+});
+
+test('a court award or an earlier settlement gets no figure, because the sum is different', () => {
+  for (const q of ['A court awarded me $400,000 compensation after a contested hearing, $200,000 of it for lost earnings. When can I get Centrelink?',
+    'I settled my workers comp for $200,000 in May 2024. When can I get Centrelink?',
+    'I settled my workers comp for $200,000 two years ago. When can I get Centrelink?']) assert.equal(workedFigures([q], D), '', q);
 });
 
 test('other questions, and dates past the limit, get nothing', () => {
