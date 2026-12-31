@@ -5,6 +5,7 @@ import {
   type Reconciliation, type ReconciliationAdjustment,
 } from "@/lib/transactions-depth.functions";
 import { audCents } from "@/components/maal/home/format";
+import { isoDate } from "../../../../../../shared/transactions-list.mjs";
 import { TxDialog } from "./TxDrawer";
 import { describeAccount, type AccountInfo } from "./useTransactionsData";
 
@@ -16,7 +17,7 @@ export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo>
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<Record<string, ReconciliationAdjustment[]>>({});
   const [adjusting, setAdjusting] = useState<Reconciliation | null>(null);
-  const [form, setForm] = useState({ amount: "", reason: "", effective_at: new Date().toISOString().slice(0, 10) });
+  const [form, setForm] = useState({ amount: "", reason: "", effective_at: isoDate(new Date()) });
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { getReconciliations().then(setItems).catch((e) => setError(e?.message || "Couldn’t load reconciliation.")); }, []);
@@ -67,7 +68,7 @@ export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo>
                 <p className="m-0">Difference: <strong className="mh-amount">{audCents(diff)}</strong></p>
                 <button type="button" className="tx-btn-sm" onClick={() => {
                   setAdjusting(item);
-                  setForm({ amount: String(diff), reason: "", effective_at: new Date().toISOString().slice(0, 10) });
+                  setForm({ amount: String(diff), reason: "", effective_at: isoDate(new Date()) });
                 }}>Add adjustment</button>
               </div>
             )}
@@ -88,7 +89,7 @@ export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo>
         <form onSubmit={submit} className="tx-form">
           <p className="tx-muted tx-small m-0">Adjustments create a permanent audit entry. To correct one later, add an equal reversing adjustment.</p>
           <NumberField label="Adjustment amount" dollars negative required value={form.amount} onChange={(amount) => setForm({ ...form, amount })} />
-          <DateField label="Effective date" required max={new Date().toISOString().slice(0, 10)} value={form.effective_at} onChange={(effective_at) => setForm({ ...form, effective_at })} />
+          <DateField label="Effective date" required max={isoDate(new Date())} value={form.effective_at} onChange={(effective_at) => setForm({ ...form, effective_at })} />
           <AreaField label="Reason" required minLength={3} maxLength={500} value={form.reason} onChange={(reason) => setForm({ ...form, reason })} />
           <div className="tx-foot-row">
             <button type="button" className="tx-btn-line" onClick={() => setAdjusting(null)}>Cancel</button>

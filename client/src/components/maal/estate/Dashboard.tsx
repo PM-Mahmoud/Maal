@@ -313,6 +313,7 @@ function SignedDialog({ version, open, onOpenChange, onDone }: { version: string
   const [on, setOn] = useState(todayIso());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => { if (open) { setOn(todayIso()); setError(""); } }, [open]);
   const submit = async () => {
     setBusy(true); setError("");
     try { const r = await markSigned(on, version); onDone(r.will); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }

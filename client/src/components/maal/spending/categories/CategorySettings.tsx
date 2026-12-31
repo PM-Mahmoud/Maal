@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useToday } from "@/lib/use-today";
 import { Trash2 } from "lucide-react";
 import { categoryBreakdown } from "../../../../../../shared/spending-overview.mjs";
 import { applyRules, deleteRule, listRules, type TxnRule } from "@/lib/transactions-depth.functions";
@@ -57,7 +58,7 @@ export function CategorySettings({ transactions, custom, ruleOpen, onRule, onSet
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<{ title: string; text?: string } | null>(null);
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const monthShort = today.toLocaleDateString("en-AU", { month: "long" });
 
   const refreshRules = useCallback(() => { void listRules().then(setRules).catch(() => setRules([])); }, []);

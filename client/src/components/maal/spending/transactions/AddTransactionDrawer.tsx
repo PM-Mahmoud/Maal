@@ -27,7 +27,8 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
   const [accountId, setAccountId] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (open) { setForm(blank(today)); setAccountId(""); setErrors({}); setSaveError(null); } }, [open, today]);
+  // Only when it opens: midnight passing must not clear what the member has typed.
+  useEffect(() => { if (open) { setForm(blank(today)); setAccountId(""); setErrors({}); setSaveError(null); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<ManualForm>) => {
     setForm((f) => ({ ...f, ...patch }));

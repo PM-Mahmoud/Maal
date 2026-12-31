@@ -6,6 +6,7 @@
 // Progress is derived server-side (lib/goal-progress.js, tested); the page
 // maths (status, plan, milestones) is shared/goals.mjs (tested).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useToday } from "@/lib/use-today";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { averageMonthlyIncome, savingsTarget } from "../../../../../shared/spending-breakdown.mjs";
 import { averageFullMonths } from "../../../../../shared/goals.mjs";
@@ -130,7 +131,7 @@ export function useGoalsData() {
     }).catch(() => {});
   }, []);
 
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const budget = useMemo(() => {
     const overall = spending.budgets.find((b) => !b.category_group);
     const income = averageMonthlyIncome(spending.transactions, today, 3);
