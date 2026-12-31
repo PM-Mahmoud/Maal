@@ -75,6 +75,37 @@ test('text before the follow-up block that is part of the answer stays (HEL-417)
   assert.strictEqual(W.parseDirectives('Done.\n\nFollow-up questions:').text, 'Done.\n\nFollow-up questions:');
 });
 
+test('a stray <br> and questions repeated from the buttons are cut from the end (HEL-426)', () => {
+  const qs = ['What would my repayment be on $90,000?', 'How does a voluntary repayment change this?', "Does HECS indexation apply before or after my repayment?"];
+  const block = '```maal-followups ' + JSON.stringify(qs) + '```';
+  const answer = 'You would repay about $9,077.';
+  for (const raw of [
+    answer + '\n\n<br>',
+    answer + '\n\n<br>\n' + block,
+    answer + '\n' + block + '\n\n<br/>',
+    answer + '\n\n' + qs.join(' ') + '\n\n' + block,
+    answer + '\n\n' + block + '\n\n' + qs.join(' '),
+    answer + '\n\n- ' + qs.join('\n- ') + '\n' + block,
+    answer + '\n\n1. ' + qs[0] + '\n2. ' + qs[1] + '\n\n<br>\n\n' + block,
+    answer + '\n\n**Follow-up questions:**\n' + qs.join('\n') + '\n' + block,
+    answer + '\n\n**' + qs[0] + '** ' + qs[1] + '\n' + block,
+  ]) assert.strictEqual(W.parseDirectives(raw).text, answer, JSON.stringify(raw));
+  assert.deepStrictEqual(W.parseDirectives(answer + '\n' + qs.join(' ') + block).followUps, qs);
+});
+
+test('a closing question of the answer itself stays, and an answer is never emptied (HEL-426)', () => {
+  const block = '\n```maal-followups ["What is a HELP debt?","How is it indexed?"]```';
+  for (const text of [
+    'It depends on your visa.\n\nWhich visa do you hold?',
+    'It depends.\n\nWhich visa do you hold? What is a HELP debt?',
+    'Ask your provider: What is a HELP debt?',
+    'Line one<br>line two.',
+    'What is a HELP debt?',
+  ]) assert.strictEqual(W.parseDirectives(text + block).text, text);
+  // No buttons: questions at the end are part of the answer.
+  assert.strictEqual(W.parseDirectives('Done.\n\nHow is it indexed?').text, 'Done.\n\nHow is it indexed?');
+});
+
 test('malformed JSON in a directive is ignored, not thrown', () => {
   const p = W.parseDirectives('Text\n```maal-widget {not json}```');
   assert.strictEqual(p.widgetRequests.length, 0);

@@ -304,6 +304,24 @@ const FOLLOWUPS_RE = /```maal-followups\s*([\s\S]*?)```/g;
 const HEADING_WORDS = '[^\\n.!?:]{0,60}(?:follow[- ]?ups?\\b|questions? you (?:might|may|could)\\b|(?:next|other|more) questions\\b)[^\\n.!?:]{0,40}';
 const FOLLOWUPS_HEADING_RE = new RegExp('(?:(^|\\n)' + HEADING_WORDS + ':?[*_]{0,3}|([.!?]["”’)*]{0,3})[ \\t]+' + HEADING_WORDS + ':[*_]{0,3})\\s*(?=```maal-followups)', 'gi');
 
+// Leftovers at the end of an answer (HEL-426): a stray "<br>", and lines that only
+// repeat the questions already shown as buttons. A line with anything else in it,
+// such as a closing question of its own, stays, and so does an answer that would
+// be left empty.
+const TRAILING_BREAK_RE = /(?:\s|<br\s*\/?>)+$/i;
+const plainQuestion = (s) => s.toLowerCase().replace(/[‘’`]/g, "'").replace(/[^a-z0-9$%'.]+/g, ' ').replace(/^ ?\d+\. /, '').replace(/[ .]+$/, '').trim();
+function dropLeftovers(text, followUps) {
+  const buttons = new Set(followUps.map(plainQuestion));
+  let kept = text.replace(TRAILING_BREAK_RE, '');
+  while (kept) {
+    const start = kept.lastIndexOf('\n') + 1;
+    const questions = kept.slice(start).split(/(?<=\?[*_"”]{0,3})\s+/).map(plainQuestion).filter(Boolean);
+    if (!questions.length || !questions.every((q) => buttons.has(q))) break;
+    kept = kept.slice(0, start).replace(TRAILING_BREAK_RE, '');
+  }
+  return kept || text;
+}
+
 // Parse the model's raw reply: pull out widget requests + follow-ups and strip
 // the fenced blocks from the visible text. Returns { text, widgetRequests, followUps }.
 function parseDirectives(raw) {
@@ -328,8 +346,12 @@ function parseDirectives(raw) {
       if (Array.isArray(arr)) followUps = arr.filter((x) => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 3);
     } catch (e) { /* ignore */ }
   }
-  const clean = text.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1$2').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
-  return { text: clean, widgetRequests, followUps };
+  // Before the headings go, so one written above repeated questions goes too.
+  const blockAt = fm ? fm.index : text.length;
+  const tidy = dropLeftovers(text.slice(0, blockAt), followUps) + '\n\n' + text.slice(blockAt);
+  const clean = tidy.replace(WIDGET_RE, '').replace(FOLLOWUPS_HEADING_RE, '$1$2').replace(FOLLOWUPS_RE, '').replace(/\n{3,}/g, '\n\n').trim();
+  // Again, for leftovers written after the block.
+  return { text: dropLeftovers(clean, followUps), widgetRequests, followUps };
 }
 
 // Build renderable widgets from validated requests + the data context. Unknown
