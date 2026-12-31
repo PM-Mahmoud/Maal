@@ -36,6 +36,7 @@
 
 /* ---------- Shared bits ---------- */
 .iv-muted { margin: 0; color: var(--mh-muted); font-size: 15px; line-height: 20px; }
+.iv-recap-open { margin-top: 12px; }
 .iv-note { margin: 12px 0 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .iv-footnote { margin: 20px 0 0; max-width: 760px; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
 .iv-pad { padding: 0 clamp(16px, 2.5cqi, 20px) 20px; }

@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AskMenu, HomeCard } from "@/components/maal/home/HomeCard";
 import { briefKeys, getMarketBrief } from "@/components/maal/briefs/api";
+import { MarketBriefStory } from "@/components/maal/briefs/MarketBriefStory";
 import { Sparkles } from "lucide-react";
 import { ago } from "./api";
 import { Skel } from "./parts";
 
 /**
- * HelloMaal's market recap (Figma 172:12501 / 180:895). Renders today's daily
+ * The market brief on Market watch (Figma 172:12501 / 180:895). Renders today's daily
  * market brief (services/market-brief via /api/v1/briefs/market-brief, shared
  * React Query cache with Home). Content comes only from that pipeline: the
  * fact-checked AI brief or its data-only fallback, labelled as such.
@@ -14,14 +16,15 @@ import { Skel } from "./parts";
 export function MarketRecapCard() {
   const q = useQuery({ queryKey: briefKeys.market, queryFn: getMarketBrief, staleTime: 10 * 60 * 1000 });
   const b = q.data;
+  const [reading, setReading] = useState(false);
 
   return (
-    <HomeCard label="Market recap" icon={Sparkles} labelId="iv-recap-label" className="iv-recap" fold={{ id: "market-recap", short: "Recap" }}
+    <HomeCard label="Market brief" labelId="iv-recap-label" className="iv-recap"
       actions={<AskMenu about="today’s market" question="What moved the Australian and US share markets today, and how might it relate to my holdings?" />}>
       {q.isLoading ? (
         <div style={{ display: "grid", gap: 8 }} aria-busy="true"><Skel h={18} w="40%" /><Skel h={14} /><Skel h={14} /><Skel h={14} w="70%" /></div>
       ) : q.isError || !b ? (
-        <p className="iv-muted">Today’s market recap couldn’t be loaded. Try again a little later.</p>
+        <p className="iv-muted">Today’s market brief couldn’t be loaded. Try again a little later.</p>
       ) : (
         <>
           <article className="iv-recap-box" aria-labelledby="iv-recap-label">
@@ -46,12 +49,14 @@ export function MarketRecapCard() {
               </section>
             ))}
           </article>
+          {b.available && <button type="button" className="hp-btn iv-recap-open" aria-haspopup="dialog" onClick={() => setReading(true)}>Read the full brief</button>}
           <p className="iv-note">
             {b.ai ? "Written by HelloMaal AI from market data and news, then fact-checked against those sources. " : "A summary of today’s market data. "}
             General information only, not a recommendation to buy or sell.
           </p>
         </>
       )}
+      {reading && <MarketBriefStory onClose={() => setReading(false)} />}
     </HomeCard>
   );
 }

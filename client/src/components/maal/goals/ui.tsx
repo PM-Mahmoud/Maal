@@ -84,8 +84,9 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
 export type MenuAction = "open" | "edit" | "monthly" | "forecast" | "reached" | "archive" | "unarchive" | "delete";
 
 /** Goal ⋯ menu (Figma 279:1549 card, 279:1081 drawer). */
-export function GoalMenu({ label, onAction, canForecast, reached, archived, showOpen = true, triggerClass = "gl-iconbtn" }: {
-  label: string; onAction: (a: MenuAction) => void; canForecast: boolean; reached: boolean; archived: boolean; showOpen?: boolean; triggerClass?: string;
+export function GoalMenu({ label, onAction, canForecast, reached, archived, showOpen = true, showEdit = true, showMonthly = true, triggerClass = "gl-iconbtn" }: {
+  label: string; onAction: (a: MenuAction) => void; canForecast: boolean; reached: boolean; archived: boolean; /** Off where the page already has its own control for it. */
+  showOpen?: boolean; showEdit?: boolean; showMonthly?: boolean; triggerClass?: string;
 }) {
   const item = (a: MenuAction, icon: ReactNode, text: string, danger = false) => (
     <DropdownMenu.Item className="gl-mitem" data-danger={danger ? "" : undefined} onSelect={() => onAction(a)}>{icon}{text}</DropdownMenu.Item>
@@ -96,8 +97,8 @@ export function GoalMenu({ label, onAction, canForecast, reached, archived, show
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="mh gl-menu" align="end" sideOffset={6} collisionPadding={12}>
           {showOpen && item("open", <ArrowUpRight aria-hidden />, "Open full page")}
-          {item("edit", <Pencil aria-hidden />, "Edit goal")}
-          {!archived && !reached && item("monthly", <CircleDollarSign aria-hidden />, "Change monthly amount")}
+          {showEdit && item("edit", <Pencil aria-hidden />, "Edit goal")}
+          {showMonthly && !archived && !reached && item("monthly", <CircleDollarSign aria-hidden />, "Change monthly amount")}
           {canForecast && item("forecast", <ChartLine aria-hidden />, "View in Forecast")}
           <DropdownMenu.Separator className="gl-msep" />
           {!archived && !reached && item("reached", <CircleCheck aria-hidden />, "Mark as reached")}

@@ -285,7 +285,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         {pool.length === 0 ? (
           <div className="vt-folder-empty">
             <p className="vt-text">No files in this folder yet.</p>
-            <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose(folderId)}><Upload aria-hidden />Upload files</button>
+            <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden />Upload files</button>
           </div>
         ) : (
           <>
@@ -331,7 +331,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         <PanelLayout label="Upload and help" panel={(
           <>
             <UploadCard items={uploads} dragOver={dragOver} folderOptions={folderOptions} target={target} onTarget={setTarget}
-              onChoose={() => choose()} onDismiss={(k) => setUploads((u) => u.filter((x) => x.key !== k))} dropProps={{}} />
+              onDismiss={(k) => setUploads((u) => u.filter((x) => x.key !== k))} />
             <AskCard title={view.kind === "folder" ? "Ask about this folder" : "Ask about your documents"} suggestions={suggestions} empty={emptyVault} />
             <PrivateCard />
           </>

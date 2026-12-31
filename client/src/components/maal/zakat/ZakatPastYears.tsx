@@ -50,7 +50,7 @@ export function ZakatPastYears() {
         <h1 className="zk-page-title">Zakat</h1>
         <div className="zk-eyebrow-row">
           <h2 className="mh-title">Past years</h2>
-          <Link to="/app/services/zakat" className="zk-textlink zk-eyebrow-end"><ChevronLeft aria-hidden />Calculator</Link>
+          {records?.length !== 0 && <Link to="/app/services/zakat" className="zk-textlink zk-eyebrow-end"><ChevronLeft aria-hidden />Calculator</Link>}
         </div>
 
         {error && <p className="zk-error" role="alert">{error}</p>}
@@ -109,9 +109,7 @@ export function ZakatPastYears() {
                             <DropdownMenu.Trigger className="zk-iconbtn" aria-label={`Options for ${niceDate(r.zakat_date)}`}><EllipsisVertical aria-hidden /></DropdownMenu.Trigger>
                             <DropdownMenu.Portal>
                               <DropdownMenu.Content className="mh zk zk-menu" align="end" sideOffset={6}>
-                                <DropdownMenu.Item className="zk-menu-item" onSelect={() => setViewing(r)}>View details</DropdownMenu.Item>
                                 <DropdownMenu.Item className="zk-menu-item" onSelect={() => patch(r, { paid: !r.paid_at })}>{r.paid_at ? "Mark as not paid" : "Mark as paid"}</DropdownMenu.Item>
-                                {r === latest && !passed && <DropdownMenu.Item className="zk-menu-item" onSelect={() => patch(r, { reminder: !r.reminder_on })}>{r.reminder_on ? "Turn reminder off" : "Turn reminder on"}</DropdownMenu.Item>}
                                 <DropdownMenu.Item className="zk-menu-item zk-menu-item--bad" onSelect={() => remove(r)}>Delete</DropdownMenu.Item>
                               </DropdownMenu.Content>
                             </DropdownMenu.Portal>

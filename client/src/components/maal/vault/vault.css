@@ -58,7 +58,7 @@
 .vt-iconbtn:hover, .vt-iconbtn[data-state="open"] { background: var(--mh-chip); }
 .vt-iconbtn svg { width: 16px; height: 16px; }
 .vt-iconbtn--line { width: 40px; height: 40px; border-color: var(--mh-line); background: var(--mh-card); }
-:is(.vt-iconbtn, .vt-folder, .vt-view, .vt-sort, .vt-more, .vt-crumb, .vt-drop, .vt-asks button, .vt-pick-row):focus-visible {
+:is(.vt-iconbtn, .vt-folder, .vt-view, .vt-sort, .vt-more, .vt-crumb, .vt-asks button, .vt-pick-row):focus-visible {
   outline: 2px solid var(--mh-focus); outline-offset: 2px;
 }
 .vt-menu-note { max-width: 240px; margin: 2px 8px 4px; color: var(--mh-muted); font-size: 13px; line-height: 17px; }
@@ -158,14 +158,12 @@
 .vt-upload .vt-h3 { margin-bottom: 12px; }
 .vt-drop {
   display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 20px 16px; border: 1.5px dashed var(--mh-line-strong);
-  border-radius: var(--mh-radius-sm); background: var(--mh-chip); color: var(--mh-ink); text-align: center; cursor: pointer;
+  border-radius: var(--mh-radius-sm); background: var(--mh-chip); color: var(--mh-ink); text-align: center;
   transition: background var(--mh-dur-fast) var(--mh-ease-in), border-color var(--mh-dur-fast) var(--mh-ease-in);
 }
-.vt-drop:hover { background: var(--mh-hover); }
+@media (max-width: 767px) { .vt-drop { display: none; } } /* nothing to drag on a phone */
 .vt-drop[data-over] { border-color: var(--mh-accent); background: var(--mh-badge); }
 .vt-drop strong { margin-top: 8px; font-weight: 500; font-size: 15px; }
-.vt-drop small { color: var(--mh-muted); font-size: 13px; }
-.vt-drop[data-over] small { color: var(--mh-badge-ink); }
 .vt-drop-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: var(--mh-radius-tile); background: var(--mh-card); box-shadow: inset 0 0 0 1px var(--mh-line); color: var(--mh-ink); }
 .vt-drop-icon svg { width: 18px; height: 18px; }
 .vt-uploads { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }

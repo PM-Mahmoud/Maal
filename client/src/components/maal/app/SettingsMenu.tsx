@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
-  ALargeSmall, Award, Bell, ChevronDown, ChevronRight, CircleDollarSign, Files, Gift, Headphones, Landmark,
+  ALargeSmall, Award, Bell, ChevronDown, ChevronRight, CircleDollarSign, Gift, Headphones, Landmark,
   Lock, LogOut, MessageSquare, Monitor, Moon, ScanFace, Settings, SlidersHorizontal, Sun, User, type LucideIcon,
 } from "lucide-react";
 import { MaalMark } from "@/components/maal/MaalMark";
@@ -33,7 +33,6 @@ const ACCOUNT: Row[] = [
 const RESOURCES: Row[] = [
   { label: "Support", icon: Headphones, event: OPEN_SUPPORT_EVENT },
   { label: "Share feedback", icon: MessageSquare, event: OPEN_FEEDBACK_EVENT },
-  { label: "Documents", icon: Files, to: "/app/vault" },
 ];
 
 const THEMES: { pref: ThemePref; label: string; icon: LucideIcon }[] = [
@@ -65,8 +64,8 @@ function MenuRow({ row, close, unread = 0 }: { row: Row; close: () => void; unre
   );
 }
 
-/** The gear menu content (Figma Settings menu 102:1119), shared by the desktop popover and the phone sheet. */
-function SettingsMenuBody({ close, unread }: { close: () => void; unread: number }) {
+/** The gear menu content (Figma Settings menu 102:1119), shared by the desktop popover and the phone sheet. `invite` is for phones: on a computer the gift is in the header, beside the gear. */
+function SettingsMenuBody({ close, unread, invite }: { close: () => void; unread: number; invite?: boolean }) {
   const { pref, setPref } = useTheme();
   const view = useView();
   const [appearanceOpen, setAppearanceOpen] = useState(false);
@@ -80,12 +79,12 @@ function SettingsMenuBody({ close, unread }: { close: () => void; unread: number
           ))}
         </div>
       </section>
-      <section className="as-mgroup" aria-labelledby="as-m-offer">
+      {invite && <section className="as-mgroup" aria-labelledby="as-m-offer">
         <h3 id="as-m-offer" className="as-mlabel">Special offer</h3>
         <Link to="/app/settings/refer" className="as-offer" onClick={close}>
           <Gift aria-hidden /><span>Invite friends to HelloMaal</span><ChevronRight aria-hidden className="size-4" />
         </Link>
-      </section>
+      </section>}
       <section className="as-mgroup" aria-labelledby="as-m-account">
         <h3 id="as-m-account" className="as-mlabel">Account</h3>
         <div className="as-mlist">{ACCOUNT.map((r) => <MenuRow key={r.label} row={r} close={close} unread={r.event === OPEN_NOTIFICATIONS_EVENT ? unread : 0} />)}</div>
@@ -155,7 +154,7 @@ export function SettingsMenu({ variant }: { variant: "popover" | "sheet" }) {
   }
   return (
     <Sheet open={open} onOpenChange={setOpen} title="Settings" trigger={<GearButton unread={unread} />}>
-      <SettingsMenuBody close={close} unread={unread} />
+      <SettingsMenuBody close={close} unread={unread} invite />
     </Sheet>
   );
 }
