@@ -1,6 +1,6 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-30 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-31 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
 
 ## 31 December 2026 plan (read this first)
 
@@ -34,39 +34,46 @@ on either host, so don't run one while the other host deploys.
 
 ### 2. Rehearse through Cloudflare
 
-DigitalOcean has its own Cloudflare in front of the app, so ours calls theirs.
-Prove that works before real traffic uses it.
+Done on 31 December at `do-test.hellomaal.com`. What it showed:
 
-1. Set `ORIGIN_SECRET` on DigitalOcean to Cloudflare's value.
-2. Add a proxied CNAME `do-test.hellomaal.com` to the `*.ondigitalocean.app`
-   address, and add that hostname to the "Origin headers" Transform Rule.
-3. Check on `do-test`:
-   - a page loads (a 403, 1000 or 1014 error means the two Cloudflares don't
-     work together: stop here, nothing has moved. The next thing to try is a small
-     Cloudflare Worker on `do-test` that fetches the `*.ondigitalocean.app` address
-     and sets the same headers; meanwhile Render stays, on the Hobby plan);
-   - `/auth/google` sends `redirect_uri=https://do-test.hellomaal.com/...`, which
-     proves the app sees the visitor's hostname;
-   - the sign-in log shows the visitor's own address. If it shows a Cloudflare
-     one, add `X-Maal-Client-IP` = `ip.src` to the Transform Rule **first**, then
-     set `VISITOR_IP_HEADER=X-Maal-Client-IP` on DigitalOcean;
-   - an Ask HelloMaal answer streams in, and a Vault file opens and uploads;
-   - the temporary address answers 403 to everything except `/health`.
+- A proxied CNAME straight to the `*.ondigitalocean.app` address answers **526**:
+  DigitalOcean's certificate doesn't cover our hostname, and its CDN guide says
+  not to add a proxied domain to the app. Keep SSL on Full (strict).
+- A small Worker, [`infra/cloudflare/digitalocean-worker.mjs`](../infra/cloudflare/digitalocean-worker.mjs),
+  fixes it by calling the app by its own name. It runs after the "Origin headers"
+  Transform Rule, so the secret and hostname headers arrive. It also sets
+  `X-Maal-Client-IP`, so DigitalOcean has `VISITOR_IP_HEADER=X-Maal-Client-IP`.
+- With `ORIGIN_SECRET` set, the `*.ondigitalocean.app` address answers 403 to
+  everything except `/health`.
+- Passed: public pages, emailed-code sign-in, the visitor's own address in the
+  security list, app pages, and Ask HelloMaal streaming.
+- Not tried yet: opening a Vault file stored by Render, finishing a Google sign-in (Google doesn't know the practice
+  hostname), admin, a real Stripe event.
+
+**Limit:** Workers Free allows 100,000 requests a day, reset at midnight UTC.
+Past that every address answers error 1027, webhooks included. Move to Workers
+Paid (US$5 a month) before opening to the public.
 
 ### 3. Switch (Mahmoud says yes first)
 
-1. Agree a quiet hour with no merges to `main`. Write down the current Cloudflare
-   targets of the apex, `www`, `app` and `admin` records: they are the way back.
-2. Point all four at the `*.ondigitalocean.app` address, still proxied.
-3. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email
+1. Agree a quiet hour with no merges to `main`, and check DigitalOcean runs the
+   newest commit.
+2. Deploy the Worker as `hellomaal-digitalocean`, with its `workers.dev` address
+   off. Leave DNS alone.
+3. Add four fail-closed routes to it: `hellomaal.com/*`, `www.hellomaal.com/*`,
+   `app.hellomaal.com/*` and `admin.hellomaal.com/*`. Traffic moves when each
+   route is saved. Don't add `help.hellomaal.com`.
+4. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email
    code, `admin` opens through Access, a Stripe test event returns 200, the bank
    feed webhook answers 401 without a signature (404 = feed off, 503 = secret
    missing) and the callback works, cron-job.org's next runs succeed, and Sentry
    shows the new release. `/health` answers 404 on public hostnames by design.
-4. Remove `do-test` from DNS and the Transform Rule.
+5. Remove the practice Worker, its route, the `do-test` DNS record and its entry
+   in the Transform Rule.
 
-**Way back:** put the four old targets back. Nothing is lost, because both hosts
-use the same database and Vault storage. It works only while Render still runs.
+**Way back:** delete the four routes. DNS still points at Render, so traffic
+returns there at once. Nothing is lost, because both hosts use the same database
+and Vault storage. It works only while Render still runs.
 
 ### 4. Stop Render (Mahmoud says yes again)
 
@@ -75,7 +82,10 @@ use the same database and Vault storage. It works only while Render still runs.
 2. Moving the Render workspace to the free Hobby plan before 1 January should
    avoid the US$25 plan fee, and keeps the old service as the way back for about
    US$0.81 a day (2 GB size, billed by the second). Check the Billing page.
-3. Delete the service when the way back isn't needed. Then remove `render.yaml`.
+3. Before deleting the service, point the four DNS records at the
+   `*.ondigitalocean.app` address, still proxied, so no record names a Render
+   address that someone else could claim. The Worker still answers for them.
+4. Delete the service when the way back isn't needed. Then remove `render.yaml`.
 
 ---
 

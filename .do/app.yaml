@@ -112,8 +112,9 @@ services:
     health_check:
       http_path: /health
       initial_delay_seconds: 20
-    # No custom domains here: Cloudflare proxies hellomaal.com, app. and www.
-    # to the *.ondigitalocean.app address, and DigitalOcean's external-CDN guide
+    # No custom domains here: a Cloudflare Worker passes hellomaal.com, app.,
+    # www. and admin. to the *.ondigitalocean.app address
+    # (infra/cloudflare/), and DigitalOcean's external-CDN guide
     # says not to add a proxied domain in App Platform (certificate renewals
     # fail). The app reads the visitor's hostname from Cloudflare's X-Maal-Host
     # header (DEPLOY.md, "Enable Cloudflare origin enforcement").
