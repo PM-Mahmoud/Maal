@@ -38,9 +38,15 @@ test('today changes once when the local day does, and not before', async () => {
   assert.equal(told, 2);
   assert.equal(store.get().getDate(), 2);
 
+  // One page re-rendering first must not stop the others hearing about the new day.
+  clock = new Date(2027, 0, 3, 0, 1);
+  store.get();
+  win.timers.get(1)();
+  assert.equal(told, 3);
+
   stop();
   assert.equal(win.timers.size, 0);
-  clock = new Date(2027, 0, 3, 7, 0);
-  assert.equal(store.get().getDate(), 3, 'a page opened later starts on the right day');
-  assert.equal(told, 2);
+  clock = new Date(2027, 0, 4, 7, 0);
+  assert.equal(store.get().getDate(), 4, 'a page opened later starts on the right day');
+  assert.equal(told, 3);
 });

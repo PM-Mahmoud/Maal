@@ -13,6 +13,7 @@ const WAKE_EVENTS = ["focus", "pageshow"];
  */
 export function createTodayStore(win, now = () => new Date()) {
   let current = now();
+  let told = current; // the day the listeners last heard about
   const listeners = new Set();
   let timer = null;
 
@@ -22,11 +23,14 @@ export function createTodayStore(win, now = () => new Date()) {
     return current;
   }
   const check = () => {
-    const before = current;
-    if (get() !== before) listeners.forEach((listener) => listener());
+    // Not "did get() change it": a render can have moved the day on already.
+    if (get() === told) return;
+    told = current;
+    listeners.forEach((listener) => listener());
   };
   function subscribe(listener) {
     if (!listeners.size) {
+      told = get();
       timer = win.setInterval(check, CHECK_MS);
       WAKE_EVENTS.forEach((name) => win.addEventListener(name, check));
       win.document.addEventListener("visibilitychange", check);
