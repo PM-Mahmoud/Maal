@@ -17,6 +17,7 @@ const gateway = require('./gateway');
 const { TERMS: SCORE_TERMS } = require('../lib/score-formula');
 const { buildConstantsPrompt } = require('../lib/au-constants');
 const { ruleSources, mergeSources, namedIn } = require('../lib/rule-sources');
+const { workedFigures } = require('../lib/advisor-worked-figures');
 const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-provider-privacy');
 const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { needsSecondLook } = require('../lib/advisor-second-look');
@@ -461,7 +462,10 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
   // Live search text is marked as data too, with the rule stated once (HEL-396).
   const markedLive = (found) => (canary.used ? '' : '\n' + canary.rule()) + web.section(found, canary.wrap);
   if (knowledgeResult?.live?.length) knowledgeSection += markedLive(knowledgeResult.live);
-  const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '');
+  // HEL-424: sums the app does for this question. Last, so the long part of the
+  // prompt that never changes still comes from the provider's cache.
+  const worked = workedFigures(messages.filter((m) => m && m.role === 'user').slice(-3).map((m) => m.content));
+  const systemPrompt = basePrompt + knowledgeSection + (systemExtra || '') + worked;
   // HEL-412: the app picks the questions worth a stronger model, not Haiku.
   // A member's monthly allowance is taken first, so two answers at once can't
   // both have the last one. A caller that passes no allowance gets Haiku alone.
