@@ -29,6 +29,7 @@ const {
   LIVE_STATUSES: LIVE_SUBSCRIPTION_STATUSES, isEnding, primarySubscription, switchTarget, switchUpdate, intervalOf,
 } = require('../lib/subscription-state');
 const stripeEvents = require('../db/stripe-events');
+const { appStore } = require('../services/app-store');
 const crypto = require('crypto');
 const PLANS = {
   member: {
@@ -299,8 +300,8 @@ router.post('/webhook',
             if (await hasOtherMembership(stripe, subscription)) {
               console.log('[billing] Subscription ended but another is live — plan unchanged');
             } else {
-              await setUserPlan(userId, 'free');
-              console.log('[billing] Downgraded to free via webhook (customer.subscription.deleted)');
+              const kept = await appStore().endStripePlan(userId);
+              console.log(`[billing] Subscription ended via webhook: ${kept ? 'still a member through Apple' : 'downgraded to free'}`);
             }
           }
           break;
@@ -312,8 +313,8 @@ router.post('/webhook',
           if (['unpaid', 'canceled'].includes(subscription.status)) {
             const userId = await userIdForCustomer(subscription.customer);
             if (userId && !(await hasOtherMembership(stripe, subscription))) {
-              await setUserPlan(userId, 'free');
-              console.log(`[billing] Downgraded to free via webhook (subscription ${subscription.status})`);
+              const kept = await appStore().endStripePlan(userId);
+              console.log(`[billing] Subscription ${subscription.status} via webhook: ${kept ? 'still a member through Apple' : 'downgraded to free'}`);
             }
           }
           break;
@@ -431,6 +432,10 @@ router.post('/checkout', requireAuth, async (req, res) => {
   }
 
   try {
+    // Already paying through Apple in the iPhone app: never sell a second one.
+    if (await appStore().livePurchase(req.session.userId)) {
+      return res.redirect(303, '/app/settings/membership?billing=already');
+    }
     // Everyone pays the same price (new and re-joining members alike).
     const buildParams = (customer) => ({
       mode: 'subscription',
@@ -578,6 +583,11 @@ router.post('/downgrade', requireAuth, async (req, res) => {
     );
     const customerId = rows[0] && rows[0].stripe_customer_id;
 
+    // Paid through Apple: only the member can cancel that, in Apple's settings.
+    if (await appStore().livePurchase(req.session.userId) && !(customerId && (await listLiveSubscriptions(stripe, customerId)).length)) {
+      return res.redirect('/app/settings/membership');
+    }
+
     // No Stripe customer on record — nothing to cancel, so just free them.
     if (!customerId) {
       await setUserPlan(req.session.userId, 'free');
@@ -625,6 +635,9 @@ async function customerIdFor(userId) {
   return (rows[0] && rows[0].stripe_customer_id) || null;
 }
 
+// Apple lets only the member cancel a membership bought in the iPhone app.
+const MANAGED_BY_APPLE = 'You pay for this membership through Apple. Cancel it in your iPhone’s Settings, under your name, then Subscriptions.';
+
 const CANCEL_REASONS = Object.freeze({
   too_expensive: 'Too expensive',
   not_using: 'Not using it enough',
@@ -645,6 +658,9 @@ router.post('/cancel', requireAuthJson, async (req, res) => {
     let outcome = 'downgraded';
     const customerId = stripe ? await customerIdFor(req.session.userId) : null;
     const live = stripe && customerId ? await listLiveSubscriptions(stripe, customerId) : [];
+    if (!live.length && await appStore().livePurchase(req.session.userId)) {
+      return res.status(409).json({ error: MANAGED_BY_APPLE, code: 'managed_by_apple' });
+    }
     if (!live.length) {
       await setUserPlan(req.session.userId, 'free');
     } else {
@@ -756,22 +772,35 @@ router.post('/portal', requireAuthJson, async (req, res) => {
 // Read-only: plan, start date, renewal date and card from Stripe for the
 // session user's own customer. Without Stripe (local/demo) the dates are null.
 // routes/member-api.js serves the same handler at GET /api/v1/membership.
+// `managedBy` says who takes the payments ('stripe', 'apple' or null), and
+// `appStore` what the iPhone app may offer (services/app-store.js offerFor).
 async function membershipHandler(req, res) {
-  const { membershipSummary } = require('../lib/membership-summary');
+  const { membershipSummary, appStoreSummary } = require('../lib/membership-summary');
   try {
     const { rows } = await pool.query('SELECT plan, stripe_customer_id FROM users WHERE id = $1', [req.session.userId]);
     const plan = String((rows[0] && rows[0].plan) || 'free').toLowerCase();
     const customerId = rows[0] && rows[0].stripe_customer_id;
+    const answer = async (summary) => {
+      const live = await appStore().livePurchase(req.session.userId);
+      // Someone paying twice sees the website one, which they can cancel here.
+      const throughApple = live && !(summary.paid && (summary.renewsOn || summary.endsOn));
+      const shown = throughApple ? appStoreSummary(live) : summary;
+      return res.json({
+        ...shown,
+        managedBy: throughApple ? 'apple' : shown.paid && shown.hasBilling ? 'stripe' : null,
+        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid),
+      });
+    };
     const stripe = getStripe();
     const hasCustomer = !!(stripe && customerId);
-    if (!hasCustomer) return res.json(membershipSummary({ plan }));
+    if (!hasCustomer) return await answer(membershipSummary({ plan }));
     if (!membership.isPaidPlan(plan)) {
       // Opening Checkout saves a customer, so only a past subscription means
       // there is billing to manage and a membership that ended.
       // Without an answer from Stripe the page still opens, so they can join.
       const { data } = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 100 })
         .catch((err) => { console.error('[billing] past membership lookup failed:', safeError(err)); return { data: [] }; });
-      return res.json(membershipSummary({ plan, hasCustomer: data.length > 0, past: data }));
+      return await answer(membershipSummary({ plan, hasCustomer: data.length > 0, past: data }));
     }
     const live = await listLiveSubscriptions(stripe, customerId);
     let sub = primarySubscription(live);
@@ -781,7 +810,7 @@ async function membershipHandler(req, res) {
       const customer = await stripe.customers.retrieve(customerId, { expand: ['invoice_settings.default_payment_method'] });
       customerPm = customer && customer.invoice_settings ? customer.invoice_settings.default_payment_method : null;
     }
-    res.json(membershipSummary({ plan, sub, customerPm, hasCustomer }));
+    await answer(membershipSummary({ plan, sub, customerPm, hasCustomer }));
   } catch (err) {
     console.error('[billing] membership summary error:', safeError(err));
     res.status(500).json({ error: 'Could not load your membership details.' });

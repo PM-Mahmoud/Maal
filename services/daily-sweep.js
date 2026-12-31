@@ -32,6 +32,7 @@ const STEPS = [
   ['digest', (options) => require('./digest').runDailyDigest(options)],
   ['zakat', (options) => require('./zakat-api').sendDueReminders(options)],
   ['renewals', () => require('./renewal-reminders').sendDueRenewalReminders()],
+  ['app-store', () => require('./app-store').appStore().clearLapsed()],
   ['bank-renewals', () => require('./bank-consent-reminders').sendDueBankReminders()],
   ['will-reviews', (options) => require('./estate-reminders').sendDueReviews(options)],
 ];

@@ -160,6 +160,14 @@ function fakeStorage({ failKeys = [] } = {}) {
     assert.ok(!pool.calls.some((c) => /^DELETE FROM users/.test(c.sql)));
   });
 
+  await test('someone paying through Apple is told first, then can still delete', async () => {
+    const pool = fakePool();
+    const deps = { pool, stripe: null, storage: null, log: quietLog, appleMembership: async () => ({ productId: 'x' }) };
+    await assert.rejects(() => deleteAccount(7, deps), (e) => e.code === 'app_store_membership');
+    assert.ok(!pool.calls.some((c) => /^DELETE/.test(c.sql)));
+    assert.strictEqual((await deleteAccount(7, deps, { appStoreAcknowledged: true })).deleted, true);
+  });
+
   await test('unknown user → not_found, nothing deleted', async () => {
     const pool = fakePool({ userExists: false });
     const r = await deleteAccount(7, { pool, stripe: null, storage: null, log: quietLog });

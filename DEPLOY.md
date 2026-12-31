@@ -42,6 +42,10 @@ The build runs pending database migrations and builds the React client and its r
 | `BANKFEED_A_WEBHOOK_SECRET` | The Base64 signing secret the provider shows when you register the webhook `<app host>/bank-feeds/bankfeed-a/webhook`. Unset = webhooks are answered 503 and only the daily refresh imports new data. Web service only |
 | `BANKFEED_TEST_EMAILS` | Comma-separated allow-list of test account emails that may use the bank feed. Empty means nobody. Optional `BANKFEED_REDIRECT_BASE_URL` overrides `BASE_URL` for the callback address |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Membership checkout and webhook verification when Stripe is enabled |
+| `APP_STORE_BILLING` | Optional. `on` lets members buy the membership inside the iPhone app through Apple (`services/app-store.js`). Any other value is off: the app shows no buying. People who already bought keep their membership and renewals still count, as long as `APP_STORE_APPLE_ID` stays set |
+| `APP_STORE_APPLE_ID` | The app's number in App Store Connect (App Information → Apple ID). Without it only test purchases by `APP_STORE_SANDBOX_EMAILS` work |
+| `APP_STORE_SANDBOX_EMAILS` | Optional. Comma-separated account emails whose free Apple test purchases count: our testers and the account given to Apple's app reviewer. Everyone else's are refused |
+| `APP_STORE_BUNDLE_ID` | Optional. The iPhone app's bundle id; default `com.hellomaal.app` |
 | `AI_UNLIMITED_EMAILS` | Optional. Comma-separated account emails with no monthly Ask HelloMaal message cap. Use is still counted, and plan, paywall, other feature limits and request rate limits don't change. Keep real emails out of the repo |
 | `TRIAL_ADVISOR_MESSAGES` | Optional. Ask HelloMaal messages a month during the 14-day free trial; default 25, never above the member allowance. Other trial limits match membership |
 | `ANTHROPIC_PAUSE_MS` | Optional. How long the gateway skips Claude after Anthropic reports that the spend limit or credit balance is used up; default 600000 (10 minutes). Answers and fact-checks go to the Azure strong deployment meanwhile, and `/internal/health` shows `anthropicPaused: true` |

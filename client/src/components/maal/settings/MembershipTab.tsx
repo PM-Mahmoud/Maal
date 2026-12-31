@@ -27,7 +27,7 @@ import { OPEN_SUPPORT_EVENT } from "@/components/maal/app/SettingsMenu";
 import { getUsage, type Usage } from "@/lib/usage.functions";
 import { getNotificationPrefs, saveNotificationPrefs } from "@/lib/notification-prefs.functions";
 import {
-  CANCEL_REASONS, cancelMembership, getMembership, openBillingPortal, reactivateMembership, switchMembership,
+  APPLE_SUBSCRIPTIONS_URL, CANCEL_REASONS, cancelMembership, getMembership, openBillingPortal, reactivateMembership, switchMembership,
   type BillingInterval, type MembershipSummary,
 } from "./api";
 import { Card, Drawer, LoadError } from "./ui";
@@ -106,6 +106,9 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   const state: State = m.paid ? (m.endsOn ? "cancelled" : "active") : trial?.active ? "trial" : "ended";
   const ai = usage.features.advisor_messages;
   const renewsOn = m.renewsOn;
+  // Bought in the iPhone app: only Apple can change or cancel it.
+  const apple = m.managedBy === "apple";
+  const manageWithApple = () => { setMenuOpen(false); window.open(APPLE_SUBSCRIPTIONS_URL, "_blank", "noopener"); };
   const endedOn = state === "ended" ? m.endedOn ?? null : null;
   const canSwitch = state === "active" && !!m.switchTo && !!renewsOn;
   const switchLabel = m.switchTo ? `${m.switchingTo ? "Keep" : "Switch to"} ${BILLING_NAME[m.switchTo]} billing` : "";
@@ -138,12 +141,13 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
 
   const items = (inMenu: boolean) => (
     <>
+      {apple && <MenuItem inMenu={inMenu} icon={<CreditCard aria-hidden />} label="Manage with Apple" onSelect={manageWithApple} />}
       {m.hasBilling && <MenuItem inMenu={inMenu} icon={<CreditCard aria-hidden />} label="Manage billing" onSelect={() => void manageBilling()} />}
       <MenuItem inMenu={inMenu} icon={<Headphones aria-hidden />} label="Get support" onSelect={openSupport} />
       {canSwitch && (
         <MenuItem inMenu={inMenu} icon={<CalendarSync aria-hidden />} label={switchLabel} onSelect={() => { setMenuOpen(false); setSwitchOpen(true); }} />
       )}
-      {state === "active" && (
+      {state === "active" && !apple && (
         <MenuItem inMenu={inMenu} danger icon={<X aria-hidden />} label="Cancel membership" onSelect={() => { setMenuOpen(false); setStep(1); }} />
       )}
     </>
@@ -199,7 +203,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
       {m.pastDue && (
-        <Banner tone="bad">We couldn’t take your renewal payment. Update your card in Manage billing to keep your membership.</Banner>
+        <Banner tone="bad">{apple ? "Apple couldn’t take your renewal payment. Update your card with Apple to keep your membership." : "We couldn’t take your renewal payment. Update your card in Manage billing to keep your membership."}</Banner>
       )}
       {banner && <BillingBannerView kind={banner} m={m} onDismiss={() => setBanner(undefined)} />}
 
@@ -234,7 +238,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         <JoinCard title={endedOn ? "Your membership has ended" : "Your free trial has ended"}
           text={`Your accounts, goals and documents are still here. Join to pick up where you left off. ${prices}`} />
       )}
-      {state === "cancelled" && (
+      {state === "cancelled" && !apple && (
         <section className="st-promo" aria-labelledby="st-reactivate">
           <h2 id="st-reactivate">Changed your mind?</h2>
           <p>Reactivate and your membership carries on as before. You won’t be charged until {m.endsOn}.</p>
