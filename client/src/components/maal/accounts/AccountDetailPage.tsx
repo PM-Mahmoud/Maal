@@ -332,23 +332,6 @@ export function AccountDetailPage({ param }: { param: string }) {
                             onSelect={() => void ask(`Tell me about my ${account.name} (${accountTypeLabel(account).toLowerCase()}): how has its balance changed and what should I keep an eye on?`)}>
                             <Sparkles aria-hidden /> Ask about this
                           </DropdownMenu.Item>
-                          {manual && (
-                            <DropdownMenu.Item className="mh-menu-item" onSelect={() => setEditOpen(true)}><Pencil aria-hidden /> Edit details</DropdownMenu.Item>
-                          )}
-                          {!closure && (
-                            <DropdownMenu.Item className="mh-menu-item" onSelect={() => void toggleNetWorth(!included)}>
-                              <EyeOff aria-hidden /> {included ? "Hide from net worth" : "Show in net worth"}
-                            </DropdownMenu.Item>
-                          )}
-                          {closable && (
-                            <DropdownMenu.Item className="mh-menu-item" onSelect={() => setConfirmClose(true)}><Archive aria-hidden /> Mark as closed</DropdownMenu.Item>
-                          )}
-                          {closure && (
-                            <DropdownMenu.Item className="mh-menu-item" disabled={busy} onSelect={() => void reopen()}><ArchiveRestore aria-hidden /> Reopen account</DropdownMenu.Item>
-                          )}
-                          {manual && (
-                            <DropdownMenu.Item className="mh-menu-item ac-menu-danger" onSelect={() => setConfirmDelete(true)}><Trash2 aria-hidden /> Delete account</DropdownMenu.Item>
-                          )}
                         </DropdownMenu.Content>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Root>

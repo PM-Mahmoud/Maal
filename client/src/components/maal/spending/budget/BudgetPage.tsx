@@ -5,7 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleDollarSign, Info, LayoutGrid,
-  MoreHorizontal, Plus, RotateCcw, SquarePen, X, ClipboardList,
+  MoreHorizontal, Plus, RotateCcw, X, ClipboardList,
 } from "lucide-react";
 import { budgetUsage, categoryBreakdown, monthlyCashFlow, shiftMonth, budgetRows, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { averageMonthlyIncome, firstDataKey, monthKey, savingsTarget } from "../../../../../../shared/spending-breakdown.mjs";
@@ -132,7 +132,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
           onToast={setToast}>
           {overall && (
             <OutlookCard transactions={data.transactions} excluded={excluded} today={today} cash={extras.cash}
-              budget={Number(overall.monthly_amount)} onEdit={() => setSearch({ setup: 1 })} />
+              budget={Number(overall.monthly_amount)} />
           )}
         </BudgetCard>
       )}
@@ -311,7 +311,6 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
             <DropdownMenu.Trigger className="sp-iconbtn" aria-label="Budget options"><MoreHorizontal aria-hidden /></DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content className="mh mh-shell mh-menu hp-menu" align="end" sideOffset={6}>
-                <DropdownMenu.Item className="mh-menu-item" onSelect={onEdit}><SquarePen aria-hidden /> Edit budget</DropdownMenu.Item>
                 <DropdownMenu.CheckboxItem className="mh-menu-item" checked={includeUpcoming} onCheckedChange={() => void toggleUpcoming()}>
                   <CircleDollarSign aria-hidden /> Include upcoming bills
                   <DropdownMenu.ItemIndicator className="bg-menu-check"><Check aria-hidden /></DropdownMenu.ItemIndicator>
@@ -450,8 +449,8 @@ const OUT_PAST = 6;
 const OUT_AHEAD = 5;
 
 /** Cash flow outlook: six months back, five projected (Figma 168:10135 lower card). */
-function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
-  transactions: SpendTxn[]; excluded: string[] | undefined; today: Date; cash: number | null; budget: number; onEdit: () => void;
+function OutlookCard({ transactions, excluded, today, cash, budget }: {
+  transactions: SpendTxn[]; excluded: string[] | undefined; today: Date; cash: number | null; budget: number;
 }) {
   const privacy = usePrivacy();
   const income = useMemo(() => averageMonthlyIncome(transactions, today, 3), [transactions, today]);
@@ -504,18 +503,7 @@ function OutlookCard({ transactions, excluded, today, cash, budget, onEdit }: {
   return (
     <section className="mh-card bg-outlook" aria-labelledby="bg-out-label">
       <div className="mh-card-head">
-        <h2 id="bg-out-label" className="mh-card-label">Cash flow outlook</h2>
-        <div className="mh-card-actions">
-          <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className="sp-iconbtn" aria-label="Cash flow outlook options"><MoreHorizontal aria-hidden /></DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content className="mh mh-shell mh-menu hp-menu" align="end" sideOffset={6}>
-                <DropdownMenu.Item className="mh-menu-item" onSelect={onEdit}><SquarePen aria-hidden /> Edit budget</DropdownMenu.Item>
-                <DropdownMenu.Item className="mh-menu-item" asChild><Link to="/app/forecast"><ChevronRight aria-hidden /> Open Forecast</Link></DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        </div>
+        <Link to="/app/forecast" id="bg-out-label" className="mh-card-label">Cash flow outlook<ChevronRight aria-hidden /></Link>
       </div>
       <div className="mh-card-body">
         <div className="bg-chart" ref={setBox}>

@@ -295,7 +295,6 @@ function DocumentsTab({ will, edit, openUpload, setDialog }: TabProps) {
                   <Menu.Portal>
                     <Menu.Content className="mh ep-menu" align="end" sideOffset={4}>
                       <Menu.Item className="ep-menu-item" onSelect={() => window.open(docUrl(d.key), "_blank", "noopener")}><Eye aria-hidden />View</Menu.Item>
-                      <Menu.Item className="ep-menu-item" onSelect={() => { window.location.href = docUrl(d.key, true); }}><Download aria-hidden />Download PDF</Menu.Item>
                       {d.sign && <Menu.Item className="ep-menu-item" onSelect={() => openUpload(d.key)}><Upload aria-hidden />Upload signed copy</Menu.Item>}
                       <Menu.Item className="ep-menu-item" onSelect={() => edit()}><Pencil aria-hidden />Edit in builder</Menu.Item>
                       {d.key === "will" && <Menu.Item className="ep-menu-item" data-danger="" onSelect={() => setDialog("delete")}><Trash2 aria-hidden />Delete will</Menu.Item>}

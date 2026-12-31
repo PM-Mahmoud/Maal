@@ -3,7 +3,7 @@
 // the 14-day trial; three paying members earn a reward on the next renewal.
 import { useEffect, useState } from "react";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
-import { Check, Copy, Gift, Mail, Send, Share2, Smartphone, UserPlus, Users } from "lucide-react";
+import { Check, Copy, Gift, Mail, Send, Smartphone, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { getReferrals, type ReferralSummary } from "@/lib/referrals.functions";
 import { Card, LoadError } from "./ui";
@@ -64,10 +64,10 @@ export function ReferTab() {
               <a className="st-row" href={`mailto:?subject=${encodeURIComponent("Join me on HelloMaal")}&body=${encodeURIComponent(message)}`}>
                 <Mail aria-hidden />Send an email
               </a>
-              {canShare && <button type="button" className="st-row" onClick={() => void share()}><Share2 aria-hidden />Share</button>}
-              <button type="button" className="st-row" onClick={() => void copy()}>
+              {/* Without a share sheet the big button copies the link itself. */}
+              {canShare && <button type="button" className="st-row" onClick={() => void copy()}>
                 {copied ? <Check aria-hidden /> : <Copy aria-hidden />}{copied ? "Link copied" : "Copy invite link"}
-              </button>
+              </button>}
             </div>
           </PanelSection>
           <PanelSection id="refer.count" title="Your referrals" short="Referrals" icon={Users} open>
@@ -82,7 +82,7 @@ export function ReferTab() {
         <span className="st-pill">Members’ reward</span>
         <h2 id="st-refer-title">Share HelloMaal, earn a reward</h2>
         <p>Friends get a 14-day free trial. When three of them become members, you get a reward on your next renewal.</p>
-        <button type="button" className="st-btn st-forest-btn" onClick={() => void share()}>Invite friends</button>
+        <button type="button" className="st-btn st-forest-btn" onClick={() => void share()}>{canShare ? "Invite friends" : copied ? "Link copied" : "Copy invite link"}</button>
       </section>
 
         <Card label="Reward progress" labelId="st-reward">

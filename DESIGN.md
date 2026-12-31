@@ -308,7 +308,7 @@ Don't:
 - Don't use glass on the page, cards, resting buttons, inputs or the sidebar.
 - Don't hard-code a corner size or a glass recipe in a feature file; use the tokens.
 - Don't place a notice anywhere but the top right of the screen.
-- Don't show the same figure or link twice on one page, whether its panels are open or folded. With a mouse, a section's HelloMaal AI button shows only while the section is in use.
+- Don't show the same figure or link twice on one page, whether its panels are open or folded. The same goes for a job: one button or flow for each thing a person can do. A section's ⋯ menu leaves out what already has its own button on the page, and one topic has one home (markets are on Market watch). With a mouse, a section's HelloMaal AI button shows only while the section is in use.
 - Don't add glows, glossy gradients or sparkle decoration. The Forest gradient and guilloché are the only decorative surfaces.
 - Don't put a pop-up on `bg/card` in dark mode.
 - Don't recommend new interest-bearing products in copy. Partner products are display and link-out only.

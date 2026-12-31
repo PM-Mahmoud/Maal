@@ -1,54 +1,15 @@
 import { AreaField, DateField, NumberField } from "../../form/Field";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  createReconciliationAdjustment, getReconciliationAdjustments, getReconciliations, getRecurringTransactions,
-  type Reconciliation, type ReconciliationAdjustment, type RecurringTransaction,
+  createReconciliationAdjustment, getReconciliationAdjustments, getReconciliations,
+  type Reconciliation, type ReconciliationAdjustment,
 } from "@/lib/transactions-depth.functions";
 import { audCents } from "@/components/maal/home/format";
 import { TxDialog } from "./TxDrawer";
 import { describeAccount, type AccountInfo } from "./useTransactionsData";
 
-// Recurring payments and account reconciliation, kept from the old page and
+// Account reconciliation, kept from the old page and
 // moved behind the "More" menu. Same endpoints and behaviour as before.
-
-const PER_MONTH: Record<string, number> = { weekly: 52 / 12, fortnightly: 26 / 12, monthly: 1, yearly: 1 / 12 };
-
-export function RecurringView({ version }: { version: number }) {
-  const [subs, setSubs] = useState<RecurringTransaction[] | null>(null);
-  useEffect(() => { setSubs(null); getRecurringTransactions().then(setSubs); }, [version]);
-  const monthly = useMemo(
-    () => (subs || []).filter((s) => s.kind !== "income").reduce((a, s) => a + s.averageAmount * (PER_MONTH[s.cadence] ?? 1), 0),
-    [subs],
-  );
-  if (subs === null) return <div className="tx-pad"><div className="mh-skel" style={{ height: 160 }} /></div>;
-  if (subs.length === 0) {
-    return <p className="mh-empty tx-pad">No recurring activity found yet. Connect an account or import transactions to spot income, bills and subscriptions.</p>;
-  }
-  return (
-    <div>
-      <p className="tx-sub-summary">
-        {subs.length} recurring payment{subs.length === 1 ? "" : "s"} · about <strong className="mh-amount">{audCents(monthly)}</strong> a month going out
-      </p>
-      <ul className="tx-simple-list">
-        {subs.map((s, i) => (
-          <li key={`${s.merchant}-${i}`}>
-            <span className="min-w-0 flex-1">
-              <span className="tx-name">{s.merchant}</span>
-              <span className="tx-meta">
-                <span className="capitalize">{s.kind}</span> · <span className="capitalize">{s.cadence}</span>
-                {s.nextEstimate ? ` · next around ${s.nextEstimate}` : ""} · {s.occurrences} times
-              </span>
-            </span>
-            <span className="tx-amt mh-amount">
-              {audCents(s.averageAmount)}
-              <span className="tx-meta">{audCents(s.minAmount)} – {audCents(s.maxAmount)}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 export function ReconcileView({ accounts }: { accounts: Map<string, AccountInfo> }) {
   const [items, setItems] = useState<Reconciliation[] | null>(null);

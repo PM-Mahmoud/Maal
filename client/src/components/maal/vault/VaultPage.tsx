@@ -331,7 +331,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         <PanelLayout label="Upload and help" panel={(
           <>
             <UploadCard items={uploads} dragOver={dragOver} folderOptions={folderOptions} target={target} onTarget={setTarget}
-              onChoose={() => choose()} onDismiss={(k) => setUploads((u) => u.filter((x) => x.key !== k))} dropProps={{}} />
+              onDismiss={(k) => setUploads((u) => u.filter((x) => x.key !== k))} />
             <AskCard title={view.kind === "folder" ? "Ask about this folder" : "Ask about your documents"} suggestions={suggestions} empty={emptyVault} />
             <PrivateCard />
           </>

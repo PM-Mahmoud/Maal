@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, CalendarRange, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, BarChart3, ChevronDown, Download, Filter, GitFork, PieChart, Printer, SquareSplitVertical } from "lucide-react";
 import {
   activeFilterCount, applyFilters, breakdown, cashFlowByPeriod, cashFlowTotals, emptyFilters, periodChanges, periods, periodsWithHistory,
   presetLabel, resolveRange, sameConfig, stackedByPeriod, suggestViewName, totalsOf, transfersByPeriod,
@@ -351,10 +351,10 @@ export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSe
               <div className="rp-panel" id="rp-panel">
                 <p className="rp-print-title">{tabLabel} report · {rText}</p>
                 <div className="rp-top">
-                  <button type="button" className="rp-range" onClick={() => setFiltersOpen(true)} aria-label={`Date range: ${presetLabel(range.preset)}, ${rText}. Change`}>
-                    <span className="rp-range-title">{presetLabel(range.preset)} <CalendarRange aria-hidden /></span>
+                  <div className="rp-range">
+                    <span className="rp-range-title">{presetLabel(range.preset)}</span>
                     <span className="rp-range-dates">{rText}{config.interval !== "month" ? ` · by ${PERIOD_NOUN[config.interval].toLowerCase()}` : ""}</span>
-                  </button>
+                  </div>
                   <div className="sp-seg sp-seg--icons" role="group" aria-label="Chart type">
                     {charts.map(({ v, label, Icon }) => (
                       <button key={v} type="button" aria-pressed={config.chart === v} onClick={() => { update({ chart: v }); setSort(null); }} aria-label={label} title={label}>

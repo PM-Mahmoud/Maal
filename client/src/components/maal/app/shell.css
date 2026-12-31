@@ -129,7 +129,7 @@ a.as-item:hover { background: var(--mh-hover); color: var(--mh-ink); }
 .as-ask-icon svg { width: 18px; height: 18px; }
 
 /* A page's own "Ask about …" button: from tablets up the sidebar's Ask bar does it. */
-@media (min-width: 768px) { .mh-main .as-phone-only { display: none; } }
+@media (min-width: 768px) { :is(.mh-main, .mh-menu) .as-phone-only { display: none; } }
 
 /* ---------- Header (PageTop.tsx): the title scrolls away, two glass capsules stay ---------- */
 .as-top { display: contents; }

@@ -194,7 +194,7 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
               <div className="gl-drawer-bar">
                 <Link to="/app/goals/$goalId" params={{ goalId: goal.id }} className="hp-btn"><ArrowUpRight aria-hidden />Open full page</Link>
                 <span className="gl-spacer" />
-                <GoalMenu label={goal.name} showOpen={false} reached={goal.reached} archived={goal.archived}
+                <GoalMenu label={goal.name} showOpen={false} showMonthly={false} reached={goal.reached} archived={goal.archived}
                   canForecast={goal.show_in_forecast && !!goal.target_date} onAction={(a) => onAction(goal, a)} triggerClass="gl-iconbtn gl-iconbtn--line" />
                 <Dialog.Close className="gl-iconbtn gl-iconbtn--line" aria-label="Close"><X aria-hidden /></Dialog.Close>
               </div>
@@ -311,7 +311,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
         <div className="gl-full-actions">
           <button type="button" className="hp-btn" onClick={() => openAdvisorPopup({ question: `How is my ${goal.name} goal tracking, and what affects it?` })}>Ask HelloMaal AI</button>
           <button type="button" className="hp-btn" onClick={() => onAction(goal, "edit")}>Edit goal</button>
-          <GoalMenu label={goal.name} showOpen={false} reached={goal.reached} archived={goal.archived}
+          <GoalMenu label={goal.name} showOpen={false} showEdit={false} showMonthly={false} reached={goal.reached} archived={goal.archived}
             canForecast={goal.show_in_forecast && !!goal.target_date} onAction={(a) => onAction(goal, a)} triggerClass="gl-iconbtn gl-iconbtn--line" />
         </div>
       </header>
