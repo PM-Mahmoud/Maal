@@ -2,10 +2,12 @@
 // services/invest-market.js — market data for the Invest pages (redesign
 // session 3): per-holding quotes and key metrics, symbol search and benchmark
 // price history. Uses the same provider and key as services/marketdata.js
-// (FINNHUB_API_KEY, read from env only). Every call degrades to empty results
+// (FINNHUB_API_KEY, read from env only). Twelve Data, when switched on, comes
+// first for quotes and price history. Every call degrades to empty results
 // without a key or when the provider plan does not cover an endpoint.
 
 const marketdata = require('./marketdata');
+const twelvedata = require('./twelvedata');
 const { listingCurrency, searchFallbackSymbols, normaliseSymbol } = require('../lib/invest-holdings');
 const { marketOf, searchAsx, mixMarkets } = require('../lib/listings');
 const { usdToAud } = require('../lib/market-watch');
@@ -137,6 +139,8 @@ const BENCHMARKS = Object.freeze([
 
 /** Daily closes [{ date, value }] for a symbol since `fromDate` (YYYY-MM-DD); [] when unavailable. */
 async function getDailyCloses(symbol, fromDate) {
+  const first = await twelvedata.getDailyCloses(symbol, fromDate);
+  if (first && first.length) return first.map(({ date, close }) => ({ date, value: close }));
   if (!apiKey()) return [];
   const from = Math.floor(new Date(`${fromDate}T00:00:00Z`).getTime() / 1000);
   const to = Math.floor(Date.now() / 1000);

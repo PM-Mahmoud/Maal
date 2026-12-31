@@ -45,6 +45,11 @@ stub('lib/market-watch-sources', {
 
 stub('services/market-brief', { getAudUsd: async () => ({ rate: 0.5 }) });
 
+const today = new Date().toISOString().slice(0, 10);
+let twelve = {}; // symbol -> close; what Twelve Data answers
+stub('services/twelvedata', { getDailyCloses: async (s) => (twelve[s] ? [{ date: today, close: twelve[s] }] : null) });
+stub('services/financialdatasets', { getPrices: async (s) => { calls.push(['us-history', s]); return [{ date: today, close: 1 }]; } });
+
 const router = require('../routes/market-watch').createMarketWatchRouter();
 
 let passed = 0;
@@ -129,6 +134,16 @@ async function req(s, method, url, body) {
     assert.deepStrictEqual([other.quote, other.available], [null, false]);
     const found = (await req(u7, 'GET', '/api/v1/market-watch/search?q=bitcoin')).body.results;
     assert.deepStrictEqual(found, [{ symbol: 'CRYPTO:BTC', name: 'Bitcoin', type: 'Crypto' }]);
+  });
+
+  await test('history: Twelve Data first, then the US-only source, which is never asked about an ASX share', async () => {
+    const closes = async (s) => (await req(u7, 'GET', `/api/v1/market-watch/holding/${s}/history`)).body.points.map((p) => p.close);
+    calls.length = 0;
+    twelve = { 'CSL.AX': 270, AAPL: 150 };
+    assert.deepStrictEqual([await closes('CSL.AX'), await closes('AAPL')], [[270], [150]]);
+    twelve = {};
+    assert.deepStrictEqual([await closes('CSL.AX'), await closes('AAPL')], [[], [1]]);
+    assert.deepStrictEqual(calls.filter((c) => c[0] === 'us-history'), [['us-history', 'AAPL']]);
   });
 
   await test('earnings marks the user\'s tickers first; day endpoint validates the date', async () => {
