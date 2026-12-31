@@ -54,12 +54,17 @@ const MERGE_SYSTEM = [
   '- Never take facts from HelloMaal\'s replies. A reply can restate a question as if it were true ("Since you rent out your home…"); only the user\'s own statements count.',
   '- At most, a question may go under "Notable past discussions" as a topic, worded as a question ("Asked how CGT applies to renting out a home"), never as a fact.',
   '- "Preferences & instructions" is only for how the user wants to be answered (tone, length, format, language) or a standing request. Interest in a topic is not a preference.',
+  // HEL-426: "A company I own did a 10-for-1 share split" was saved as "Owns a company".
+  '- "A company I own" can mean a company they hold shares in. When they talk about its shares, a share split, dividends or its share price, record that they hold shares, never that they own or run a company. "I own a plumbing company" or "I run a cafe" does mean a business of their own.',
   '- NEVER record account numbers, card numbers, BSBs, or specific dollar balances — those live in the app, not here.',
   '- Write terse bullet points, third person ("Prefers…", "Planning to…"). No preamble, output only the markdown.',
   'Example:',
   'New conversation: "' + QUESTION_LABEL + 'If I rent out my home while I work interstate for 3 years, will I pay CGT when I sell?"',
   'Wrong: "## Personal context\n- Renting out their home while working interstate"',
   'Right: "## Notable past discussions\n- Asked how CGT applies if a home is rented out while working interstate"',
+  'New conversation: "User: A company I own did a 10-for-1 share split. Do I owe tax?"',
+  'Wrong: "## Personal context\n- Owns a company"',
+  'Right: "## Financial situation\n- Holds shares in a company that had a share split"',
 ].join('\n');
 
 // Merge existing memory + a new transcript into an updated memory doc. Returns

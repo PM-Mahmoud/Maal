@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useToday } from "@/lib/use-today";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ban, CalendarDays, Check, ChevronLeft, ChevronRight, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, XCircle, CreditCard, Scale } from "lucide-react";
@@ -55,11 +56,18 @@ const shortMoney = (kind: RecurringKind, n: number) => {
 export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onAddClosed?: () => void }) {
   const data = useRecurringData();
   const ask = useAskHelloMaal();
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const [dialog, setDialog] = useState<DialogMode | null>(openAdd ? { mode: "add" } : null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [guideFor, setGuideFor] = useState<{ item: RecurringItem; entry: CancelGuideEntry } | null>(null);
   const [month, setMonth] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }));
+  // A new month started while the page was open: follow it, unless the member is looking at another month.
+  const opened = useRef(today);
+  useEffect(() => {
+    const was = opened.current;
+    opened.current = today;
+    setMonth((m) => (m.year === was.getFullYear() && m.month === was.getMonth() ? { year: today.getFullYear(), month: today.getMonth() } : m));
+  }, [today]);
 
   useEffect(() => { if (openAdd) setDialog((d) => d ?? { mode: "add" }); }, [openAdd]);
   useEffect(() => {
