@@ -3,12 +3,22 @@
 // Bank-feed providers (bankfeed-a is Fiskil). Each is off
 // unless its BANKFEED_*_ENABLED flag is 'true', and then only for emails in
 // BANKFEED_TEST_EMAILS. Every query filters by the session user id.
+//
+// From the website: GET connect -> the provider's consent pages -> GET callback.
+// From the iPhone app, whose key works only under /api:
+//   1. POST /api/v1/bank-feeds/:provider/app-connect -> { url, ticket }
+//   2. the app opens url in Apple's secure browser sheet; the callback saves
+//      nothing and sends the browser to APP_RETURN_URL with the state
+//   3. POST /api/v1/bank-feeds/:provider/app-finish { ticket, state }
+// The ticket holds what the website keeps in its session. It is encrypted, and
+// works only for the iPhone that asked for it.
 
 const crypto = require('crypto');
 const express = require('express');
 const { safeError } = require('../lib/safe-log');
 const { requireSameOriginIntent } = require('../lib/security-headers');
 const { stateMatches } = require('../lib/bankfeed-shared');
+const { CALLBACK_SCHEME } = require('../lib/app-sign-in');
 const registry = require('../lib/bank-feed-registry');
 const connections = require('../db/provider-connections');
 const users = require('../db/users');
@@ -21,6 +31,10 @@ const importRunner = require('../services/import-runner');
 const STATE_TTL_MS = 15 * 60 * 1000;
 // Opens Add account on the step that says how it went (AddAccountDialog.tsx).
 const RESULT_PATH = '/app/accounts/connect';
+// Fixed on purpose, like the app's log-in: a caller can never choose where the browser goes.
+const APP_RETURN_URL = `${CALLBACK_SCHEME}:/bank`;
+const APP_STATE_RE = /^app\.[A-Za-z0-9_-]{43}$/;
+const TICKET_KIND = 'bank-connect';
 
 function publicBase() {
   return (process.env.BANKFEED_REDIRECT_BASE_URL || process.env.BASE_URL || 'http://localhost:3000').trim().replace(/\/+$/, '');
@@ -86,68 +100,142 @@ function createRouter(dependencies = {}) {
     }
   }
 
+  // Opens the provider's consent pages for this member. Returns their address
+  // and what finishConnection needs once the member is back.
+  async function beginConnection(user, id, adapter, { state, renew, cancelUri }) {
+    const args = {
+      redirectUri: `${publicBase()}/bank-feeds/${id}/callback`, cancelUri,
+      email: user.email, name: user.name || undefined, state,
+      // A member adding a second bank keeps the same provider user.
+      endUserId: await connectionStore.getProviderUserId(user.id, id) || undefined,
+      // The bank whose permission to extend. Only compared with the banks this member shares.
+      renewBank: typeof renew === 'string' ? renew.slice(0, 200) : undefined,
+      isLinkedToAnotherMember: (endUserId) => connectionStore.isLinkedToAnotherUser(user.id, id, endUserId),
+    };
+    const started = adapter.startConsent
+      ? await adapter.startConsent(args)
+      : { url: await adapter.getAuthorizationUrl(args) };
+    // Saved before they leave, so a consent they give and then abandon can still be withdrawn.
+    if (started.endUserId) await connectionStore.saveProviderUserId(user.id, id, started.endUserId);
+    return {
+      url: started.url,
+      pending: {
+        provider: id, state, endUserId: started.endUserId || null, at: Date.now(),
+        // Only someone already connected has to bring a new consent. For anyone else, a live one is theirs to use.
+        knownConsents: (await connectionStore.getConnectionMetadata(user.id, id)) ? started.knownConsents || [] : [],
+      },
+    };
+  }
+
+  const isPending = (pending, id, state) => !!pending && pending.provider === id
+    && Date.now() - Number(pending.at) < STATE_TTL_MS && stateMatches(pending.state, state);
+
+  // Checks the consent with the provider, saves the connection and starts the first import.
+  async function finishConnection(req, id, pending, code) {
+    const userId = req.session.userId;
+    const tokens = await req.adapter.exchangeAuthorizationCode({
+      code, redirectUri: `${publicBase()}/bank-feeds/${id}/callback`,
+      endUserId: pending.endUserId || undefined,
+      knownConsents: pending.knownConsents || [],
+    });
+    await saveConnection(userId, id, tokens, !await connectionStore.getConnectionMetadata(userId, id));
+    await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
+    require('../lib/security-events').record(req, 'bank_connection_added', { userId });
+    const { run } = await imports.enqueueImportRun(userId, {
+      provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType, startAfterNow: true,
+    });
+    wakeImports();
+    await connectionStore.recordEvent?.(userId, id, 'sync_started', { importRunId: run.id });
+  }
+
   router.get('/bank-feeds/:provider/connect', requireSameOriginIntent, flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
     const id = req.providerId;
     if (!req.adapter.isConfigured() || !tokenProtection.isConfigured()) return res.redirect(result(id, 'not_configured'));
     try {
-      const state = crypto.randomBytes(32).toString('base64url');
-      const redirectUri = `${publicBase()}/bank-feeds/${id}/callback`;
-      const args = {
-        redirectUri, cancelUri: `${publicBase()}${result(id, 'cancelled')}`,
-        email: req.bankfeedUser.email, name: req.bankfeedUser.name || undefined, state,
-        // A member adding a second bank keeps the same provider user.
-        endUserId: await connectionStore.getProviderUserId(req.session.userId, id) || undefined,
-        // The bank whose permission to extend. Only compared with the banks this member shares.
-        renewBank: typeof req.query.renew === 'string' ? req.query.renew.slice(0, 200) : undefined,
-        isLinkedToAnotherMember: (endUserId) => connectionStore.isLinkedToAnotherUser(req.session.userId, id, endUserId),
-      };
-      const started = req.adapter.startConsent
-        ? await req.adapter.startConsent(args)
-        : { url: await req.adapter.getAuthorizationUrl(args) };
-      // Saved before they leave, so a consent they give and then abandon can still be withdrawn.
-      if (started.endUserId) await connectionStore.saveProviderUserId(req.session.userId, id, started.endUserId);
-      req.session.bankfeed = {
-        provider: id, state, endUserId: started.endUserId || null, at: Date.now(),
-        // Only someone already connected has to bring a new consent. For anyone else, a live one is theirs to use.
-        knownConsents: (await connectionStore.getConnectionMetadata(req.session.userId, id)) ? started.knownConsents || [] : [],
-      };
-      return res.redirect(started.url);
+      const { url, pending } = await beginConnection({ ...req.bankfeedUser, id: req.session.userId }, id, req.adapter, {
+        state: crypto.randomBytes(32).toString('base64url'), renew: req.query.renew,
+        cancelUri: `${publicBase()}${result(id, 'cancelled')}`,
+      });
+      req.session.bankfeed = pending;
+      return res.redirect(url);
     } catch (error) {
       console.error('Bank feed connect error:', id, safeError(error));
       return res.redirect(result(id, 'error'));
     }
   });
 
-  router.get('/bank-feeds/:provider/callback', flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
+  // Back from a connection the iPhone app started. This browser may be signed in
+  // to nothing, or to another account, so nothing is read or saved here.
+  function returnToApp(req, res, next) {
+    const { state, outcome } = req.query;
+    if (typeof state !== 'string' || !APP_STATE_RE.test(state)) return next();
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(303, `${APP_RETURN_URL}?${new URLSearchParams({ state, outcome: outcome === 'cancelled' ? 'cancelled' : 'returned' })}`);
+  }
+
+  router.get('/bank-feeds/:provider/callback', flagOn, returnToApp, requireSession('page'), requireAllowlisted, async (req, res) => {
     const id = req.providerId;
     try {
       const pending = req.session.bankfeed;
       delete req.session.bankfeed;
-      const valid = pending && pending.provider === id && Date.now() - Number(pending.at) < STATE_TTL_MS
-        && stateMatches(pending.state, req.query.state);
-      if (!valid) return res.redirect(result(id, 'invalid_state'));
+      if (!isPending(pending, id, req.query.state)) return res.redirect(result(id, 'invalid_state'));
       const needsCode = req.adapter.callbackRequiresCode !== false;
       if (needsCode && !req.query.code) return res.redirect(result(id, 'missing_code'));
-      const userId = req.session.userId;
-      const tokens = await req.adapter.exchangeAuthorizationCode({
-        code: req.query.code ? String(req.query.code) : undefined,
-        redirectUri: `${publicBase()}/bank-feeds/${id}/callback`,
-        endUserId: pending.endUserId || undefined,
-        knownConsents: pending.knownConsents || [],
-      });
-      await saveConnection(userId, id, tokens, !await connectionStore.getConnectionMetadata(userId, id));
-      await connectionStore.recordEvent?.(userId, id, 'connected', { scopes: tokens.scope || null });
-      require('../lib/security-events').record(req, 'bank_connection_added', { userId });
-      const { run } = await imports.enqueueImportRun(userId, {
-        provider: id, requestKey: crypto.randomUUID(), jobType: registry.definition(id).jobType, startAfterNow: true,
-      });
-      wakeImports();
-      await connectionStore.recordEvent?.(userId, id, 'sync_started', { importRunId: run.id });
+      await finishConnection(req, id, pending, req.query.code ? String(req.query.code) : undefined);
       return res.redirect(result(id, 'connected'));
     } catch (error) {
       if (error.code === 'no_active_consent') return res.redirect(result(id, 'no_consent'));
       console.error('Bank feed callback error:', id, safeError(error));
       return res.redirect(result(id, 'error'));
+    }
+  });
+
+  // Only for the iPhone app: a website session has the connect page above.
+  const requireApp = (req, res, next) => (req.appSignIn ? next() : res.status(404).json({ error: 'Not found' }));
+
+  function readTicket(value) {
+    if (typeof value !== 'string' || value.length > 20000) return null;
+    try {
+      const ticket = JSON.parse(tokenProtection.decryptToken(value));
+      return ticket && ticket.kind === TICKET_KIND ? ticket : null;
+    } catch { return null; }
+  }
+
+  router.post('/api/v1/bank-feeds/:provider/app-connect', requireSession('api'), requireApp, flagOn, requireAllowlisted, async (req, res) => {
+    const id = req.providerId;
+    // A provider that answers with a code would need it handed to the app; none does today.
+    if (!req.adapter.isConfigured() || !tokenProtection.isConfigured() || req.adapter.callbackRequiresCode !== false) {
+      return res.status(503).json({ error: 'Connecting a bank isn’t available right now.', code: 'not_configured' });
+    }
+    try {
+      const state = `app.${crypto.randomBytes(32).toString('base64url')}`;
+      const { url, pending } = await beginConnection({ ...req.bankfeedUser, id: req.session.userId }, id, req.adapter, {
+        state, renew: req.body?.renew,
+        cancelUri: `${publicBase()}/bank-feeds/${id}/callback?${new URLSearchParams({ state, outcome: 'cancelled' })}`,
+      });
+      const ticket = tokenProtection.encryptToken(JSON.stringify({
+        ...pending, kind: TICKET_KIND, userId: Number(req.session.userId), signIn: String(req.appSignIn.id),
+      }));
+      return res.json({ url, ticket });
+    } catch (error) {
+      console.error('Bank feed app connect error:', id, safeError(error));
+      return res.status(502).json({ error: 'We couldn’t open your bank. Please try again.', code: 'error' });
+    }
+  });
+
+  router.post('/api/v1/bank-feeds/:provider/app-finish', requireSession('api'), requireApp, flagOn, requireAllowlisted, async (req, res) => {
+    const id = req.providerId;
+    const ticket = readTicket(req.body?.ticket);
+    if (!isPending(ticket, id, req.body?.state) || ticket.userId !== Number(req.session.userId) || ticket.signIn !== String(req.appSignIn.id)) {
+      return res.status(400).json({ error: 'That took too long. Please connect your bank again.', code: 'invalid_state' });
+    }
+    try {
+      await finishConnection(req, id, ticket);
+      return res.json({ ok: true, connected: true });
+    } catch (error) {
+      if (error.code === 'no_active_consent') return res.status(409).json({ error: 'Your bank hasn’t shared anything yet.', code: 'no_consent' });
+      console.error('Bank feed app finish error:', id, safeError(error));
+      return res.status(502).json({ error: 'We couldn’t connect your bank. Please try again.', code: 'error' });
     }
   });
 
