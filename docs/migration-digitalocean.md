@@ -15,6 +15,10 @@ Cloudflare Pages and doesn't move. Render runs one web service.
 ### 1. Build a copy with no traffic
 
 1. Create the app from `.do/app.yaml` in Sydney. Don't add any domain to it.
+   Done on 31 December: the app is named `hellomaal`. DigitalOcean refuses
+   `disable_edge_cache` and `disable_email_obfuscation` without a custom domain,
+   so `lib/keep-emails-readable.js` protects the addresses in our pages instead.
+   Check on the copy that they show and that answers stream.
 2. Copy every variable Render sets, exactly. `MIGRATION_DATABASE_URL` and
    `DB_APP_ROLE` go on the `migrate` job only. Leave `ORIGIN_SECRET` empty for
    now, or the temporary address answers 403.
@@ -227,7 +231,7 @@ into DO → App → Settings → **App-Level Environment Variables**, ticking
 
 ## Step 4 — Deploy and test on the temporary URL
 
-DO gives the app a URL like `maal-xxxxx.ondigitalocean.app`. Deploy, then check:
+DO gives the app a URL like `hellomaal-xxxxx.ondigitalocean.app`. Deploy, then check:
 
 - [ ] Deploy log: the `migrate` pre-deploy job succeeds (it should report no new
       migrations — Render already applied them).

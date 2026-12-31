@@ -21,6 +21,7 @@ function safeEqual(a, b) {
 const router = express.Router();
 const metrics = require('../db/admin-metrics');
 const ui = require('../lib/admin-ui');
+const { keepEmailsReadable } = require('../lib/keep-emails-readable');
 const pages = require('../lib/admin-pages');
 const { esc } = ui;
 const { getRecentFeedback } = require('../db/feedback');
@@ -99,7 +100,7 @@ router.post('/admin/login', adminLoginLimiter, (req, res, next) => {
 
 // ─── Dashboards ─────────────────────────────────────────────────────────────
 // Numbers come from db/admin-metrics.js and HTML from lib/admin-pages.js.
-const send = (req, res, page) => res.send(ui.shell({ ...page, who: req.adminAccessEmail, nonce: res.locals.cspNonce }));
+const send = (req, res, page) => res.send(keepEmailsReadable(ui.shell({ ...page, who: req.adminAccessEmail, nonce: res.locals.cspNonce })));
 const page = (path, build) => router.get(path, requireAdmin, async (req, res, next) => {
   try { send(req, res, { path, ...await build(req) }); } catch (err) { next(err); }
 });
