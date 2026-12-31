@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useToday } from "@/lib/use-today";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -65,7 +66,7 @@ function useBudgetExtras() {
 export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSearch: (patch: Partial<BudgetSearch>) => void }) {
   const data = useBreakdownData();
   const extras = useBudgetExtras();
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const curKey = monthKey(today.getFullYear(), today.getMonth());
   const firstKey = firstDataKey(data.transactions) || curKey;
   const key = search.month && search.month <= curKey && search.month >= firstKey ? search.month : curKey;

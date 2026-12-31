@@ -60,6 +60,16 @@ test('advisor cashflow and runway use visible split amounts', async (t) => {
   assert.equal(digest.runwayFromTransactions, true);
 });
 
+test('the 30 and 90 day windows end today in Sydney, not on the database clock', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T22:00:00Z') }); // 9 am on 23 Dec in Sydney
+  const query = mockReads(t);
+  await getCashFlowTransactions(8, 90);
+  const [sql, args] = query.mock.calls[0].arguments;
+  assert.deepEqual(args, [8, 90, '2026-12-23']);
+  assert.match(sql, /BETWEEN \$3::date - \(\$2::int \+ 2\) AND \$3::date/);
+  assert.doesNotMatch(sql, /CURRENT_DATE/);
+});
+
 test('weekly recap leaves out accounts the member took out of spending', async (t) => {
   const query = t.mock.method(pool, 'query', async () => ({ rows: [] }));
   await getTransactionsBetween(8, '2026-11-02', '2026-11-15');
