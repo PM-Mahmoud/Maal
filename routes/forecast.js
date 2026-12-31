@@ -15,16 +15,16 @@
 
 const express = require('express');
 const { safeError } = require('../lib/safe-log');
+const { sydneyDate } = require('../lib/market-brief');
 const { project } = require('../lib/forecast-engine');
 const scenario = require('../lib/forecast-scenario');
 const { engineSummary, acceptAiSummary, summaryPrompt, withSummary } = require('../lib/forecast-summary');
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 function defaultDeps() {
   return {
     db: require('../db/forecast'),
-    now: today,
+    now: () => sydneyDate(),
     complete: (messages, opts) => require('../services/advisor').complete(messages, opts),
     hasAdvisor: () => require('../services/advisor').hasAdvisor(),
     gateAi: gateAdvisorUsage,

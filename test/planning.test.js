@@ -34,3 +34,14 @@ test('an explicit zero contribution is preserved in the summary', () => {
   assert.equal(summary.goals[0].planned_monthly_contribution, 0);
   assert.equal(summary.goals[0].status, 'behind');
 });
+
+test('plans and forecasts start on the day in Australia, when it is still yesterday in UTC', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-31T19:00:00Z') }); // 6 am on 1 Jan in Sydney
+  const db = require('../db/planning');
+  t.mock.method(db, 'loadPlanningInputs', async () => ({ goals: [{ id: 1, name: 'Car', target_amount: 1200, current_amount: 0, target_date: '2027-12-31' }] }));
+  const plan = await require('../services/planning').calculate(8);
+  assert.equal(plan.goals[0].months_remaining, 11, 'counted from January, not December');
+  const { createCashflowForecastService } = require('../services/cashflow-forecast');
+  const forecast = createCashflowForecastService({ loadForecastInputs: async () => ({ accounts: [{ account_reference: 'a', balance: 50 }], recurring: [] }) });
+  assert.equal((await forecast(8, { days: 30 })).start_date, '2027-01-01');
+});

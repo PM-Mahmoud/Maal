@@ -906,10 +906,11 @@ async function main() {
     // HEL-170: recording today's score with its history returns what the two
     // separate statements did, on the first write of the day and on a rewrite.
     const scores = require('../db/score-snapshots');
+    const perthDay = "(NOW() AT TIME ZONE 'Australia/Perth')::date";
     await pool.query(
       `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
-       VALUES ($1, CURRENT_DATE - 1, 60, 'Fair', '[]'), ($1, CURRENT_DATE - 2, 59, 'Fair', '[]'),
-              ($1, CURRENT_DATE - 3, 58, 'Fair', '[]'), ($2, CURRENT_DATE - 1, 11, 'Weak', '[]')`,
+       VALUES ($1, ${perthDay} - 1, 60, 'Fair', '[]'), ($1, ${perthDay} - 2, 59, 'Fair', '[]'),
+              ($1, ${perthDay} - 3, 58, 'Fair', '[]'), ($2, ${perthDay} - 1, 11, 'Weak', '[]')`,
       [firstUser, secondUser]
     );
     for (const value of [61, 64]) {
@@ -917,6 +918,11 @@ async function main() {
       assert.deepEqual(recorded.map((row) => Number(row.score)), [59, 60, value]);
       assert.deepEqual(recorded, await scores.getScoreSnapshots(firstUser, 3));
     }
+    // One row for the day, and it is the day in Perth whatever the database's clock says.
+    const saved = await pool.query(
+      `SELECT COUNT(*)::int AS days, MAX(snap_date) = ${perthDay} AS ends_today FROM maal_score_snapshots WHERE user_id = $1`, [firstUser]
+    );
+    assert.deepEqual(saved.rows[0], { days: 4, ends_today: true });
 
     const ownLineage = await integrityDb.listCalculationLineage(firstUser, { limit: 10 });
     assert.deepStrictEqual(
