@@ -247,12 +247,14 @@ module.exports = {
 //     and its browser binding.
 //   opts.purpose: how the code was issued. 'signup' is ONLY for a code written
 //     by requestSignup that carries that signup's pending password; every other
-//     code is 'login', 'settings' or 'verify' (verification, no pending password).
+//     code is 'login', 'settings', 'verify' (verification, no pending password), or
+//     'app_enable' / 'app_disable' (two-step sign-in, asked for in the iPhone app).
 //   opts.protectNonSignup: leave a live (unexpired) code alone unless its purpose
 //     is exactly 'signup'. NULL (legacy) rows are protected too. Used by signup.
 //   opts.resend: a resend of the existing code. The existing purpose is kept
 //     (never relabelled as 'signup'); a 'signup' row whose pending password this
-//     resend does not keep becomes 'verify'. With no existing row, `purpose` is used.
+//     resend does not keep becomes 'verify', and an 'app_' one takes the new purpose.
+//     With no existing row, `purpose` is used.
 // Returns true when the code was written, false when a protected live code was
 // left untouched. All decided in one statement.
 async function setOtp(userId, code, expiresAt, {
@@ -269,6 +271,8 @@ async function setOtp(userId, code, expiresAt, {
        pending_binding_hash = CASE WHEN $5::boolean THEN user_otp_codes.pending_binding_hash
                                    ELSE EXCLUDED.pending_binding_hash END,
        purpose = CASE WHEN NOT $8::boolean THEN EXCLUDED.purpose
+                      -- A resent log-in code must not change two-step sign-in in the app.
+                      WHEN LEFT(user_otp_codes.purpose, 4) = 'app_' THEN EXCLUDED.purpose
                       WHEN user_otp_codes.purpose = 'signup' AND NOT $5::boolean THEN 'verify'
                       ELSE user_otp_codes.purpose END
      WHERE NOT ($7::boolean AND user_otp_codes.expires_at > NOW()

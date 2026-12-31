@@ -144,6 +144,10 @@ async function main() {
     await users.setOtp(2, '123456', new Date(Date.now() + 60000), { purpose: 'app_disable' });
     assert.equal(await tryCode({ purpose: 'app_disable' }), 'success');
     assert.equal(await tryCode({ purpose: 'app_disable' }), 'wrong', 'and only once');
+    await users.setOtp(2, '654321', new Date(Date.now() + 60000), { purpose: 'app_disable' });
+    await users.setOtp(2, '123456', new Date(Date.now() + 60000), { purpose: 'verify', resend: true });
+    assert.equal(await tryCode({ purpose: 'app_disable' }), 'wrong', 'a log-in code sent again meanwhile is not enough');
+    assert.equal(await tryCode(), 'success', 'but it still logs in');
     console.log('✓ Account security PostgreSQL contract passed');
   } finally {
     await pool.end();
