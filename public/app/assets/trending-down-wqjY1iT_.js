@@ -1,1 +1,0 @@
-import{c as e}from"./index-Dxz5Bq_y.js";const n={name:"trending-down",size:24,node:[["path",{d:"M16 17h6v-6",key:"t6n2it"}],["path",{d:"m22 17-8.5-8.5-5 5L2 7",key:"x473p"}]]};n.node;const t=e(n);export{t as T};
