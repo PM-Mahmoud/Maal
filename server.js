@@ -509,8 +509,7 @@ const server = app.listen(port, (err) => {
   // AU library: weekly refresh of the official pages the advisor searches, plus
   // 1 July / 20 March / 20 September (production with embeddings only).
   require('./services/au-library-scheduler').start();
-  // Weekly recap: AI-written words, sent overnight as a half-price batch and
-  // collected when ready (production only). WEEKLY_RECAP_AI=off stops it.
+  // Weekly recap: AI-written words, written overnight (production only). WEEKLY_RECAP_AI=off stops it.
   require('./services/weekly-recap-wording').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.

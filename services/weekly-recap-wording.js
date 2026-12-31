@@ -1,21 +1,20 @@
 'use strict';
 // services/weekly-recap-wording.js: writes the words of the weekly recap with
-// Claude, overnight and at half price (HEL-413).
+// Claude overnight (HEL-413).
 //
 // Between 1am and 5am in Sydney it goes through the members with access, works
 // out each one's facts for the last finished week (lib/recap-wording.js) and
-// sends the ones with new facts as a batch. Every 15 minutes, day and night, it
-// looks for finished batches, checks and saves the answers, and deletes the batch
-// at Anthropic. Mondays carry most of the work; later nights only rewrite a week
+// asks for the ones with new facts, checks the answers and saves them. Mondays carry most of the work; later nights only rewrite a week
 // that late transactions have changed.
 //
 // The member's recap never waits for any of this: routes/briefs.js shows the
 // rule-written words whenever there are no saved ones for exactly these facts.
 //
-// WEEKLY_RECAP_AI: "batch" (the default) sends batches. "live" makes normal calls
-// to the same Claude model at full price, for when zero data retention is on,
-// because batches are not covered by it. "off" stops new writing and shows the
-// rule-written words. In every mode a batch already sent is still collected and
+// WEEKLY_RECAP_AI: "live" (the default) makes one normal call per member. "batch"
+// sends Message Batches at half price; zero data retention does not cover those,
+// so they are opt-in. "off" stops new writing and shows the rule-written words.
+// Every 15 minutes, day and night, finished batches are read, checked, saved and
+// deleted at Anthropic. In every mode a batch already sent is still collected and
 // deleted, as long as ANTHROPIC_API_KEY is there.
 
 const crypto = require('crypto');
@@ -27,13 +26,13 @@ const { CAP_REACHED } = require('../lib/ai-usage');
 
 const FIRST_RUN_MS = 3 * 60 * 1000;
 const EVERY_MS = 15 * 60 * 1000;
-const PAGE = 500;
+const PAGE = { batch: 500, live: 100 }; // a live page must finish well inside claimRun's 30 minutes
 const MAX_PAGES = 20; // per look, so one look has an end
 const AT_ONCE = 2; // members read at the same time; the database pool is small
 const CALL = Object.freeze({ feature: 'weekly_recap', maxTokens: 700 });
 
 function mode(env = process.env) {
-  const value = String(env.WEEKLY_RECAP_AI || 'batch').trim().toLowerCase();
+  const value = String(env.WEEKLY_RECAP_AI || 'live').trim().toLowerCase();
   // An unreadable value must not send data the setting may have meant to stop.
   return ['batch', 'live'].includes(value) ? value : 'off';
 }
@@ -137,8 +136,8 @@ function createRecapWriter(options = {}) {
   }
 
   async function writePage(run, how, now) {
-    const members = await db.membersAfter(run.afterUserId, PAGE);
-    if (members.length === PAGE) await db.setPageEnd(run.id, Number(members[members.length - 1].id));
+    const members = await db.membersAfter(run.afterUserId, PAGE[how]);
+    if (members.length === PAGE[how]) await db.setPageEnd(run.id, Number(members[members.length - 1].id));
     const items = [];
     await eachOf(members.filter((u) => hasAccess(u)), async (user) => {
       try {
@@ -159,15 +158,18 @@ function createRecapWriter(options = {}) {
       return undefined;
     }
     let written = 0;
+    let failure = null;
     await eachOf(items, async ({ id, messages }) => {
       try {
         if (await save(id, await gateway().batches.single(messages, CALL), now)) written += 1;
       } catch (e) {
+        failure = e;
         console.error('[weekly-recap] one recap was not written:', safeError(e));
       }
     });
-    await db.releaseRequests(run.id);
     console.log(`[weekly-recap] written: ${written} of ${items.length}`);
+    if (failure) throw failure; // the page is given again later, for the members still without words
+    await db.releaseRequests(run.id);
     return db.setRun(run.id, 'done');
   }
 

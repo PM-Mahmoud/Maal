@@ -128,7 +128,7 @@ test('every category we can name gets its own placeholder that passes the checks
 
 // ─── The nightly run ───────────────────────────────────────────────────────
 
-function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now = NIGHT, saveFails = 0 } = {}) {
+function harness({ env = { WEEKLY_RECAP_AI: 'batch' }, users = [{ id: 1 }], rows = ROWS, batch = {}, now = NIGHT, saveFails = 0 } = {}) {
   const calls = { sent: [], live: [], removed: [], results: 0, status: [], finished: [], released: [], reported: [], runs: [] };
   const state = { now, rows, requests: new Map(), batches: [], claimed: false };
   const db = {
@@ -147,7 +147,7 @@ function harness({ env = {}, users = [{ id: 1 }], rows = ROWS, batch = {}, now =
   };
   const gateway = {
     batches: {
-      single: async (messages, opts) => { calls.live.push(opts); return answer(); },
+      single: async (messages, opts) => { calls.live.push(opts); if (batch.liveError) throw batch.liveError; return answer(); },
       available: () => batch.available !== false,
       send: async (items) => { if (batch.sendError) throw batch.sendError; calls.sent.push(items); return 'msgbatch_1'; },
       status: async () => batch.status || 'ended',
@@ -246,15 +246,21 @@ test('nothing is sent by day, when off, or without a direct Claude key', async (
   }
 });
 
-test('live mode uses normal calls and no batch', async () => {
-  const h = harness({ env: { WEEKLY_RECAP_AI: 'live' } });
+test('a normal call that fails gives the page another try', async () => {
+  const h = harness({ env: {}, batch: { liveError: new Error('529') } });
+  await h.tick();
+  assert.deepStrictEqual([h.calls.finished, h.calls.released, h.calls.status, h.calls.reported], [[], [7], ['failed'], ['send']]);
+});
+
+test('by default it uses normal calls and no batch', async () => {
+  const h = harness({ env: {} });
   await h.tick();
   assert.deepStrictEqual([h.calls.sent.length, h.calls.live.map((o) => o.feature)], [0, ['weekly_recap']]);
   assert.deepStrictEqual([h.calls.finished, h.calls.status], [[GOOD], ['done']]);
 });
 
 test('a setting nobody recognises stops sending', () => {
-  assert.deepStrictEqual([undefined, 'BATCH', ' live ', 'false', '0', 'none'].map((v) => mode({ WEEKLY_RECAP_AI: v })), ['batch', 'batch', 'live', 'off', 'off', 'off']);
+  assert.deepStrictEqual([undefined, 'BATCH', ' live ', 'false', '0', 'none'].map((v) => mode({ WEEKLY_RECAP_AI: v })), ['live', 'batch', 'live', 'off', 'off', 'off']);
 });
 
 test('the recap shows saved words, and today’s version without them, when off or on an error', async () => {
