@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Repeat, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
+import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
 import { getSubscriptions, setTransactionCategory } from "@/lib/transactions-depth.functions";
 import { deleteOwnTransactions } from "@/lib/transactions.functions";
 import { AskItem } from "@/components/maal/home/HomeCard";
@@ -23,7 +23,7 @@ import { AddTransactionDrawer } from "./AddTransactionDrawer";
 import { ExportDialog } from "./ExportDialog";
 import { TxDialog } from "./TxDrawer";
 import { FiltersDrawer } from "./FiltersDrawer";
-import { RecurringView, ReconcileView } from "./SecondaryViews";
+import { ReconcileView } from "./SecondaryViews";
 import { longDate, TransactionsTable } from "./TransactionsTable";
 import { StatementImportDialog } from "./StatementImportDialog";
 import { describeAccount, useTransactionsData, type Txn } from "./useTransactionsData";
@@ -33,13 +33,13 @@ import "@/components/maal/home/home.css";
 import "../spending.css";
 import "./transactions.css";
 
-type View = "list" | "recurring" | "reconcile";
+type View = "list" | "reconcile";
 type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: () => void; rule?: RuleStart } | null;
 
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
  * search, filters, CSV export of the filtered rows, and manual add. The old
- * page's tools (CSV import, rules, recurring, reconciliation) live in the
+ * page's tools (CSV import, rules, reconciliation) live in the
  * More menu. Rows open the Transaction detail drawer via ?txn=<id>.
  *
  * Rows come from the date-ranged GET /api/v1/reports/transactions: the last
@@ -311,7 +311,7 @@ export function TransactionsPage() {
               </>
             ) : (
               <button type="button" className="mh-card-label tx-back" onClick={() => setView("list")} id="tx-card-label">
-                <ArrowLeft aria-hidden /> {view === "recurring" ? "Recurring payments" : "Reconcile accounts"}
+                <ArrowLeft aria-hidden /> Reconcile accounts
               </button>
             )}
             <div className="tx-tools">
@@ -349,7 +349,6 @@ export function TransactionsPage() {
                       <ListChecks aria-hidden /> {selecting ? "Stop selecting" : "Select transactions"}
                     </Menu.Item>
                     <Menu.Separator className="tx-menu-sep" />
-                    <Menu.Item className="tx-menu-item" onSelect={() => setView("recurring")}><Repeat aria-hidden /> Recurring payments</Menu.Item>
                     <Menu.Item className="tx-menu-item" onSelect={() => setView("reconcile")}><Scale aria-hidden /> Reconcile accounts</Menu.Item>
                     <Menu.Item className="tx-menu-item" onSelect={() => setRulesOpen(true)}><SlidersHorizontal aria-hidden /> Categorisation rules</Menu.Item>
                   </Menu.Content>
@@ -361,7 +360,7 @@ export function TransactionsPage() {
             </div>
           </div>
 
-          {view === "recurring" ? <RecurringView version={version} /> : view === "reconcile" ? <ReconcileView accounts={data.accounts} /> : data.loading ? (
+          {view === "reconcile" ? <ReconcileView accounts={data.accounts} /> : data.loading ? (
             <div className="tx-pad tx-stack">{[0, 1, 2, 3, 4, 5].map((k) => <div key={k} className="mh-skel" style={{ height: 40 }} />)}</div>
           ) : data.error && data.rows.length === 0 ? (
             <div className="mh-empty tx-pad" role="alert">

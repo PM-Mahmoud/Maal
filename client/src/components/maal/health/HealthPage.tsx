@@ -214,7 +214,8 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
           : <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>}
       </div>
     </section>
-    <MoreCard onProfile={onProfile} />
+    {/* While questions are open, the button above is the way in. The profile stays in the settings menu. */}
+    {data.details.missingCount === 0 && <MoreCard onProfile={onProfile} />}
     </div>
   );
 }

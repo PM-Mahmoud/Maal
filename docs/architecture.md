@@ -25,6 +25,9 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
   (XHR, native forms) must name the member themselves; see the Vault upload, the checkout form and the bank-connect link.
   The iPhone app adds `hm_member` to the `/app` pages it opens in the browser. If someone else is logged in there,
   `/login` asks for the app's account and then returns to that page.
+- The iPhone app's key works only under `/api` (`lib/app-sign-in.js`). `routes/member-api.js` serves the two website
+  addresses the app also needs there: `GET /api/v1/membership` (read only) and `POST /api/v1/feedback`. Joining,
+  switching and cancelling stay on the website.
 - Failed-login lockout: `users.locked_until` + `incrementFailedAttempts` (see `db/users.js`).
   OTP brute-force: `users.otp_attempts` / `otp_locked_until`.
 - 2FA: `users.two_factor_enabled` gates a 6-digit email OTP at login.

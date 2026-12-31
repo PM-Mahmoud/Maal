@@ -216,13 +216,7 @@ th.tx-col-amt .tx-sort { margin-left: auto; }
 .tx-move { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin-top: 8px; font-size: 13px; color: var(--mh-muted); font-variant-numeric: tabular-nums; }
 .tx-move .sp-bar { grid-column: 1 / -1; height: 6px; }
 
-/* ---------- Recurring + reconcile ---------- */
-.tx-sub-summary { margin: 0; padding: 16px 20px; font-size: 15px; color: var(--mh-muted); border-bottom: 1px solid var(--mh-line); }
-.tx-sub-summary strong { color: var(--mh-ink); font-weight: 500; }
-.tx-simple-list { margin: 0; padding: 0; list-style: none; }
-.tx-simple-list li { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--mh-line); }
-.tx-simple-list li:first-child { border-top: 0; }
-.tx-simple-list .tx-amt { text-align: right; }
+/* ---------- Reconcile ---------- */
 .tx-meta { display: block; font-size: 13px; color: var(--mh-muted); margin: 2px 0 0; }
 .tx-recon { border: 1px solid var(--mh-line); border-radius: var(--mh-radius-sm); padding: 12px 16px; }
 .tx-recon p { margin: 0; }

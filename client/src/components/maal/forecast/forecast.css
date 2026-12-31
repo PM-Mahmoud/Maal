@@ -220,7 +220,6 @@ g[data-hover] .fc-bar { filter: brightness(.9); }
 .fc-menu-item[data-disabled] { opacity: .45; }
 .fc-menu-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--mh-radius-tile); cursor: pointer; outline: 0; color: var(--mh-muted); }
 .fc-menu-icon svg { width: 16px; height: 16px; }
-.fc-menu-sep { height: 1px; background: var(--mh-line); margin: 4px 0; }
 
 /* ---------- Dialogs and sheets ---------- */
 .fc-scrim { position: fixed; inset: 0; z-index: 60; background: var(--mh-scrim); }

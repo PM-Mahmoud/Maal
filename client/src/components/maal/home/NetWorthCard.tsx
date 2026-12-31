@@ -4,8 +4,8 @@ import { Link } from "@tanstack/react-router";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
-  CalendarDays, ChartLine, ChartNoAxesColumn, ChartPie, Check, ChevronRight, Eye, EyeOff, Filter, LayoutGrid, List, MoreVertical,
-  Plus, RefreshCw, Settings, TrendingDown, TrendingUp, User, Users,
+  CalendarDays, ChartLine, ChartNoAxesColumn, ChartPie, Check, ChevronRight, EyeOff, Filter, LayoutGrid, List, MoreVertical,
+  Plus, RefreshCw, TrendingDown, TrendingUp, User, Users,
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import {
@@ -19,7 +19,7 @@ import { AccountFilter } from "./AccountFilter";
 import { AskItem } from "./HomeCard";
 import { aud, signedWhole } from "./format";
 import {
-  setAccountFilter, setGraphHidden, setIncludeInvestments, setPrivacy, setStartDate, setWhose,
+  setAccountFilter, setGraphHidden, setIncludeInvestments, setStartDate, setWhose,
   useAccountFilter, useGraphHidden, useIncludeInvestments, usePrivacy, useStartDate,
 } from "./prefs";
 
@@ -171,15 +171,12 @@ export function NetWorthCard({
                   value: `${minus}${aud(Math.abs(headline))}`,
                   note: visible.length > 1 ? `${signedWhole(change)}${pct === null ? "" : ` (${Math.abs(pct).toFixed(1)}%)`} ${startDate && range === "ALL" ? "since your start date" : rangePhrase(range, visible)}` : undefined,
                 } : undefined} />
-                    <DropdownMenu.Item className="mh-menu-item" onSelect={() => openAddAccount()}>
+                    {/* The + in the header does this on a computer; phones have no +. */}
+                    <DropdownMenu.Item className="mh-menu-item as-phone-only" onSelect={() => openAddAccount()}>
                       <Plus aria-hidden /> Add accounts
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="mh-menu-item" onSelect={onRefresh}>
                       <RefreshCw aria-hidden /> Refresh balances
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item className="mh-menu-item" onSelect={() => setPrivacy(!privacy)}>
-                      {privacy ? <Eye aria-hidden /> : <EyeOff aria-hidden />}
-                      {privacy ? "Show amounts" : "Hide amounts"}
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="mh-menu-item" onSelect={() => setGraphHidden(!graphHidden)}>
                       {graphHidden ? <ChartLine aria-hidden /> : <ChartNoAxesColumn aria-hidden />}
@@ -197,9 +194,6 @@ export function NetWorthCard({
                     </DropdownMenu.Item>
                     <DropdownMenu.Item className="mh-menu-item" disabled={!hasAccounts} onSelect={() => openPop("filter")}>
                       <Filter aria-hidden /> Filter accounts
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item className="mh-menu-item" asChild>
-                      <Link to="/app" search={{ tab: "accounts" }}><Settings aria-hidden /> Manage accounts</Link>
                     </DropdownMenu.Item>
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>

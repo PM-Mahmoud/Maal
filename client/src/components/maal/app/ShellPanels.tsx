@@ -18,7 +18,7 @@ import { getSettingsProfile } from "@/components/maal/settings/api";
 import { OPEN_FEEDBACK_EVENT, OPEN_LOGOUT_EVENT, OPEN_NOTIFICATIONS_EVENT, OPEN_SUPPORT_EVENT } from "./SettingsMenu";
 import { useLogout } from "./Logout";
 
-export const SUPPORT_EMAIL = "hello@hellomaal.com";
+export const SUPPORT_EMAIL = "support@hellomaal.com";
 
 export type SupportTopic = "general" | "not-working" | "membership" | "data-request";
 export const SUPPORT_TOPICS: { value: SupportTopic; label: string }[] = [

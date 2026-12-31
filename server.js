@@ -134,6 +134,8 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Layout engine (every view passes layout: false; kept for express-ejs-layouts compatibility)
 app.use(expressLayouts);
+// Stops DigitalOcean's edge hiding the email addresses in our pages.
+app.use(require('./lib/keep-emails-readable').keepEmailsInViews);
 
 // ─── Health (no DB) ───────────────────────────────────────────────────────
 
@@ -395,6 +397,7 @@ app.use('/api', require('./routes/extensibility'));
 app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
 app.use('/api', require('./routes/app-sign-in-api'));
+app.use('/api', require('./routes/member-api'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
 // Redesign session 3 part routers (scaffold).

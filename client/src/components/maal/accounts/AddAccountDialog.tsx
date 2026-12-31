@@ -14,12 +14,14 @@ import { TextField, SelectField } from "@/components/maal/settings/ui";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { Switch } from "@/components/maal/spending/ui";
 import { aud } from "@/components/maal/home/format";
+import { debtKind } from "../../../../../shared/debt-kind.mjs";
 import { canBeOverdrawn } from "../../../../../shared/manual-account.mjs";
 import { checkMoney, readMoney } from "../../../../../shared/typed-money.mjs";
 import {
   ACCOUNT_DETAILS, ACCOUNTS_CHANGED_EVENT, BANK_TYPES, DEBT_TYPES, PROPERTY_TYPES, OPEN_ADD_ACCOUNT_EVENT, saveManual,
   type AccountDetail, type BankAccountType, type DebtType, type ManualKind, type Owner, type PropertyType,
 } from "./api";
+import { useHomeLoanNote } from "./homeLoanNote";
 import { ConnectResult, ConnectStep } from "./ConnectBank";
 import { readOutcome, useBankFeeds, type ConnectOutcome } from "./bankFeeds";
 import "./accounts.css";
@@ -294,14 +296,20 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
   const [detail, setDetail] = useState<AccountDetail>("");
   const [name, setName] = useState(!institution ? "" : kind === "super" ? institution : `${institution} account`);
   const [amount, setAmount] = useState("");
+  const [address, setAddress] = useState("");
+  const [homeLoan, setHomeLoan] = useState("");
   const [startDate, setStartDate] = useState(todayIso());
   const [include, setInclude] = useState(true);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const isCard = kind === "bank" && accountType === "credit_card";
   const total = checkMoney(amount, { required: false, allowNegative: true });
-  const hasCents = !total.error && !Number.isInteger(readMoney(amount) ?? 0);
+  // A property counts for what is left after its loan.
+  const loan = checkMoney(kind === "property" ? homeLoan : "", { required: false });
+  const left = total.error || loan.error ? null : (total.value ?? 0) - (loan.value ?? 0);
+  const hasCents = left !== null && [amount, homeLoan].some((v) => !Number.isInteger(readMoney(v) ?? 0));
   const amountLabel = isCard ? "Amount owing" : copy.amount;
+  const loanNote = useHomeLoanNote(!include ? null : kind === "property" ? "property" : kind === "debt" && debtKind({ kind: debtType, label: name }) === "mortgage" ? "debt" : null);
   const nameRef = useRef<HTMLDivElement>(null);
   useEffect(() => { nameRef.current?.querySelector("input")?.focus(); }, []);
 
@@ -317,7 +325,7 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
     if (startDate > todayIso()) { setErr("The start date can’t be in the future."); return; }
     setBusy(true);
     setErr(null);
-    const input = { kind, accountType, propertyType, debtType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
+    const input = { kind, accountType, propertyType, address, homeLoan, debtType, owner, detail, name, amount, startDate, includeInNetWorth: include, institution };
     try {
       const saved = await saveManual(input, amountLabel);
       toast.success("Account added", {
@@ -359,10 +367,17 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
           options={ACCOUNT_DETAILS.filter((d) => d.value)} placeholder="None" />
       )}
       {/* An overdrawn account needs a minus sign, which the iPhone number pad doesn't have. */}
-      <NumberField label={amountLabel} dollars="A$" negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount} />
+      <NumberField label={amountLabel} dollars="A$" negative={canBeOverdrawn(kind, accountType)} value={amount} onChange={setAmount}
+        hint={kind === "debt" ? loanNote : undefined} />
+      {kind === "property" && (
+        <>
+          <NumberField label="Home loan owing (optional)" dollars="A$" value={homeLoan} onChange={setHomeLoan} hint={loanNote} />
+          <TextField label="Address (optional)" value={address} onChange={setAddress} maxLength={120} autoComplete="off" />
+        </>
+      )}
       <TextField label="Start date" type="date" value={startDate} onChange={setStartDate} />
       <div className="ac-total">
-        <div className="ac-total-row"><span>Total amount</span><span className="mh-amount">{total.error ? "—" : aud(total.value ?? 0)}</span></div>
+        <div className="ac-total-row"><span>{loan.value ? "Value less loan" : "Total amount"}</span><span className="mh-amount">{left === null ? "—" : aud(left)}</span></div>
         {hasCents && <p className="ac-total-note">Balances are saved to the nearest dollar.</p>}
         {(total.value || name.trim()) && (
           <div className="ac-total-switch">

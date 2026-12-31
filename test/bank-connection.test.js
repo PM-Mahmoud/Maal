@@ -266,3 +266,33 @@ test('an account added by hand is offered as a possible duplicate only for the s
   assert.deepStrictEqual(possibleDuplicates([loan, home('property:1', 500000), home('property:2', 0), home('profile:home', 9)], key).map((p) => p.manual.id), ['property:1']);
   assert.deepStrictEqual(possibleDuplicates([bankAccount, home('property:1', 500000)], key), []);
 });
+
+test('a home loan added as a debt and typed on a property is one to check', async () => {
+  const { homeLoansTwice, homeLoanNote } = await import('../shared/bank-connections.mjs');
+  const { buildHomeAccounts } = await import('../shared/home-accounts.mjs');
+  // Money arrives as text, as PostgreSQL sends BIGINT.
+  const home = { id: 1, label: 'Home', value: '850000', mortgage_balance: '420000', property_type: 'ppor', source: 'manual' };
+  const loan = { id: 5, label: 'Our loan', kind: 'mortgage', balance: '420000', source: 'manual' };
+  const pairs = (properties, debts) => homeLoansTwice(buildHomeAccounts({ properties, debts })).map((p) => [p.debt.id, p.properties.map((x) => x.id)]);
+
+  assert.deepStrictEqual(pairs([home], [loan]), [['debt:5', ['property:1']]]);
+  // The add form's "Other", named as a home loan, is one too.
+  assert.deepStrictEqual(pairs([home], [{ ...loan, kind: 'other', label: 'Home loan' }]), [['debt:5', ['property:1']]]);
+  // Nothing to say: no loan on the property, another kind of debt, a paid-off loan, or one that doesn't count.
+  assert.deepStrictEqual(pairs([{ ...home, mortgage_balance: '0' }], [loan]), []);
+  assert.deepStrictEqual(pairs([home], [{ ...loan, kind: 'car', label: 'Car loan' }]), []);
+  assert.deepStrictEqual(pairs([home], [{ ...loan, balance: '0' }]), []);
+  assert.deepStrictEqual(pairs([home], [{ ...loan, include_in_net_worth: false }]), []);
+  assert.deepStrictEqual(pairs([{ ...home, include_in_net_worth: false }], [loan]), []);
+  // A loan the bank shares has its own notice, and amounts from Financial health are never accounts.
+  assert.deepStrictEqual(pairs([home], [{ ...loan, source: 'connected' }]), []);
+  assert.deepStrictEqual(homeLoansTwice(buildHomeAccounts({ properties: [home], typed: { homeLoan: 5 } })), []);
+
+  // The line in the form names what is there. A bank's loan counts here too.
+  const accounts = buildHomeAccounts({ properties: [home], debts: [{ ...loan, source: 'connected' }] });
+  assert.equal(homeLoanNote('property', accounts), 'Our loan is already in your debts. If it’s the same loan, leave this blank.');
+  assert.equal(homeLoanNote('debt', accounts), 'Home already has a home loan. If it’s the same loan, it counts twice.');
+  assert.equal(homeLoanNote('property', buildHomeAccounts({ properties: [home] })), null);
+  assert.equal(homeLoanNote('debt', buildHomeAccounts({ debts: [loan] })), null);
+  assert.equal(homeLoanNote('debt', undefined), null);
+});

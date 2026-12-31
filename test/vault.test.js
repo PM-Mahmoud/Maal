@@ -120,6 +120,7 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
   assert.ok(membership.clauses.some((c) => c.html.includes(locals.month) && c.html.includes(locals.year)), 'prices come from lib/membership.js');
   const refunds = membership.clauses.find((c) => c.id === 'refunds');
   assert.ok(refunds && refunds.html.includes('within 14 days') && refunds.html.includes('Australian Consumer Law'), 'refund policy matches the help centre');
+  assert.ok(refunds.html.includes('mailto:support@hellomaal.com') && !refunds.html.includes('hello@'), 'refund requests go to support@');
   assert.ok(list[0].clauses.some((c) => c.id === 'refunds'), 'refunds are in the Terms of Service');
   const disclaimer = list.find((d) => d.key === 'disclaimer');
   assert.ok(disclaimer.clauses.some((c) => c.html.includes('HelloMaal does not provide financial advice.')));
@@ -129,7 +130,8 @@ test('From HelloMaal: six documents, the same words as the public pages', () => 
 test('Updated pill: only for documents changed after the member joined', () => {
   const [terms] = docs.hellomaalDocs(termsLocals(''));
   assert.equal(docs.changedSince(terms, '2026-11-01T00:00:00Z'), true);
-  assert.equal(docs.changedSince(terms, '2026-12-23T00:00:00Z'), false);
+  const dayAfter = new Date(new Date(`${terms.updated}T00:00:00Z`).getTime() + 86400000).toISOString();
+  assert.equal(docs.changedSince(terms, dayAfter), false);
   assert.equal(docs.changedSince(terms, null), false);
 });
 

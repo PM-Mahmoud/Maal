@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { NumberField } from "@/components/maal/form/Field";
 import { Drawer, SelectField, TextField } from "@/components/maal/settings/ui";
 import { checkMoney } from "../../../../../shared/typed-money.mjs";
+import { debtKind } from "../../../../../shared/debt-kind.mjs";
+import { useHomeLoanNote } from "./homeLoanNote";
 import { ACCOUNT_DETAILS, DEBT_TYPES, updateAccountRow, type AccountRow } from "./api";
 
 // "Edit details" for a manual account (Accounts › account detail). One form
@@ -103,6 +105,11 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
   const allowNegative = table === "cash_accounts" && values.account_type !== "cash";
   const set = (k: string) => (v: string) => setValues((s) => ({ ...s, [k]: v }));
 
+  // Says so when the same home loan may already count somewhere else.
+  const loanKind = table === "properties" ? "property" : table === "debts" && debtKind({ kind: values.kind, label: values.label }) === "mortgage" ? "debt" : null;
+  const loanNote = useHomeLoanNote(open && row.include_in_net_worth !== false ? loanKind : null);
+  const loanField = loanKind === "property" ? "mortgage_balance" : "balance";
+
   const save = async () => {
     const patch: Record<string, unknown> = {};
     for (const f of fields) {
@@ -142,7 +149,8 @@ export function EditAccountDrawer({ open, onOpenChange, table, row, onSaved }: {
           return <SelectField key={f.key} label={f.label} value={values[f.key] ?? ""} onChange={set(f.key)} options={f.options} placeholder="None" />;
         }
         if (f.type === "money") {
-          return <NumberField key={f.key} label={f.label} dollars="A$" negative={allowNegative} value={values[f.key] ?? ""} onChange={set(f.key)} />;
+          return <NumberField key={f.key} label={f.label} dollars="A$" negative={allowNegative} value={values[f.key] ?? ""} onChange={set(f.key)}
+            hint={f.key === loanField ? loanNote : undefined} />;
         }
         if (f.type === "rate") {
           return <NumberField key={f.key} label={f.label} decimals={2} digits={3} value={values[f.key] ?? ""} onChange={set(f.key)} />;

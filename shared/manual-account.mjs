@@ -36,7 +36,14 @@ export function manualEntry(input, amountLabel = "Amount") {
         });
     case "cash": return row("cash_accounts", { label: label || "Cash", account_type: "cash", balance: amount, source: "manual" });
     case "super": return row("super_accounts", { label: label || "Super fund", fund_name: label || null, balance: amount, source: "manual" });
-    case "property": return row("properties", { label: label || "Property", property_type: input.propertyType || "ppor", value: amount, source: "manual" });
+    case "property": {
+      const loan = checkMoney(input.homeLoan, { label: "Home loan owing", required: false });
+      if (loan.error) return { error: loan.error };
+      return row("properties", {
+        label: label || "Property", address: String(input.address || "").trim().slice(0, 120) || null,
+        property_type: input.propertyType || "ppor", value: amount, mortgage_balance: loan.value ?? 0, source: "manual",
+      });
+    }
     case "debt": {
       const chosen = input.debtType || "other";
       const kind = debtKind({ kind: chosen, label }) === "hecs" ? "hecs" : chosen;

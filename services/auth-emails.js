@@ -167,7 +167,7 @@ function securityCodeEmail({ code, purpose = 'enable' }) {
 // Same template: a password or two-step change that has already happened.
 function changedEmail({ subject, heading, body, icon }) {
   const url = `${baseUrl()}/forgot-password`;
-  const note = 'Wasn’t you? Reset your password straight away, then email hello@hellomaal.com.';
+  const note = 'Wasn’t you? Reset your password straight away, then email support@hellomaal.com.';
   return {
     subject,
     html: renderEmail({ preheader: body, icon, heading, body, button: { label: 'Reset password', url }, notes: ['Was this you? There’s nothing to do.', note] }),

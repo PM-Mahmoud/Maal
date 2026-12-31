@@ -11,7 +11,7 @@ The quickest way to reach us is the [contact form]({{CONTACT}}). Tell us your na
 
 If you’re signed in, you can also choose **Get support** in **Settings › Membership**.
 
-You can also email [hello@hellomaal.com](mailto:hello@hellomaal.com).
+You can also email [support@hellomaal.com](mailto:support@hellomaal.com).
 
 ## What to include
 

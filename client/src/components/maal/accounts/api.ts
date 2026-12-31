@@ -48,6 +48,8 @@ export interface ManualInput {
   includeInNetWorth: boolean;
   accountType?: BankAccountType;
   propertyType?: PropertyType;
+  address?: string;
+  homeLoan?: string;
   debtType?: DebtType;
   owner?: Owner;
   detail?: AccountDetail;

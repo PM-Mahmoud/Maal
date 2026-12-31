@@ -3,7 +3,7 @@ import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { useBlocker, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, MoreVertical, Pencil, Plus, Users } from "lucide-react";
+import { ChevronDown, MoreVertical, Pencil, Users } from "lucide-react";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { listActiveGoals, type Goal } from "@/components/maal/goals/api";
 import {
@@ -295,8 +295,6 @@ function ScenarioView({ data, scenario, openEvents, onSelect, onReload }: {
                     <Menu.Item className="fc-menu-icon" aria-label={`Edit ${s.name}`} onSelect={() => setEditing(s)}><Pencil aria-hidden /></Menu.Item>
                   </div>
                 ))}
-                <Menu.Separator className="fc-menu-sep" />
-                <Menu.Item className="fc-menu-item" onSelect={() => setCreateOpen(true)} disabled={data.scenarios.length >= 10}><Plus aria-hidden />Create scenario</Menu.Item>
               </Menu.Content>
             </Menu.Portal>
           </Menu.Root>
