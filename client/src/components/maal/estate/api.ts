@@ -37,7 +37,7 @@ export type SavedWill = {
 export const getWill = () => request<{ will: SavedWill | null }>("/api/v1/estate/will");
 export const saveWill = (data: Will) => request<{ will: SavedWill }>("/api/v1/estate/will", { method: "PUT", body: JSON.stringify({ data }) });
 export const createWill = () => request<{ will: SavedWill }>("/api/v1/estate/will/create", { method: "POST", body: "{}" });
-export const markSigned = (signedOn: string, version: string | null) => request<{ will: SavedWill }>("/api/v1/estate/will/signed", { method: "POST", body: JSON.stringify({ signedOn, version }) });
+export const markSigned = (signedOn: string, version: string | null) => request<{ will: SavedWill }>("/api/v1/estate/will/signed", { method: "POST", body: JSON.stringify({ signedOn, version, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
 export const deleteWill = () => request<{ ok: true }>("/api/v1/estate/will", { method: "DELETE" });
 export const getAssets = () => request<{ assets: Asset[] }>("/api/v1/estate/assets");
 export const docUrl = (key: string, download = false) => `/api/v1/estate/documents/${encodeURIComponent(key)}.pdf${download ? "?download=1" : ""}`;

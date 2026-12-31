@@ -55,6 +55,10 @@ test('spending share comes from about three months of visible pay and spending',
   assert.equal(s.days, 87);
   assert.equal(s.share, 0.8); // (2,400 + 2,500 − 100) / 6,000
   assert.equal(s.monthly, Math.round((14400 / 87) * (365.25 / 12)));
+  // Sydney's morning: an entry dated today is ahead of the UTC clock, and is a full day like any other.
+  const withToday = [...rows, { amount: -20, post_date: day(0), category_group: 'Groceries', status: 'posted' }];
+  assert.deepEqual(spendingFacts(withToday, { today: new Date(TODAY.getTime() - 2 * 3600000), income: 95000 }),
+    spendingFacts(withToday, { today: TODAY, income: 95000 }));
   // Transfers between own accounts and pending rows change nothing.
   const noise = [{ amount: -5000, post_date: day(3), relationship_type: 'internal_transfer' }, { amount: -900, post_date: day(2), status: 'pending', category_group: 'Shopping' }];
   assert.deepEqual(spendingFacts([...rows, ...noise], { today: TODAY, income: 95000 }), s);

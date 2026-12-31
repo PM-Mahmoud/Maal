@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useToday } from "@/lib/use-today";
 import { Link, useLocation } from "@tanstack/react-router";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, Download, Filter, ListChecks, MoreVertical, Plus, Scale, Search, SlidersHorizontal, Upload, X } from "lucide-react";
@@ -52,7 +53,7 @@ export function TransactionsPage() {
   const addRequested = search.get("add") === "transaction";
   const importRun = search.get("sync") === "queued" ? search.get("import_run") : null;
   const bankSyncRunId = importRun && /^[1-9]\d{0,18}$/.test(importRun) ? importRun : null;
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   // HEL-208: filters live in the URL (?category=…&min=…) so they survive reloads and can be shared.
   const [filters, setFilters] = useState<TxnFilters>(() => filtersFromParams(new URLSearchParams(window.location.search)));
   useEffect(() => {

@@ -1,1 +1,0 @@
-import{r}from"./index-BhUYsdAF.js";import{l as u}from"./useHomeData-HVkOSbFq.js";import{h as a}from"./bank-connections-D3buejPp.js";function i(t){const[s,c]=r.useState(null),o=t!==null;return r.useEffect(()=>{if(!o)return;let e=!0;return u().then(n=>{e&&c(n.accounts)}).catch(()=>{}),()=>{e=!1}},[o]),t&&a(t,s??[])||void 0}export{i as u};

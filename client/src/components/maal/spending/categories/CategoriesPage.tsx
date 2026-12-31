@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useToday } from "@/lib/use-today";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { Link } from "@tanstack/react-router";
 import { Settings } from "lucide-react";
@@ -36,7 +37,7 @@ export type CategoriesSearch = {
  */
 export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch; setSearch: (patch: Partial<CategoriesSearch>) => void }) {
   const data = useBreakdownData();
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const curKey = monthKey(today.getFullYear(), today.getMonth());
   const key = search.month && search.month <= curKey ? search.month : curKey;
   const [year, m1] = key.split("-").map(Number);
