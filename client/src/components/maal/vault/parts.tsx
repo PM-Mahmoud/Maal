@@ -144,18 +144,16 @@ export function UpdatedPill({ date }: { date?: string }) {
 export type UploadItem = { key: string; name: string; status: "uploading" | "done" | "error"; pct: number; error?: string; where?: string };
 
 /** Upload card (Figma 395:449 right column; progress + errors 403:3161; drag-over 403:3839). */
-export function UploadCard({ items, dragOver, folderOptions, target, onTarget, onChoose, onDismiss, dropProps }: {
+export function UploadCard({ items, dragOver, folderOptions, target, onTarget, onDismiss }: {
   items: UploadItem[]; dragOver: boolean; folderOptions: { id: string | null; name: string }[]; target: string | null;
-  onTarget: (id: string | null) => void; onChoose: () => void; onDismiss: (key: string) => void;
-  dropProps: Record<string, unknown>;
+  onTarget: (id: string | null) => void; onDismiss: (key: string) => void;
 }) {
   return (
     <PanelSection id="vault.upload" title="Upload" short="Upload" icon={Upload} open>
-      <button type="button" className="vt-drop" data-over={dragOver ? "" : undefined} onClick={onChoose} {...dropProps}>
+      <div className="vt-drop" data-over={dragOver ? "" : undefined}>
         <span className="vt-drop-icon" aria-hidden><Upload /></span>
         <strong>{dragOver ? "Drop to upload" : "Drop files here"}</strong>
-        <small>or choose files from your computer</small>
-      </button>
+      </div>
       {items.length > 0 && (
         <ul className="vt-uploads" aria-live="polite">
           {items.map((u) => (

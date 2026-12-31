@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
-import { BriefCard } from "@/components/maal/home/SideCards";
-import { MarketRecapCard } from "@/components/maal/market-watch/MarketRecapCard";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { AllocationCard, TopMoversCard } from "./OverviewCards";
 import { AccountsCard, PortfolioCard } from "./PortfolioCard";
@@ -12,7 +10,7 @@ import { useOverview } from "./useOverview";
 /**
  * Investments › Overview (/app/invest, Figma 172:12501, mobile 554:151548,
  * locked 180:3738). Portfolio, Holdings and Allocation & risk down the page;
- * accounts, briefs and the market recap in the page panel. All figures come
+ * accounts in the page panel. Markets are on Market watch and the weekly recap is on Home. All figures come
  * from /api/v1/invest/* (maths in lib/invest-returns.js, tested).
  */
 export function InvestOverview() {
@@ -33,9 +31,6 @@ export function InvestOverview() {
         <PanelLayout className="iv-top" panel={
           <>
             <AccountsCard data={o.data} loading={o.loading} onAdd={() => setAdding(true)} />
-            <BriefCard only="market" />
-            <BriefCard only="recap" />
-            {o.data && <MarketRecapCard />}
           </>
         }>
           <PortfolioCard data={o.data} loading={o.loading} range={o.range} onRange={o.setRange} live={o.live} onLive={o.setLive} />
