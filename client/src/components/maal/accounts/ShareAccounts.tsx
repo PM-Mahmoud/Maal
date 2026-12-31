@@ -174,7 +174,7 @@ export function ShareAccountsCard({ shares, onAdd }: { shares: ShareAccounts | n
         {STATE_TEXT[connection.state] || updatedLabel(connection.updated_at)}
       </p>
       {connection.left_out > 0 && (
-        <p className="ac-foot">{connection.left_out} {connection.left_out === 1 ? "holding isn’t" : "holdings aren’t"} counted. We can’t value options or anything without a price.</p>
+        <p className="ac-foot">{connection.left_out} {connection.left_out === 1 ? "holding isn’t" : "holdings aren’t"} counted. We can’t value options, futures or anything without a price.</p>
       )}
       <div className="ac-bank-actions">
         {shares.available && <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onAdd}>Connect another broker</button>}

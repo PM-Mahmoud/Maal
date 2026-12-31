@@ -35,7 +35,7 @@ async function main() {
     account_reference: `snaptrade:${id}`, account_name: 'Stake', name: 'CSL', kind: 'stock', symbol: 'CSL.AX', exchange: 'ASX',
     units: 1.5, value: 420, cost_basis: 300, unit_price: 280.123456, unit_cost: 200, ...extra,
   });
-  const save = (userId, holdings, cash = [], connectionId = connectionOf.get(userId)) => store.replaceHoldings(userId, { holdings, cash }, { connectionId });
+  const save = (userId, holdings, cash = [], unpriced = []) => store.replaceHoldings(userId, { holdings, cash, unpriced }, { connectionId: connectionOf.get(userId) });
   const cash = { account_reference: 'snaptrade:acc_cash', label: 'Stake cash', institution: 'Stake', balance: 55 };
   try {
     const me = await addUser(1);
@@ -55,7 +55,13 @@ async function main() {
     // Only a hand-entered holding can be edited or deleted on Holdings.
     assert.equal(await investDb.deleteManualHolding(me, csl.id), false);
 
-    // A name and a choice to hide it survive the next import, in the same row. A sold holding and empty cash go.
+    // No price today: the last value stands. Cash at $0 keeps its row, and an account that never had any gets none.
+    const [{ id: cashId }] = (await pool.query('SELECT id FROM cash_accounts WHERE user_id = $1', [me])).rows;
+    assert.deepEqual(await save(me, [holding('acc_i')], [{ ...cash, balance: 0 }, { ...cash, account_reference: 'snaptrade:new_cash', balance: 0 }], ['snaptrade:acc_j', 'snaptrade:acc_never']), { kept: 1 });
+    assert.equal((await pool.query(`SELECT 1 FROM investments WHERE user_id = $1 AND account_reference = 'snaptrade:acc_j' AND value = 420`, [me])).rowCount, 1);
+    assert.deepEqual((await pool.query('SELECT id, balance::int FROM cash_accounts WHERE user_id = $1', [me])).rows, [{ id: cashId, balance: 0 }]);
+
+    // A name and a choice to hide it survive the next import, in the same row. A sold holding goes, and the cash of an account no longer shared.
     await setAccountPreference(me, 'investments', csl.id, { displayName: 'My CSL', include: false });
     await save(me, [holding('acc_i', { units: 2, value: 560 })]);
     const { rows: after } = await pool.query(`SELECT id, name, value, include_in_net_worth FROM investments WHERE user_id = $1 AND source = 'connected'`, [me]);

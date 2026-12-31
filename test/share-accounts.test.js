@@ -72,7 +72,7 @@ function syncWith({ links = [link()], accounts = [account()], getRates = async (
       listConnections: async () => links, listAccounts: async () => accounts, listCash: async () => [{ currency: 'AUD', amount: 50 }],
       listPositions: listPositions || (async () => [{ instrument: { kind: 'etf', id: 'i', symbol: 'VAS.AX', raw_symbol: 'VAS', exchange: 'XASX' }, units: '2', price: '100', cost_basis: '90', currency: 'AUD' }]),
     },
-    store: { replaceHoldings: async (...args) => { log.saved.push(args); } },
+    store: { replaceHoldings: async (...args) => { log.saved.push(args); return { kept: 0 }; } },
     connectionStore: { getConnection: async () => ({ id: 5, provider_user_id: 'u', access_token: 's' }) },
     healthStore: { mergeDetails: async (_u, _p, details) => { log.details.push(details); } },
     getRates, now: () => NOW, wait: async () => { log.waits += 1; },
@@ -97,6 +97,12 @@ test('nothing is saved while SnapTrade is still reading, or when part of it fail
   const busy = syncWith({ listPositions: async () => { throw new Error('snaptrade 503 on positions'); } });
   await assert.rejects(busy.sync(7), /503/);
   for (const { log } of [unread, noRates, busy]) assert.equal(log.saved.length, 0);
+});
+
+test('an account whose broker never says when it was read is still read, once it is no longer new', async () => {
+  const { sync, log } = syncWith({ links: [link({ created_date: '2026-12-01T00:00:00Z' })], accounts: [account({ sync_status: {} })] });
+  assert.equal((await sync(7)).holdings, 1);
+  assert.equal(log.waits, 0);
 });
 
 test('an old connection with nothing to read does not hold up the rest', async () => {
@@ -150,12 +156,18 @@ test('connecting registers a random id, saved before SnapTrade is asked, then le
   assert.equal(h.calls[3][1].slug, 'STAKE');
 
   const { state } = h.session.shareAccounts;
-  assert.equal((await h.get('/share-accounts/callback/wrong?status=SUCCESS')).headers.get('location'), '/app/accounts/connect?shares=error');
   const back = await h.get(`/share-accounts/callback/${state}?status=SUCCESS&connection_id=x`);
   assert.equal(back.headers.get('location'), '/app/accounts/connect?shares=connected');
   assert.deepEqual(h.calls.find((c) => c[0] === 'enqueue'), ['enqueue', 7, 'snaptrade_import']);
-  assert.equal((await h.get(`/share-accounts/callback/${state}?status=SUCCESS`)).headers.get('location'), '/app/accounts/connect?shares=error', 'works once');
+  // From a second tab, or too late: still looks for the new connection, but isn't recorded as a new one.
+  assert.equal((await h.get('/share-accounts/callback/wrong?status=SUCCESS')).headers.get('location'), '/app/accounts/connect?shares=connected');
+  assert.equal(h.names().filter((n) => n === 'enqueue').length, 2);
+  assert.equal(h.names().filter((n) => n === 'security').length, 1);
+  assert.equal((await h.get('/share-accounts/callback/x?status=ERROR')).headers.get('location'), '/app/accounts/connect?shares=error');
   h.close();
+  const nobody = await harness();
+  assert.equal((await nobody.get('/share-accounts/callback/x?status=SUCCESS')).headers.get('location'), '/app/accounts/connect?shares=error');
+  nobody.close();
 });
 
 test('a half-made SnapTrade user is deleted before a new one is made', async () => {
@@ -231,9 +243,9 @@ test('the shared bank plumbing knows about share accounts', async () => {
   globalThis.fetch = async (url) => { assert.match(url, /\/snapTrade\/deleteUser\?/); return answer(200, {}); };
   const removed = [];
   await require('../services/bankfeed-consents').revokeAllConsents(7, {
-    connectionStore: { listProviderUsers: async () => [{ provider: 'snaptrade', provider_user_id: 'u' }], deleteConnection: async (_u, p) => { removed.push(p); } },
+    connectionStore: { listProviderUsers: async () => [{ provider: 'snaptrade', provider_user_id: 'u' }], deleteConnection: async (_u, p) => { removed.push(p); }, forgetProviderUser: async (_u, p) => { removed.push(`${p} id`); } },
   });
-  assert.deepEqual(removed, ['snaptrade']);
+  assert.deepEqual(removed, ['snaptrade', 'snaptrade id']);
   // The daily sweep queues an import without asking for a refresh.
   const queued = [];
   await require('../services/bankfeed-refresh-scheduler').sweep({

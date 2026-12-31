@@ -2,7 +2,7 @@
 // Share accounts from SnapTrade: the figures a member sees come from these rules.
 const assert = require('node:assert');
 const { test } = require('node:test');
-const { mapPosition, mapAccount, usableAccount, accountLabel } = require('../lib/snaptrade-mapping');
+const { dropRepeats, mapPosition, mapAccount, usableAccount, accountLabel } = require('../lib/snaptrade-mapping');
 const { buildHoldings, summariseAccounts } = require('../lib/invest-holdings');
 const { isProviderReference } = require('../lib/account-preferences');
 const { audPerUnit, getAudRates } = require('../services/fx-rates');
@@ -31,7 +31,7 @@ test('what we cannot value is left out, not shown at zero', () => {
   const why = (...args) => mapPosition(position(...args), rates).skipped;
   assert.equal(why({}, { kind: 'option' }), 'kind');
   assert.equal(why({}, { kind: 'constructor' }), 'kind');
-  assert.equal(why({ units: '-5' }), 'kind', 'borrowed shares');
+  assert.deepEqual(mapPosition(position({ units: '-5' }), rates), { skipped: 'short', owed: 1500 });
   assert.equal(why({ units: null }), 'kind');
   assert.equal(why({ price: null }), 'price');
   assert.equal(why({ price: '0' }), 'price');
@@ -46,20 +46,22 @@ test('an account adds its holdings and one cash row in Australian dollars', () =
   const account = { id: 'acc-1' };
   const mapped = mapAccount({
     account, label: 'Stake 1234', broker: 'Stake', rates,
-    positions: [position(), position({ units: '1', cost_basis: '40' }), position({}, { kind: 'future', id: 'i-9' }), position({ cash_equivalent: true }, { id: 'i-8' })],
+    positions: [position(), position({ units: '1', cost_basis: '40' }), position({}, { kind: 'future', id: 'i-9' }), position({ cash_equivalent: true }, { id: 'i-8' }), position({ price: null }, { id: 'i-7' })],
     cash: [{ currency: 'AUD', amount: '100.20' }, { currency: 'USD', amount: '10' }, { currency: 'ZZZ', amount: '5' }],
   });
   assert.equal(mapped.holdings.length, 1, 'two parcels of one share are one holding');
   const [holding] = mapped.holdings;
   assert.deepEqual([holding.units, holding.value, holding.account_reference], [11.5, 3450, 'snaptrade:acc-1_i-1']);
   assert.equal(holding.cost_basis, Math.round((10.5 * 100.1 + 40) * 1.5));
-  assert.equal(mapped.cash.balance, 115);
+  assert.deepEqual([mapped.cash.balance, mapped.cash.label], [115, 'Trading cash 1234']);
+  assert.deepEqual(mapped.unpriced, ['snaptrade:acc-1_i-7']);
   assert.equal(mapped.left_out, 2, 'the future and the cash with no rate');
   // The keys that names, hiding and daily history are saved under.
   assert.ok(isProviderReference(holding.account_reference) && isProviderReference(mapped.cash.account_reference));
   const owing = mapAccount({ account, label: 'IB', broker: 'IB', rates, positions: [], cash: [{ currency: 'USD', amount: '-200' }] });
   assert.equal(owing.cash.balance, -300, 'money borrowed to invest counts against net worth');
-  assert.equal(mapAccount({ account, label: 'IB', broker: 'IB', rates, positions: [], cash: [] }).cash, null);
+  const short = mapAccount({ account, label: 'IB', broker: 'IB', rates, positions: [position({ units: '-2' })], cash: [{ currency: 'USD', amount: '400' }] });
+  assert.deepEqual([short.cash.balance, short.holdings.length, short.left_out], [0, 0, 0], 'selling borrowed shares adds nothing');
 });
 
 test('only open investment accounts count, and practice money only at the practice broker', () => {
@@ -69,6 +71,15 @@ test('only open investment accounts count, and practice money only at the practi
   assert.ok(usableAccount({ ...account, is_paper: true }, { sandbox: true }));
   assert.equal(accountLabel('Stake', { masked_account_number: '****8443' }, true), 'Stake 8443');
   assert.equal(accountLabel('Stake', { masked_account_number: '****8443' }, false), 'Stake');
+});
+
+test('an account reached through two logins counts once, from the login still updating', () => {
+  const same = { institution_id: 'b', institution_account_id: '9' };
+  const links = dropRepeats([
+    { broker: 'IB', disabled: true, accounts: [{ id: 'a', ...same }] },
+    { broker: 'IB', disabled: false, accounts: [{ id: 'b', ...same }, { id: 'c' }, { id: 'd' }] },
+  ]);
+  assert.deepEqual(links.map((link) => link.accounts.map((a) => a.id)), [[], ['b', 'c', 'd']]);
 });
 
 test('Holdings shows a connected holding as read-only, grouped by broker account', () => {

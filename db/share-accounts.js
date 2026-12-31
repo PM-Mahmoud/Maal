@@ -8,6 +8,7 @@
 
 const pool = require('./pool');
 const { createStore } = require('./bankfeed-import');
+const { forgetProviderUser } = require('./provider-connections');
 const { reapplyAccountPreferences } = require('./account-preferences');
 const { PROVIDER } = require('../lib/share-accounts');
 
@@ -44,10 +45,12 @@ function withMemberLock(userId, work) {
 /**
  * Makes the member's connected holdings and cash exactly these. Rows are
  * updated in place, so a name the member gave one, a choice to hide it and its
- * daily history stay with it.
+ * daily history stay with it. Holdings in `unpriced` keep what was last saved;
+ * returns how many had something: { kept }. An account's cash row stays at $0
+ * once it exists, because goals and tagged transactions point to it.
  */
-async function replaceHoldings(userId, { holdings, cash }, { connectionId }) {
-  await transaction(async (client) => {
+async function replaceHoldings(userId, { holdings, cash, unpriced = [] }, { connectionId }) {
+  return transaction(async (client) => {
     // Held until this commits. Disconnecting deletes this row first and the
     // holdings second, so a late import can't bring them back.
     const held = await client.query(
@@ -56,10 +59,11 @@ async function replaceHoldings(userId, { holdings, cash }, { connectionId }) {
     );
     if (!held.rowCount) throw new Error(`No ${PROVIDER} provider connection`);
 
-    for (const [table, rows] of [['investments', holdings], ['cash_accounts', cash]]) {
+    const referencesOf = (rows) => rows.map((row) => row.account_reference);
+    for (const [table, keep] of [['investments', [...referencesOf(holdings), ...unpriced]], ['cash_accounts', referencesOf(cash)]]) {
       await client.query(
         `DELETE FROM ${table} WHERE user_id = $1 AND source = 'connected' AND account_reference LIKE $2 AND NOT (account_reference = ANY($3::text[]))`,
-        [userId, LIKE_PREFIX, rows.map((row) => row.account_reference)]
+        [userId, LIKE_PREFIX, keep]
       );
     }
     const saved = await client.query(
@@ -72,6 +76,12 @@ async function replaceHoldings(userId, { holdings, cash }, { connectionId }) {
        WHERE saved.user_id = EXCLUDED.user_id`,
       [userId, JSON.stringify(holdings)]
     );
+    await client.query(
+      `UPDATE cash_accounts SET balance = 0, updated_at = NOW()
+        WHERE user_id = $1 AND source = 'connected' AND account_reference = ANY($2::text[])`,
+      [userId, referencesOf(cash.filter((row) => row.balance === 0))]
+    );
+    const filled = cash.filter((row) => row.balance !== 0);
     const savedCash = await client.query(
       `INSERT INTO cash_accounts AS saved (user_id, source, account_reference, label, institution, account_type, currency, balance)
        SELECT $1, 'connected', account_reference, label, institution, 'transaction', 'AUD', balance
@@ -79,10 +89,10 @@ async function replaceHoldings(userId, { holdings, cash }, { connectionId }) {
        ON CONFLICT (account_reference) WHERE account_reference IS NOT NULL DO UPDATE
          SET label = EXCLUDED.label, institution = EXCLUDED.institution, balance = EXCLUDED.balance, updated_at = NOW()
        WHERE saved.user_id = EXCLUDED.user_id`,
-      [userId, JSON.stringify(cash)]
+      [userId, JSON.stringify(filled)]
     );
     // Never leave one out silently, and never touch another member's row.
-    if (saved.rowCount !== holdings.length || savedCash.rowCount !== cash.length) {
+    if (saved.rowCount !== holdings.length || savedCash.rowCount !== filled.length) {
       throw new Error('A share account reference belongs to another member');
     }
     await client.query(
@@ -97,13 +107,18 @@ async function replaceHoldings(userId, { holdings, cash }, { connectionId }) {
       [userId, JSON.stringify(holdings)]
     );
     await reapplyAccountPreferences(client, userId);
+    const { rows } = await client.query(
+      `SELECT COUNT(*)::int AS kept FROM investments WHERE user_id = $1 AND source = 'connected' AND account_reference = ANY($2::text[])`,
+      [userId, unpriced]
+    );
+    return { kept: rows[0].kept };
   });
 }
 
 /** After SnapTrade has deleted the member: everything the connection brought in, and the id they had there. */
 async function removeConnection(userId) {
   await removeRows(userId);
-  await pool.query('DELETE FROM provider_end_users WHERE user_id = $1 AND provider = $2', [userId, PROVIDER]);
+  await forgetProviderUser(userId, PROVIDER);
 }
 
 /** Holdings entered by hand with the same ticker as a connected one: they may count twice. */

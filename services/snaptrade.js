@@ -128,5 +128,5 @@ async function revokeConsent({ provider_user_id: providerUserId }) {
 
 module.exports = {
   isConfigured, sign, registerUser, brokerSlug, startConnection,
-  listConnections, listAccounts, listPositions, listCash, revokeConsent,
+  listConnections, listAccounts, listPositions, listCash, revokeConsent, revokeDeletesMember: true,
 };

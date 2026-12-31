@@ -31,6 +31,8 @@ async function revokeAllConsents(userId, { connectionStore = connections, adapte
       throw withdrawalFailed(user.provider, error, log);
     }
     await connectionStore.deleteConnection(userId, user.provider);
+    // The provider no longer knows them, so asking it to delete them again could only fail.
+    if (adapter.revokeDeletesMember) await connectionStore.forgetProviderUser(userId, user.provider);
   }
   return revoked;
 }

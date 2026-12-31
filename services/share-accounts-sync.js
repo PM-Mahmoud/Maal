@@ -26,15 +26,15 @@ function createShareAccountsSync({
     return links.map((link) => {
       const known = brokerNamed(link.brokerage?.display_name, link.brokerage?.name);
       const own = accounts.filter((account) => account?.connection_id === link.id && mapping.usableAccount(account, { sandbox: known?.id === 'sandbox' }));
-      const ready = own.filter((account) => account.sync_status?.positions && account.sync_status?.balances);
       return {
         id: link.id,
         broker: known?.name || String(link.brokerage?.display_name || link.brokerage?.name || 'Share account').slice(0, 60),
         disabled: link.disabled === true,
-        // Only a new connection is worth waiting for. An older one with nothing to read is saved as it is.
-        waiting: link.disabled !== true && (!own.length || ready.length < own.length)
+        // Only a new connection is worth waiting for. Some brokers never say when
+        // they were read, so after that we ask for the accounts whatever this says.
+        waiting: link.disabled !== true && (!own.length || own.some((account) => !account.sync_status?.positions || !account.sync_status?.balances))
           && now() - new Date(link.created_date || 0).getTime() < FIRST_READ_MS,
-        accounts: ready,
+        accounts: own,
       };
     });
   }
@@ -50,11 +50,13 @@ function createShareAccountsSync({
       links = await readConnections(connection);
     }
     if (links.some((link) => link.waiting)) throw new Error('snaptrade is still reading a new connection');
+    links = mapping.dropRepeats(links);
     if (links.reduce((count, link) => count + link.accounts.length, 0) > MAX_ACCOUNTS) throw new Error('snaptrade returned too many accounts');
 
     const rates = await getRates();
     const holdings = [];
     const cash = [];
+    const unpriced = [];
     let leftOut = 0;
     for (const link of links) {
       for (const account of link.accounts) {
@@ -65,13 +67,15 @@ function createShareAccountsSync({
           cash: await adapter.listCash(connection, account.id),
         });
         holdings.push(...mapped.holdings);
-        if (mapped.cash) cash.push(mapped.cash);
+        cash.push(mapped.cash);
+        unpriced.push(...mapped.unpriced);
         leftOut += mapped.left_out;
       }
     }
     if (holdings.length > MAX_HOLDINGS) throw new Error('snaptrade returned too many holdings');
 
-    await withFence(() => store.replaceHoldings(userId, { holdings, cash }, { connectionId: connection.id }));
+    const { kept } = await withFence(() => store.replaceHoldings(userId, { holdings, cash, unpriced }, { connectionId: connection.id }));
+    leftOut += unpriced.length - kept;
     await healthStore.mergeDetails(userId, PROVIDER, {
       brokers: links.map((link) => ({ name: link.broker, accounts: link.accounts.length, stopped: link.disabled })),
       left_out: leftOut,

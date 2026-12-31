@@ -59,7 +59,14 @@ function createRouter({
     // Random, so SnapTrade learns nothing about the member. Saved first, so it can always be deleted.
     const providerUserId = crypto.randomUUID();
     await connectionStore.saveProviderUserId(userId, PROVIDER, providerUserId);
-    const secret = await adapter.registerUser(providerUserId);
+    let secret;
+    try {
+      secret = await adapter.registerUser(providerUserId);
+    } catch (error) {
+      // A plain refusal means nobody was made. After a timeout or a fault of theirs we can't know, so the id stays.
+      if (error.provider && !(error.status >= 500)) await connectionStore.forgetProviderUser(userId, PROVIDER);
+      throw error;
+    }
     await connectionStore.upsertConnection(userId, PROVIDER, { provider_user_id: providerUserId, access_token: secret, scope: 'read' });
     await healthStore.upsertHealth(userId, PROVIDER, {
       status: 'unknown', consecutiveFailures: 0, lastError: null, details: { brokers: [], left_out: 0, revoked_by_user: false },
@@ -101,16 +108,19 @@ function createRouter({
     const userId = req.session.userId;
     try {
       const pending = req.session.shareAccounts;
-      if (!pending || Date.now() - Number(pending.at) >= STATE_TTL_MS || !stateMatches(pending.state, req.params.state)) {
-        return res.redirect(result('error'));
-      }
-      delete req.session.shareAccounts;
+      const expected = !!pending && Date.now() - Number(pending.at) < STATE_TTL_MS && stateMatches(pending.state, req.params.state);
+      if (expected) delete req.session.shareAccounts;
       if (req.query.status === 'ABANDONED') return res.redirect(result('cancelled'));
       if (req.query.status !== 'SUCCESS' || !await connectionStore.getConnectionMetadata(userId, PROVIDER)) return res.redirect(result('error'));
-      await connectionStore.recordEvent(userId, PROVIDER, 'connected', { scopes: 'read' });
-      recordSecurityEvent(req, 'share_account_added', { userId });
+      if (expected) {
+        await connectionStore.recordEvent(userId, PROVIDER, 'connected', { scopes: 'read' });
+        recordSecurityEvent(req, 'share_account_added', { userId });
+      }
+      // Late, or from a second tab: SnapTrade may still hold a new connection, so
+      // look, at most once an hour. An import only ever reads this member's own.
+      const requestKey = expected ? crypto.randomUUID() : `return:${new Date().toISOString().slice(0, 13)}`;
       await imports.enqueueImportRun(userId, {
-        provider: PROVIDER, requestKey: crypto.randomUUID(), jobType: shareAccounts.definition(PROVIDER).jobType,
+        provider: PROVIDER, requestKey, jobType: shareAccounts.definition(PROVIDER).jobType,
         startAfterNow: true, maxAttempts: FIRST_IMPORT_TRIES,
       });
       wakeImports();
