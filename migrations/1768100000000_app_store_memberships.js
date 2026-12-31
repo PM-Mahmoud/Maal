@@ -41,7 +41,7 @@ module.exports = {
         signed_at               TIMESTAMPTZ NOT NULL,
         updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
-      CREATE INDEX IF NOT EXISTS app_store_subscriptions_by_user ON app_store_subscriptions (user_id);
+      CREATE INDEX IF NOT EXISTS app_store_subs_user_idx ON app_store_subscriptions (user_id);
     `);
   },
 };
