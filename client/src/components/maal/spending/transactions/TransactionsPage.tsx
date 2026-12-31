@@ -39,7 +39,7 @@ type Toast = { tone: "ok" | "error"; text: string; addedId?: string; onUndo?: ()
 /**
  * Transactions list (/app/transactions, redesign session 2, HEL-91..95):
  * search, filters, CSV export of the filtered rows, and manual add. The old
- * page's tools (CSV import, rules, recurring, reconciliation) live in the
+ * page's tools (CSV import, rules, reconciliation) live in the
  * More menu. Rows open the Transaction detail drawer via ?txn=<id>.
  *
  * Rows come from the date-ranged GET /api/v1/reports/transactions: the last

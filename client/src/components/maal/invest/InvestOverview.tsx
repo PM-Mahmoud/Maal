@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
-import { BriefCard } from "@/components/maal/home/SideCards";
-import { useView } from "@/components/maal/home/prefs";
 import { AddHoldingDialog } from "./AddHoldingDialog";
 import { AllocationCard, TopMoversCard } from "./OverviewCards";
 import { AccountsCard, PortfolioCard } from "./PortfolioCard";
@@ -12,13 +10,12 @@ import { useOverview } from "./useOverview";
 /**
  * Investments › Overview (/app/invest, Figma 172:12501, mobile 554:151548,
  * locked 180:3738). Portfolio, Holdings and Allocation & risk down the page;
- * accounts in the page panel. All figures come
+ * accounts in the page panel. Markets are on Market watch and the weekly recap is on Home. All figures come
  * from /api/v1/invest/* (maths in lib/invest-returns.js, tested).
  */
 export function InvestOverview() {
   const o = useOverview();
   const [adding, setAdding] = useState(false);
-  const simple = useView() === "simple";
   const manualAccounts = useMemo(() => (o.data?.accounts || []).filter((a) => a.manual).map((a) => a.name), [o.data]);
   const empty = !!o.data && !o.data.connected;
 
@@ -34,8 +31,6 @@ export function InvestOverview() {
         <PanelLayout className="iv-top" panel={
           <>
             <AccountsCard data={o.data} loading={o.loading} onAdd={() => setAdding(true)} />
-            {/* Markets are on Market watch. The weekly recap is on Home, which Simple view keeps for one next step. */}
-            {simple && <BriefCard only="recap" />}
           </>
         }>
           <PortfolioCard data={o.data} loading={o.loading} range={o.range} onRange={o.setRange} live={o.live} onLive={o.setLive} />

@@ -85,8 +85,8 @@ const shortDay = (iso?: string) => {
  * the briefs that are ready; Next moves to the other one. × hides that brief
  * for its day or week. The stories open over the page.
  */
-/** `only` shows one brief on its own card (Investments stacks both, Figma 172:12501). */
-export function BriefCard({ only }: { only?: BriefId }) {
+/** `only` leaves the market brief out (Simple view of Home; it is on Market watch). */
+export function BriefCard({ only }: { only?: "recap" }) {
   const inPanel = useInPanel();
   const [open, setOpen] = useState<BriefId | null>(null);
   const [index, setIndex] = useState(0);
@@ -104,7 +104,7 @@ export function BriefCard({ only }: { only?: BriefId }) {
     }
     const r = recap.data;
     const hasRecap = !!r && [r.netWorth, r.spending, r.cashFlow, r.goals].some((part) => part?.hasData);
-    if (only !== "market" && hasRecap && r.period?.start && !briefDismissed("recap", r.period.start)) {
+    if (hasRecap && r.period?.start && !briefDismissed("recap", r.period.start)) {
       out.push({
         id: "recap", period: r.period.start, label: "Weekly recap", when: r.period.label, text: "How your money moved this week.", cta: "See your week",
       });

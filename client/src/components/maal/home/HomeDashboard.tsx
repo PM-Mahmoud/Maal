@@ -25,7 +25,8 @@ export type HomeTab = "overview" | "accounts" | "ask";
  * Home (Figma page 19). Three tabs: Overview (109:31), Accounts (112:392) and
  * Ask (112:1296). Overview has a main column (net worth, spending,
  * investments, markets) and the page panel with the supporting figures. Simple
- * view keeps net worth, spending, what is left to spend and one next step.
+ * view keeps net worth, spending, what is left to spend, the weekly recap and
+ * one next step.
  */
 export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
   const data = useHomeData();
@@ -55,6 +56,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
               <>
                 {simple ? <NextStepCard /> : <BriefCard />}
                 <BudgetCard budget={data.budget} loading={data.loading} error={data.errors.budget} />
+                {simple && <BriefCard only="recap" />}
                 {!simple && (
                   <>
                     <FinancialHealthCard score={data.score} error={data.errors.score} />

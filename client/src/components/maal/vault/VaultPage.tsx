@@ -285,7 +285,7 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
         {pool.length === 0 ? (
           <div className="vt-folder-empty">
             <p className="vt-text">No files in this folder yet.</p>
-            <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose(folderId)}><Upload aria-hidden />Upload files</button>
+            <button type="button" className="hp-btn hp-btn--ink" onClick={() => choose()}><Upload aria-hidden />Upload files</button>
           </div>
         ) : (
           <>

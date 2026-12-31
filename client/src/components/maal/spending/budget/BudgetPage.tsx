@@ -503,7 +503,7 @@ function OutlookCard({ transactions, excluded, today, cash, budget }: {
   return (
     <section className="mh-card bg-outlook" aria-labelledby="bg-out-label">
       <div className="mh-card-head">
-        <Link to="/app/forecast" id="bg-out-label" className="mh-card-label">Cash flow outlook<ChevronRight aria-hidden /></Link>
+        <h2 className="m-0"><Link to="/app/forecast" id="bg-out-label" className="mh-card-label">Cash flow outlook<ChevronRight aria-hidden /></Link></h2>
       </div>
       <div className="mh-card-body">
         <div className="bg-chart" ref={setBox}>
