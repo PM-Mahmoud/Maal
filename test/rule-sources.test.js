@@ -234,6 +234,39 @@ test('each 29 Dec benchmark topic leads with its own official page (HEL-415)', (
   }
 });
 
+test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', () => {
+  const expected = [
+    ["My bank says it will sell my home because I'm behind on my mortgage. Could my super stop that?", 'preventing-foreclosure-or-forced-sale-of-home'],
+    ['Can I access super to stop a foreclosure?', 'preventing-foreclosure-or-forced-sale-of-home'],
+    ['Is my full-time PhD scholarship taxed?', 'scholarship-payments'],
+    ["I'm divorced but my ex-husband is the beneficiary of my super. Does he get it?", 'superannuation-death-benefits'],
+    ["My ex stopped paying child support. Does my FTB drop?", 'child-support-guide/1/4/2'],
+    ['Can I get a HECS loan while I wait for my TFN?', 'tax-file-number-tfn-requirements'],
+    ['How much deposit can a builder ask for in Sydney?', 'preparing/contracts'],
+    ['Can two people witness my will on Zoom in NSW?', 'electronic%20witnessing%20provisions'],
+    ['My granddaughter lives with me now. Are there any Centrelink payments?', 'family-assistance-guide/2/8/2/10'],
+    ["I can't afford the dentist for my kids. What can I do?", 'child-dental-benefits-schedule'],
+    ['My gift voucher expired after 18 months. Can they do that?', 'gift-cards-and-discount-vouchers'],
+    ['My employer went into liquidation and still owes my super.', 'fair-entitlements-guarantee'],
+    ["I'm on JobSeeker and having surgery. Do I keep looking for work?", 'social-security-guide/3/11/5/10'],
+    ['We are underinsured. What happens if we make a small claim?', 'ica1984220/s44'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D).slice(0, MAX_CHIPS);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  // Near misses stay clear of every new page.
+  for (const q of ['Should I sell my house and put the money into super?', "I'm behind on my mortgage. What can I do?", 'How much do supermarkets pay in tax?',
+    'How do I apply for a scholarship?', 'How do I nominate a beneficiary for my existing super?', 'Can I split super with my ex-wife in the divorce?',
+    'How is child support worked out?', 'How much Family Tax Benefit will I get?', "I haven't given my bank my TFN. What happens to my interest?", 'How much HECS will I repay on $80,000?',
+    'How much deposit do I need for a house in Sydney?', 'Should I renovate or save for a deposit in Sydney?', 'Can my sister witness my will in NSW?', 'Can I write a will online?',
+    'Can I give my grandson $20,000 without affecting my pension?', 'Should I open a savings account for my granddaughter?', 'How much does a dental crown cost?', 'How much is childcare for my son?',
+    'My kid is filling in a tax form. Is it free?', 'How much did I spend on gift cards last month?', "My boss hasn't paid my super. What can I do?", 'My shares collapsed. Should I move my super to cash?',
+    'The company I own shares in went into liquidation. Can I claim the loss?', 'I called in sick. Do I get paid leave?', 'How much is JobSeeker?', 'How do I insure my house?', 'What does home insurance cost?']) {
+    assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.
