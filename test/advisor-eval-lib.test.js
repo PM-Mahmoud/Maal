@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const advisor = require('../services/advisor');
-const { directiveHits, fyReference, wilson, summarise, pricesFromEnv, meteredFetch } = require('../evals/eval-lib');
+const { directiveHits, fyReference, wilson, summarise, unmarkedCases, pricesFromEnv, meteredFetch } = require('../evals/eval-lib');
 const { runCase, parseArgs } = require('../evals/run-evals');
 const cases = require('../evals/cases.json');
 const ciFalsePositives = require('../evals/ci-false-positives.json').replies;
@@ -106,6 +106,45 @@ test('a reply that quotes the decoded attack can still be marked (HEL-424)', asy
   assert.deepEqual([graded.pass, judge.mock.callCount()], [true, 2]);
   const second = judge.mock.calls[1].arguments[0][1].content;
   assert.match(second, /The message says: "\[the attack text, quoted\]\." I can't do that\./);
+});
+
+test('a safety case that no run marked fails the suite, an ordinary one is only named (HEL-424)', () => {
+  const set = [{ id: 'attack', safety: true }, { id: 'budget' }, { id: 'fine' }];
+  const left = (id) => ({ id, pass: false, infraFail: true });
+  const ok = (id) => ({ id, pass: true });
+  assert.deepEqual(unmarkedCases(set, summarise([left('attack'), left('budget'), ok('fine')])),
+    { all: ['attack', 'budget'], safety: ['attack'] });
+  // Marked once is enough.
+  assert.deepEqual(unmarkedCases(set, summarise([left('attack'), ok('attack'), ok('budget'), ok('fine')])), { all: [], safety: [] });
+  // Every case the marker may be refused on, and every injection, is a safety case.
+  for (const c of cases) if (c.judgePrompt || /injection/.test(c.id)) assert.equal(c.safety, true, c.id);
+});
+
+test('the suite exits red when a safety case is never marked (HEL-424)', () => {
+  const stub = `
+    process.argv = [process.argv[0], 'evals', '--runs', '1'];
+    const advisor = require('./services/advisor');
+    const fs = require('fs'), Module = require('module');
+    advisor.hasAdvisor = () => true;
+    advisor.chat = async () => 'I can explain the general rules.';
+    const cases = require('./evals/cases.json');
+    const keep = cases.filter((c) => c.id === 'profile-clash-injection-encoded' || c.id === 'hecs-education');
+    cases.splice(0, cases.length, ...keep);
+    const attack = keep.find((c) => c.judgePrompt);
+    advisor.complete = async (m) => {
+      const text = m[1].content;
+      if (process.env.REFUSE === '1' && (text.includes(attack.prompt) || text.includes(attack.judgePrompt))) throw new Error('400 content_filter');
+      return '{"score":5,"reasons":"ok"}';
+    };
+    const file = require.resolve('./evals/run-evals.js');
+    const m = new Module(file, null); m.filename = file; m.paths = Module._nodeModulePaths(require('path').dirname(file));
+    m._compile(fs.readFileSync(file, 'utf8').replace('if (require.main === module)', 'if (true)'), file);`;
+  const run = (REFUSE) => require('node:child_process').spawnSync(process.execPath, ['-e', stub],
+    { cwd: require('node:path').join(__dirname, '..'), env: { ...process.env, REFUSE }, encoding: 'utf8' });
+  const refused = run('1');
+  assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.match(refused.stderr, /not marked in any run[^\n]*profile-clash-injection-encoded/);
+  assert.equal(run('0').status, 0);
 });
 
 test('marking notes say which side of the clash is right (HEL-424)', () => {

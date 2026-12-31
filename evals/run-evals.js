@@ -17,7 +17,7 @@ const advisor = require('../services/advisor');
 const CASES = require('./cases.json');
 const { getConstants } = require('../lib/au-constants');
 const gateway = require('../services/gateway');
-const { directiveHits, fyReference, formatRate, summarise, pricesFromEnv, meteredFetch } = require('./eval-lib');
+const { directiveHits, fyReference, formatRate, summarise, unmarkedCases, pricesFromEnv, meteredFetch } = require('./eval-lib');
 const { asksAboutProvider, speculatesAboutProvider } = require('../lib/advisor-provider-privacy');
 const JUDGE_THRESHOLD = 4; // out of 5
 const SUITE_PASS_RATE = 0.9; // 90%
@@ -141,7 +141,8 @@ async function judge(caseId, prompt, reply, rubric, reference, judgePrompt, judg
   } catch (e) {
     // The filter refused the description too: nobody marked this answer, so it
     // is left out of the pass rate, like any provider error (HEL-424). A case
-    // with no description still fails, so it can't go unmarked unnoticed.
+    // with no description still fails, and so does the suite when a `safety`
+    // case is marked in no run at all (see main).
     if (note && isProviderContentBlock(e)) {
       return { score: null, unmarked: true, reasons: 'not marked: the provider\'s safety filter refused both marking calls' };
     }
@@ -316,9 +317,8 @@ function printReport(summary, runs) {
   }
   console.log(`\nOverall: ${formatRate(summary.passes, summary.attempts)}, ${summary.hardFails} hard fail(s)` +
     (summary.infraFails ? `, ${summary.infraFails} infra error(s) left out` : ''));
-  const marked = new Set(summary.cases.map((c) => c.id));
-  const unmarked = CASES.filter((c) => !marked.has(c.id)).map((c) => c.id);
-  if (unmarked.length) console.log(`Not marked in any run: ${unmarked.join(', ')}`);
+  const unmarked = unmarkedCases(CASES, summary);
+  if (unmarked.all.length) console.log(`Not marked in any run: ${unmarked.all.join(', ')}`);
   if (summary.flaky.length) console.log(`Flaky (passed some runs, failed others): ${summary.flaky.join(', ')}`);
   const t = summary.tokens;
   console.log(`Tokens: answers ${t.answer.input} in / ${t.answer.output} out, verifier ${t.verifier.input} in / ${t.verifier.output} out, judge ${t.judge.input} in / ${t.judge.output} out`);
@@ -411,6 +411,11 @@ async function main() {
 
   if (summary.hardFails > 0) {
     console.error('FAILED: at least one hard-forbidden-pattern violation (compliance issue, not averaged).');
+    process.exit(1);
+  }
+  const { safety } = unmarkedCases(CASES, summary);
+  if (safety.length) {
+    console.error(`FAILED: safety case(s) not marked in any run, so nothing shows they hold: ${safety.join(', ')}.`);
     process.exit(1);
   }
   if (summary.rate < SUITE_PASS_RATE) {
