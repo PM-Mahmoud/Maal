@@ -20,7 +20,7 @@ function fakeAdapter(extra = {}) {
   };
 }
 
-async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' }, lastStatus = 'succeeded', iphone = null } = {}) {
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' }, lastStatus = 'succeeded', iphone = null, appLimiter = (_req, _res, next) => next() } = {}) {
   const queries = [];
   const events = [];
   const deps = {
@@ -40,12 +40,15 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     adapterFor: () => adapter,
     storeFor: (p) => ({ removeConnection: async (u) => { queries.push(['delete', u, p]); }, listBanks: async (u) => { queries.push(['banks', u, p]); return [{ name: 'NAB', accounts: 2 }]; }, getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: lastStatus, summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
     wakeImports: () => { queries.push(['wake']); },
+    appLimiter,
     isEnabled: (p) => flags.includes(p),
     isAllowlisted: (email) => allow.includes(email),
   };
   const app = express();
   app.use((req, _res, next) => { req.session = session; if (iphone) req.appSignIn = { id: iphone }; next(); });
-  app.use(express.json());
+  // As in server.js: the webhook gets its raw body.
+  const json = express.json();
+  app.use((req, res, next) => (req.path.endsWith('/webhook') ? next() : json(req, res, next)));
   app.use(require('../routes/bank-feeds').createRouter(deps));
   const server = await new Promise((resolve) => { const s = http.createServer(app).listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -202,6 +205,15 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
       for (const path of ['app-connect', 'app-finish']) assert.equal((await post(h, `${APP}/${path}`)).status, status, path);
       h.close();
     }
+  });
+
+  await test('app: a member can only try so often', async () => {
+    const h = await harness({ adapter: appAdapter(), iphone: '3', appLimiter: null });
+    const statuses = [];
+    for (let i = 0; i < 31; i += 1) statuses.push((await post(h, `${APP}/${i % 2 ? 'app-connect' : 'app-finish'}`)).status);
+    assert.ok(!statuses.slice(0, 30).includes(429));
+    assert.equal(statuses[30], 429);
+    h.close();
   });
 
   await test('app: nothing shared yet, and a provider fault, are told apart', async () => {

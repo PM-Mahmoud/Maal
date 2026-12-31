@@ -58,6 +58,7 @@ function createRouter(dependencies = {}) {
   const knownProvider = dependencies.definition || registry.definition;
   const providerIds = Object.keys(registry.DEFINITIONS);
   const wakeImports = dependencies.wakeImports || importRunner.wake;
+  const appLimiter = dependencies.appLimiter || require('../lib/rate-limiters').bankConnectLimiter;
 
   // Unknown provider -> 404 before anything else.
   router.param('provider', (req, res, next, id) => {
@@ -201,7 +202,7 @@ function createRouter(dependencies = {}) {
     } catch { return null; }
   }
 
-  router.post('/api/v1/bank-feeds/:provider/app-connect', requireSession('api'), requireApp, flagOn, requireAllowlisted, async (req, res) => {
+  router.post('/api/v1/bank-feeds/:provider/app-connect', requireSession('api'), requireApp, flagOn, appLimiter, requireAllowlisted, async (req, res) => {
     const id = req.providerId;
     // A provider that answers with a code would need it handed to the app; none does today.
     if (!req.adapter.isConfigured() || !tokenProtection.isConfigured() || req.adapter.callbackRequiresCode !== false) {
@@ -223,7 +224,7 @@ function createRouter(dependencies = {}) {
     }
   });
 
-  router.post('/api/v1/bank-feeds/:provider/app-finish', requireSession('api'), requireApp, flagOn, requireAllowlisted, async (req, res) => {
+  router.post('/api/v1/bank-feeds/:provider/app-finish', requireSession('api'), requireApp, flagOn, appLimiter, requireAllowlisted, async (req, res) => {
     const id = req.providerId;
     const ticket = readTicket(req.body?.ticket);
     if (!isPending(ticket, id, req.body?.state) || ticket.userId !== Number(req.session.userId) || ticket.signIn !== String(req.appSignIn.id)) {
