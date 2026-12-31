@@ -10,6 +10,7 @@ import {
   fetchHoldings, PREF_LIVE, PREF_PRO, readPref, removeHolding, writePref, type Holding, type HoldingsList,
 } from "./api";
 import { audCents, compactAud, compactNumber, displaySymbol, holdingSymbol, signedCents, tone, unitPrice, units } from "./format";
+import { isoDay } from "../../../../../shared/spending-overview.mjs";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { InvestPage, LockedState, MarketNote, PctPill, Switch } from "./ui";
 
@@ -133,7 +134,7 @@ export function HoldingsPage({ search }: { search: HoldingsSearch }) {
     const blob = new Blob([[head.map(esc).join(","), ...lines].join("\n")], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url; a.download = `hellomaal-holdings-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    a.href = url; a.download = `hellomaal-holdings-${isoDay(new Date())}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 

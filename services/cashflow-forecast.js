@@ -1,4 +1,5 @@
 const { safeError } = require('../lib/safe-log');
+const { sydneyDate } = require('../lib/market-brief');
 const db = require('../db/cashflow-forecast');
 const { forecastAccountBalances } = require('../lib/cashflow-forecast');
 const { detectRecurringTransactions, normaliseMerchantIdentity } = require('./transaction-rules');
@@ -12,7 +13,7 @@ function createCashflowForecastService(database) {
     }
     const forecast = forecastAccountBalances({
       accounts: inputs.accounts, recurring: recurring.map((item) => ({ ...item, account_reference: item.account_reference || accountByMerchant.get(item.merchant_key) })),
-      days: options.days || 90, startDate: options.startDate || new Date().toISOString().slice(0, 10),
+      days: options.days || 90, startDate: options.startDate || sydneyDate(),
     });
     return { ...forecast, recurring };
   };
