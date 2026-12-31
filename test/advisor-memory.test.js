@@ -108,6 +108,15 @@ async function main() {
     assert.match(p, /Right: "## Notable past discussions\n- Asked how CGT applies/);
   });
 
+  await test('merge prompt reads "a company I own" with a share split as holding shares (HEL-426)', () => {
+    const p = mem.MERGE_SYSTEM;
+    assert.match(p, /share split, dividends or its share price, record that they hold shares, never that they own or run a company/);
+    assert.match(p, /"I own a plumbing company" or "I run a cafe" does mean a business of their own/);
+    assert.match(p, /Wrong: "## Personal context\n- Owns a company"/);
+    // The question makes a statement too, so the question-only label cannot catch it.
+    assert.strictEqual(mem.isQuestionOnly("A company I own did a 10-for-1 share split. Now I've got 10 times the shares. Do I owe tax?"), false);
+  });
+
   await test('mergeMemory sends the labelled transcript and the rules to the model', async () => {
     let sent;
     gateway._setFetchForTests(async (url, init) => {

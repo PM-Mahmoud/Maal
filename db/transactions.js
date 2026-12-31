@@ -4,25 +4,28 @@
 const { pool } = require('./auth');
 const { debtKind } = require('../shared/debt-kind.cjs');
 const { isoDate } = require('../lib/invest-holdings');
+const { sydneyDate } = require('../lib/market-brief');
 const { getEffectiveTransactions } = require('./transaction-detail');
 const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
 
 // Money in and out over a window, for the score, cash runway, daily email and
 // HelloMaal AI. Accounts left out of spending don't count, as on Spending.
+// The window ends today in Sydney, not on the database's day: that is UTC, where
+// it is still yesterday until 11 am in Sydney and 8 am in Perth.
 async function getCashFlowTransactions(userId, days = 30) {
   const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
   const result = await pool.query(
     `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
             ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt,
-            (t.post_date >= CURRENT_DATE - ($2::int - 1)
+            (t.post_date >= $3::date - ($2::int - 1)
              ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
        LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
       WHERE t.user_id = $1
-        AND t.post_date BETWEEN CURRENT_DATE - ($2::int + 2) AND CURRENT_DATE
+        AND t.post_date BETWEEN $3::date - ($2::int + 2) AND $3::date
       ORDER BY t.post_date ASC, t.id ASC`,
-    [userId, days]
+    [userId, days, sydneyDate()]
   );
   // Detect transfers from the original bank movements, before a split changes
   // the amounts that must match across the two accounts. Three leading days and

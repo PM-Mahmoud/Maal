@@ -128,6 +128,27 @@ test('mark as signed accepts today in the Sydney morning, when UTC is still yest
   assert.equal(r.code, 400);
 });
 
+test('mark as signed accepts the evening the will was created outside Australia', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T01:00:00Z') }); // 8 pm on 14 Dec in New York
+  const saved = stored;
+  const sign = async (body) => { const r = res(); await api.signedHandler(req(body), r); return r; };
+  assert.equal((await sign({ signedOn: '2026-12-14', timeZone: 'America/New_York' })).code, 200);
+  assert.equal((await sign({ signedOn: '2026-12-13', timeZone: 'America/New_York' })).code, 400, 'before it was created there too');
+  for (const timeZone of [undefined, 'Australia/Sydney', 'Nowhere/Land', 7]) {
+    assert.equal((await sign({ signedOn: '2026-12-14', timeZone })).code, 400, `the day before, from ${timeZone}`);
+  }
+  t.mock.timers.setTime(new Date('2026-12-22T12:00:00Z').getTime()); // 1 am on 23 Dec in Auckland, 11 pm on 22 Dec in Sydney
+  assert.equal((await sign({ signedOn: '2026-12-23', timeZone: 'Pacific/Auckland' })).code, 200);
+  assert.equal((await sign({ signedOn: '2026-12-23' })).code, 400);
+  stored = saved;
+});
+
+test('a signed upload keeps the evening it is outside Australia', () => {
+  const at = new Date('2026-12-15T01:00:00Z'); // 8 pm on 14 Dec in New York
+  assert.equal(api.uploadDate('2026-12-14', at), '2026-12-14');
+  assert.equal(api.uploadDate('2026-12-13', at), '2026-12-15');
+});
+
 test('a signed upload is dated the day it is in Australia', () => {
   const morning = new Date('2026-12-22T22:00:00Z'); // 9 am 23 Dec in Sydney, 6 am in Perth
   assert.equal(api.uploadDate(undefined, morning), '2026-12-23');
