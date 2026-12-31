@@ -7,6 +7,7 @@
 const multer = require('multer');
 const { safeError } = require('../lib/safe-log');
 const { sydneyDate } = require('../lib/market-brief');
+const { latestToday } = require('../lib/transaction-import');
 const { dispositionFor } = require('../lib/vault-names');
 const { superName } = require('../shared/super-name.cjs');
 
@@ -34,15 +35,20 @@ const MAX_BODY_BYTES = 200 * 1024;
 // Members are in Australia, where the UTC date is still yesterday each morning.
 const today = () => sydneyDate();
 
+/** The calendar day in the member's own time zone, or null when the zone isn't one we know. */
+function dayIn(timeZone, at) {
+  if (typeof timeZone !== 'string' || !timeZone) return null;
+  try { return at.toLocaleDateString('en-CA', { timeZone }); } catch { return null; }
+}
+
 /**
  * The day a signed will is uploaded: the date on the member's own device when
- * it is a date Australia is on right now (Perth can be a day behind Sydney),
- * otherwise Sydney's.
+ * it is that date somewhere right now (UTC-12 to UTC+14), otherwise Sydney's.
  */
 function uploadDate(raw, now = new Date()) {
-  const sydney = sydneyDate(now);
+  const earliest = new Date(now.getTime() - 12 * 3600000).toISOString().slice(0, 10);
   return typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw)
-    && raw <= sydney && raw >= now.toISOString().slice(0, 10) ? raw : sydney;
+    && raw <= latestToday(now) && raw >= earliest ? raw : sydneyDate(now);
 }
 function uid(req, res) {
   if (!req.session?.userId) { res.status(401).json({ error: 'Not authenticated' }); return null; }
@@ -127,12 +133,16 @@ async function signedHandler(req, res) {
   try {
     const L = await willLib();
     const on = typeof req.body?.signedOn === 'string' ? req.body.signedOn : today();
-    if (!L.isoDate(on) || on > today()) return res.status(400).json({ error: 'Enter the date you signed.' });
+    // Dates are checked in Australia and where the member is, whichever allows more.
+    const zone = req.body?.timeZone;
+    const latest = [today(), dayIn(zone, new Date())].filter(Boolean).sort().at(-1);
+    if (!L.isoDate(on) || on > latest) return res.status(400).json({ error: 'Enter the date you signed.' });
     const current = await willsDb().getWill(userId);
     if (!current || current.status === 'draft') return res.status(404).json({ error: 'Create your will first.' });
     if (isOlder(req.body?.version, current)) return res.status(409).json({ error: CREATED_AGAIN });
-    // Perth's date, the earliest day it can have been for a member in Australia.
-    const createdOn = new Date(current.created_doc_at).toLocaleDateString('en-CA', { timeZone: 'Australia/Perth' });
+    // Perth's date is the earliest day it can have been for a member in Australia.
+    const createdAt = new Date(current.created_doc_at);
+    const createdOn = [dayIn('Australia/Perth', createdAt), dayIn(zone, createdAt)].filter(Boolean).sort()[0];
     if (on < createdOn) return res.status(400).json({ error: 'That’s before you created this will. Enter the date you signed this version.' });
     const row = await willsDb().markSigned(userId, on, L.nextReviewDate(on), current.created_doc_at);
     if (!row) return res.status(409).json({ error: CREATED_AGAIN });

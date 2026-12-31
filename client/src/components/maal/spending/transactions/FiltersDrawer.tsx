@@ -48,7 +48,7 @@ export function FiltersDrawer({
   const presets = useMemo(() => datePresets(today), [today]);
   const presetId = presetFor(draft.from, draft.to, today);
   const [custom, setCustom] = useState(false);
-  useEffect(() => { if (open) setCustom(presetFor(value.from, value.to, today) === "custom"); }, [open, value, today]);
+  useEffect(() => { if (open) setCustom(presetFor(value.from, value.to, today) === "custom"); }, [open, value]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (patch: Partial<TxnFilters>) => setDraft((d) => ({ ...d, ...patch }));
   const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);

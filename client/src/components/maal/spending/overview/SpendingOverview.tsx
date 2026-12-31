@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useToday } from "@/lib/use-today";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { groupOf, monthSpend, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { effectiveTransactions } from "../../../../../../shared/transaction-splits.mjs";
@@ -23,8 +24,8 @@ import "./overview.css";
 export function SpendingOverview() {
   const data = useSpendingData();
   const { reload } = data;
-  // One "today" per render pass keeps every card on the same day boundary.
-  const today = useMemo(() => new Date(), []);
+  // One "today" for the page keeps every card on the same day boundary.
+  const today = useToday();
   // Excluded groups from Categories › Settings; undefined → server defaults.
   const excluded = data.settings?.excluded_groups;
   const includeUpcoming = data.settings?.include_upcoming ?? true;

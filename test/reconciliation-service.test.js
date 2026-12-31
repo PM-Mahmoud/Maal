@@ -1,5 +1,6 @@
 const assert = require('assert');
 const {
+  createAdjustmentHandler,
   createListReconciliationsHandler,
   createReconciliationService,
 } = require('../services/reconciliation');
@@ -57,6 +58,24 @@ const {
   assert.deepStrictEqual(authenticated.body, {
     reconciliations: [{ account_reference: 'bank:owned' }],
   });
+
+  // Before 8 am in Perth it is still yesterday in UTC, and today must be accepted.
+  const RealDate = Date;
+  global.Date = class extends RealDate {
+    constructor(...args) { super(...(args.length ? args : ['2026-12-22T22:00:00Z'])); }
+  };
+  try {
+    const saved = [];
+    const adjust = createAdjustmentHandler({ createAdjustment: async (userId, entry) => { saved.push([userId, entry.effectiveAt]); return entry; } });
+    const send = async (effective_at) => {
+      const res = response();
+      await adjust({ session: { userId: 91 }, params: { accountReference: 'bank:owned' }, body: { amount: 5, reason: 'Bank fee', effective_at } }, res);
+      return res.statusCode;
+    };
+    assert.equal(await send('2026-12-23'), 201);
+    assert.equal(await send('2026-12-24'), 400);
+    assert.deepStrictEqual(saved, [[91, '2026-12-23']]);
+  } finally { global.Date = RealDate; }
   console.log('✓ reconciliation service groups transactions by user-scoped account');
 })().catch((error) => {
   console.error(error);

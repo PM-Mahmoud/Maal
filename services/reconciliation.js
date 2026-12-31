@@ -4,6 +4,7 @@ const {
   AUD_RECONCILIATION_TOLERANCE,
   calculateReconciliation,
 } = require('../lib/account-reconciliation');
+const { latestToday } = require('../lib/transaction-import');
 
 function createReconciliationService(database) {
   return async function reconcileAccounts(userId, options = {}) {
@@ -75,7 +76,7 @@ function createAdjustmentHandler(database) {
       ? new Date(`${effectiveAt}T00:00:00Z`) : null;
     const validDate = parsedDate && !Number.isNaN(parsedDate.getTime())
       && parsedDate.toISOString().slice(0, 10) === effectiveAt
-      && effectiveAt <= new Date().toISOString().slice(0, 10);
+      && effectiveAt <= latestToday();
     if (!Number.isFinite(amount) || amount === 0 || req.body.amount === ''
       || reason.length < 3 || reason.length > 500 || !validDate) {
       return res.status(400).json({ error: 'A non-zero amount, reason, and effective date are required.' });
