@@ -2,9 +2,6 @@
 // What to ask and when: shared/profile-fields.mjs. Rules: lib/financial-profile.js.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Baby, CircleDollarSign, CreditCard, PiggyBank, ScrollText, SlidersHorizontal, Umbrella, Wallet, type LucideIcon,
-} from "lucide-react";
 import { getConstants } from "@/lib/au-constants";
 import {
   ApiError, EMPLOYMENT_OPTIONS, HOUSING_OPTIONS, TAX_RESIDENCY_OPTIONS, isoToAu, maskAuDate, money, saveFinancialSection,
@@ -16,21 +13,20 @@ import { bodyFor, visibleFields, type Draft, type FieldContext, type KnownFigure
 import { maskMoney } from "../../../../../../shared/typed-money.mjs";
 import "./details.css";
 
-export const SECTION_META: Record<SectionKey, { label: string; icon: LucideIcon; lede: string }> = {
-  dependants: { label: "You and your family", icon: Baby, lede: "Your age and who relies on you change what your score looks for." },
-  income_tax: { label: "Income and tax", icon: CircleDollarSign, lede: "Your debts and super are measured against your income." },
-  cash_spending: { label: "Cash and spending", icon: Wallet, lede: "Together these show how many months you could cover. It’s the biggest part of your score." },
-  super_savings: { label: "Super", icon: PiggyBank, lede: "Your balance and what goes in each year." },
-  debt_credit: { label: "Home and debts", icon: CreditCard, lede: "Where you live and what you owe." },
-  insurance: { label: "Insurance", icon: Umbrella, lede: "The cover you already have, inside or outside super." },
-  estate: { label: "Estate planning", icon: ScrollText, lede: "The documents that protect you and your family." },
-  risk: { label: "Risk profile", icon: SlidersHorizontal, lede: "How you feel about investment ups and downs." },
+export const SECTION_META: Record<SectionKey, { label: string; lede: string }> = {
+  dependants: { label: "You and your family", lede: "Your age and who relies on you change what your score looks for." },
+  income_tax: { label: "Income and tax", lede: "Your debts and super are measured against your income." },
+  cash_spending: { label: "Cash and spending", lede: "Together these show how many months you could cover. It’s the biggest part of your score." },
+  super_savings: { label: "Super", lede: "Your balance and what goes in each year." },
+  debt_credit: { label: "Home and debts", lede: "Where you live and what you owe." },
+  insurance: { label: "Insurance", lede: "The cover you already have, inside or outside super." },
+  estate: { label: "Estate planning", lede: "The documents that protect you and your family." },
+  risk: { label: "Risk profile", lede: "How you feel about investment ups and downs." },
 };
 
 const OPTIONS: Record<string, { value: string; label: string }[]> = {
   employment_status: EMPLOYMENT_OPTIONS, partner_employment_status: EMPLOYMENT_OPTIONS, housing: HOUSING_OPTIONS, tax_residency: TAX_RESIDENCY_OPTIONS,
 };
-export const optionLabel = (key: string, value: string | null) => OPTIONS[key]?.find((o) => o.value === value)?.label ?? null;
 
 const MONEY_KEYS = new Set([
   "annual_income", "partner_annual_income", "hecs_balance", "cash_estimate", "monthly_expenses", "super_balance", "salary_sacrifice",

@@ -83,8 +83,10 @@ export function StepMenu({ step, onAction, className = "fh-dots" }: { step: Reco
  * One step (Figma Home step row 112:2120, card 01 with the top-step border).
  * `onOpen` opens the step panel; `onStart` marks it in progress and opens it.
  */
-export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChips }: {
+export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChips, quiet }: {
   step: RecommendationAction; index?: number; top?: boolean; onOpen: () => void; onStart: () => void; onMenu: (a: StepMenuAction) => void; compactChips?: boolean;
+  /** Another button on the page comes first. */
+  quiet?: boolean;
 }) {
   const cat = categoryOf(step);
   const Icon = cat.icon;
@@ -107,7 +109,7 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
           {step.description && <p>{maskMoney(step.description)}</p>}
           <div className="fh-step-foot">
             {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} compact={compactChips} />}
-            <button type="button" className={`hp-btn${top && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
+            <button type="button" className={`hp-btn${top && !quiet && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
               onClick={step.status === "pending" ? onStart : onOpen}>{cta}</button>
           </div>
         </div>

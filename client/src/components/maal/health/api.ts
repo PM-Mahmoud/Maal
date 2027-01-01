@@ -8,8 +8,8 @@ import type { FinancialProfile, SectionKey } from "@/components/maal/settings/ap
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
 
 export type PartCheck = { key: string; title: string; state: "on_track" | "attention"; body: string };
-/** A figure or answer behind a part. `edit` is where it changes, `needed` that the part is left out without it, `minus` that it's taken off. */
-export type PartInput = { key: string; label: string; edit: SectionKey | "accounts"; value: number | null; text: string | null; note: string | null; needed: boolean; minus?: boolean };
+/** A figure or answer behind a part. `edit` is where it changes, `needed` that the part is left out without it, `minus` that it's taken off, `open` how many of its questions are unanswered. */
+export type PartInput = { key: string; label: string; edit: SectionKey | "accounts"; value: number | null; text: string | null; note: string | null; needed: boolean; minus?: boolean; open: number };
 /** `score` is null when the part can't be measured yet; it is then left out of the score. */
 export type Part = { key: string; label: string; score: number | null; weight: number; lift: number | null; summary: string; checks: PartCheck[]; inputs: PartInput[] };
 

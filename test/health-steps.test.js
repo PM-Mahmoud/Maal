@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 const { computeMaalScore } = require('../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../lib/au-constants');
-const { buildSteps, buildParts, buildAbout, scoreDelta, partLift, _internal } = require('../lib/health-steps');
+const { buildSteps, buildParts, buildAbout, markOpen, scoreDelta, partLift, _internal } = require('../lib/health-steps');
 const { rankActions } = require('../lib/recommendation-actions');
 const { createFinancialHealthService, outcomeFor } = require('../services/financial-health');
 
@@ -167,12 +167,22 @@ test('the parts and About you open every section of answers, and hold every open
   const opened = new Set(Object.values(lists).flat().map((i) => i.edit));
   assert.deepEqual(SECTIONS.filter((s) => !opened.has(s)), []);
 
-  // Nothing answered: each question is counted once, under a list that opens it.
-  const model = readModel({ onboarding_data: {} });
-  assert.equal(Object.values(model.openByPart).reduce((a, b) => a + b, 0), model.missingCount);
-  assert.deepEqual(model.openByPart, { savings: 2, debt: 6, super: 1, wealth: 0, protection: 3, about: 4 });
-  const owner = readModel({ onboarding_data: { financial_profile: { housing: 'own_outright' } } });
-  assert.equal(owner.openByPart.wealth, 1);
+  // Every open question shows as open on a row, so 'N left' always leads to it.
+  for (const od of [{}, { employment_status: 'full_time', partner: { name: 'Sam' }, financial_profile: { housing: 'mortgage', has_hecs: true, credit_card: true } }, { financial_profile: { housing: 'own_outright', has_dependants: true, no_income: true } }]) {
+    const c = alex({ profile: { age: null, annual_income: 0, super_balance: 0, cash_savings: 0, monthly_expenses: 0, hecs_balance: 0, property_value: 0, total_debt: 0, investment_portfolio: 0, score_detail: {}, score_inputs: {}, onboarding_data: od }, risk: null });
+    const { missing } = readModel(c.profile, { effective: c.profile });
+    const rows = [...buildParts(c).flatMap((x) => x.inputs), ...buildAbout(c)];
+    for (const s of SECTIONS.filter((x) => x !== 'risk')) for (const q of missing[s]) {
+      assert.ok(markOpen(rows, { only: [q] }).some((r) => r.open === 1 && (r.edit === s)), `${q} ${JSON.stringify(od)}`);
+    }
+    assert.equal(markOpen(rows, {}).some((r) => r.open), false);
+  }
+});
+
+test('a paid-off HECS-HELP account shows None, and super extras stay visible after 67', () => {
+  const inputs = (key, profile) => Object.fromEntries(buildParts(alex({ profile })).find((p) => p.key === key).inputs.map((i) => [i.key, i.text]));
+  assert.equal(inputs('debt', { hecs_balance: 0, score_detail: { hecsRecorded: true, hecs: 0 } }).hecs, 'None');
+  assert.equal(inputs('super', { age: 70, onboarding_data: { date_of_birth: '1955-01-01', financial_profile: { smsf: true } } }).other_super, 'Self-managed fund');
 });
 
 test('About you shows what was answered, and marks what the score still needs', () => {

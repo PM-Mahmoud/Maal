@@ -107,6 +107,7 @@
 .fh-part-weight { color: var(--mh-muted); font-size: 13px; }
 .fh-part-num { font-weight: 500; font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
 .fh-chev { width: 16px; height: 16px; color: var(--mh-muted); }
+.fh-input-optional { color: var(--mh-muted); font-size: 13px; }
 .fh-part-name small { margin-left: 8px; color: var(--mh-muted); font-size: 13px; }
 .fh-part-num svg.fh-part-done { width: 18px; height: 18px; color: var(--mh-good); stroke-width: 1.75; }
 .fh-answer { margin-top: 16px; }

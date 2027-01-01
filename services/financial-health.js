@@ -158,8 +158,8 @@ function createFinancialHealthService(deps = {}) {
         measured: ctx.score.measured, total: ctx.score.total, capped: ctx.score.capped, needs: ctx.score.needs, started: ctx.score.started, previous,
         change: steps.scoreDelta(history, ctx.score.score, today, 31, ctx.score.pillars),
       },
-      parts: steps.buildParts(ctx),
-      about: steps.buildAbout(ctx),
+      parts: steps.buildParts(ctx).map((p) => ({ ...p, inputs: steps.markOpen(p.inputs, model.missing) })),
+      about: steps.markOpen(steps.buildAbout(ctx), model.missing),
       steps: list,
       details: model,
       profile: {

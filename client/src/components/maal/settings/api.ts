@@ -132,8 +132,6 @@ export type FinancialProfile = {
   /** Questions still open in each section. */
   missing: Record<SectionKey, string[]>;
   missingCount: number;
-  /** How many of them show under each part of the score, and under About you. */
-  openByPart: Record<"savings" | "debt" | "super" | "wealth" | "protection" | "about", number>;
   done: Record<SectionKey, boolean>;
   completedCount: number;
   total: number;

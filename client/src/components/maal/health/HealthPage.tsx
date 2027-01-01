@@ -10,7 +10,7 @@ import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import {
-  ArrowLeft, CalendarCheck2, ChevronDown, ChevronRight, CircleCheck, CircleDashed, CircleUserRound, Clock3, Gauge, Hourglass,
+  ArrowLeft, CalendarCheck2, ChevronDown, ChevronRight, CircleCheck, CircleDashed, Clock3, Gauge, Hourglass,
   Info, Landmark, RefreshCw, TrendingDown, TrendingUp, X, ListOrdered,
 } from "lucide-react";
 import { easeOut } from "../../../../../shared/motion.mjs";
@@ -119,7 +119,7 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
     body = <div className="mh-card fh-pad"><p className="fh-muted">{error} <button type="button" className="hp-link hp-link--u" onClick={() => void reload()}>Try again</button></p></div>;
   } else if (!data) {
     body = <Calculating />;
-  } else if (!data.score.started) {
+  } else if (!data.score.started && !part && !answered(data)) {
     body = <Locked onEdit={onEdit} />;
   } else if (!data.score.hasData && !part && view !== "steps") {
     body = <NotYet data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onSteps={() => go({ view: "steps" })} />;
@@ -148,6 +148,9 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
     </div>
   );
 }
+
+/** Something has been answered, even if the score can't use it yet. */
+const answered = (data: HealthData) => Object.values(data.details.values).some((s) => Object.values(s).some((v) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)));
 
 /** Parts that count, with their score known to be a number. */
 const measuredParts = (parts: Part[]) => parts.flatMap((p) => (p.score === null ? [] : [{ ...p, score: p.score }]));
@@ -196,7 +199,7 @@ function NotYet({ data, onEdit, onPart, onSteps }: { data: HealthData; onEdit: (
               <button type="button" onClick={() => onPart(p.key)}>
                 <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
                 <span className="fh-part-name">{p.label}</span>
-                <span className="fh-part-weight">{p.score === null ? `Add ${add.join(" and ")}` : "Ready"}</span>
+                <span className="fh-part-weight">{p.score === null ? `Add ${add.join(" and ")}` : leftIn(data, p.key) ? `${questions(leftIn(data, p.key))} left` : "Ready"}</span>
                 {p.score === null ? <b className="fh-part-num fh-dim" aria-hidden>–</b> : <b className="fh-part-num">{p.score}</b>}
                 <ChevronRight aria-hidden className="fh-chev" />
               </button>
@@ -264,7 +267,7 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions }: {
         {open.length ? (
           <ol className="fh-steps fh-steps--row">
             {open.slice(0, 3).map((s, i) => (
-              <StepCard key={s.id} step={s} top={i === 0} compactChips onOpen={() => onOpen(s.id)} onStart={() => onStart(s)} onMenu={(a) => actions.menu(s, a)} />
+              <StepCard key={s.id} step={s} top={i === 0} quiet={data.details.missingCount > 0} compactChips onOpen={() => onOpen(s.id)} onStart={() => onStart(s)} onMenu={(a) => actions.menu(s, a)} />
             ))}
           </ol>
         ) : <AllDone data={data} />}
@@ -273,8 +276,9 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions }: {
   );
 }
 
-/** How many questions show under a part, or under About you. */
-const leftIn = (data: HealthData, key: string) => data.details.openByPart[key as PartKey] ?? 0;
+/** How many questions are open on a part's rows, or on About you's. An answer two parts share counts on both. */
+const leftIn = (data: HealthData, key: string) =>
+  (key === "about" ? data.about : data.parts.find((p) => p.key === key)?.inputs ?? []).reduce((n, i) => n + i.open, 0);
 
 /** The last row under the parts: age, partner, work and the rest that shapes every part. */
 function AboutRow({ data, onOpen, notes }: { data: HealthData; onOpen: () => void; notes?: boolean }) {
@@ -338,7 +342,7 @@ function ScoreCard({ data, onPart, onEdit }: { data: HealthData; onPart: (p: str
           const Icon = PART_ICONS[p.key] ?? Gauge;
           return (
             <li key={p.key}>
-              <button type="button" onClick={() => onPart(p.key)} aria-label={`${p.label}: ${p.score === null ? "not included yet" : `${p.score} out of 100`}${simple ? "" : `, ${Math.round(p.weight * 100)}% weight`}. See factors`}>
+              <button type="button" onClick={() => onPart(p.key)} aria-label={`${p.label}: ${p.score === null ? "not included yet" : `${p.score} out of 100`}${simple ? "" : `, ${Math.round(p.weight * 100)}% weight`}${p.score !== null && leftIn(data, p.key) ? `, ${questions(leftIn(data, p.key))} left` : ""}. See factors`}>
                 <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
                 <span className="fh-part-name">{p.label}{p.score !== null && leftIn(data, p.key) > 0 && <small>{leftIn(data, p.key)} left</small>}</span>
                 {p.score === null ? <span className="fh-part-num fh-part-out">Add details</span> : <b className="fh-part-num">{Math.round(p.score * partIn(i))}</b>}
@@ -622,16 +626,17 @@ function PartDetail({ part, steps, onHow, onOpen, actions, onEdit }: {
 /** One figure behind the part. The whole row opens the place it changes. */
 function InputRow({ input, onEdit }: { input: PartInput; onEdit: (t: EditTarget) => void }) {
   const { edit, value } = input;
+  const open = input.open > 0;
   const shown = input.text ?? (value === null ? null : `${input.minus && value > 0 ? "−" : ""}${money(value)}`);
   const inside = (
     <>
-      <span className="fh-input-text">{input.label}{input.note && <small>{input.note}</small>}</span>
-      {shown === null ? <span className="fh-input-add">Add</span> : <b>{maskMoney(shown)}</b>}
+      <span className="fh-input-text">{input.label}{open && shown !== null ? <small>{questions(input.open)} left</small> : input.note && <small>{input.note}</small>}</span>
+      {shown === null ? open || input.needed || edit === "accounts" ? <span className="fh-input-add">Add</span> : <span className="fh-input-optional">Optional</span> : <b>{maskMoney(shown)}</b>}
       <ChevronRight aria-hidden className="fh-chev" />
     </>
   );
   return (
-    <li data-needed={input.needed ? "" : undefined}>
+    <li data-needed={open || input.needed ? "" : undefined}>
       {edit !== "accounts" ? <button type="button" aria-haspopup="dialog" onClick={() => onEdit(edit)}>{inside}</button>
         : shown === null ? <button type="button" aria-haspopup="dialog" onClick={() => openAddAccount()}>{inside}</button>
         : <Link to="/app/accounts">{inside}</Link>}
