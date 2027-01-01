@@ -38,7 +38,7 @@ async function defaultDeps() {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
   const { revokeAllConsents, forgetMember } = require('./bankfeed-consents');
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember };
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember, appleMembership: (id) => require('./app-store').appStore().chargeablePurchase(id) };
 }
 
 /**
@@ -48,11 +48,13 @@ async function defaultDeps() {
  *     Stripe is unavailable/unconfigured, or a subscription could not be cancelled;
  *   - err.code = 'storage_delete_failed': Vault files sit in object storage and
  *     object storage is unavailable or a file could not be removed;
+ *   - err.code = 'app_store_membership': the member pays through Apple, which only
+ *     they can cancel, and they haven't been told so yet (appStoreAcknowledged);
  *   - err.code = 'bank_consent_failed': a bank consent could not be withdrawn.
  * All are safe to retry (each step is idempotent).
  */
-async function deleteAccount(userId, deps) {
-  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, log = console } = deps || (await defaultDeps());
+async function deleteAccount(userId, deps, { appStoreAcknowledged = false } = {}) {
+  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, appleMembership, log = console } = deps || (await defaultDeps());
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -62,6 +64,12 @@ async function deleteAccount(userId, deps) {
   );
   if (!userRows.length) return { deleted: false, reason: 'not_found' };
   const customerId = userRows[0].stripe_customer_id;
+
+  if (appleMembership && !appStoreAcknowledged && await appleMembership(id)) {
+    const err = new Error('An Apple membership is still running');
+    err.code = 'app_store_membership';
+    throw err;
+  }
 
   // Bank consents go first: if this stops the deletion, the person still has
   // their membership and documents.

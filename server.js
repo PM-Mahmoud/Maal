@@ -278,6 +278,8 @@ app.use(require('./routes/feedback'));
 app.use('/dashboard', require('./routes/dashboard-redirect'));
 
 app.use('/billing', require('./routes/billing'));
+// Memberships bought in the iPhone app (off unless APP_STORE_BILLING=on).
+app.use('/app-store', require('./routes/app-store').webhook);
 app.use(require('./routes/bank-feeds'));
 app.use(require('./routes/share-accounts'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
@@ -399,6 +401,7 @@ app.use('/api', require('./routes/advisor-threads'));
 app.use('/api', require('./routes/account-security'));
 app.use('/api', require('./routes/app-sign-in-api'));
 app.use('/api', require('./routes/member-api'));
+app.use('/api', require('./routes/app-store'));
 app.use('/api', require('./routes/risk-profile'));
 app.use('/api', require('./routes/spending-settings'));
 // Redesign session 3 part routers (scaffold).

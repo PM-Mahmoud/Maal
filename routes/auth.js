@@ -539,7 +539,9 @@ router.post('/api/account/delete', async (req, res) => {
     // removes Vault files from object storage.
     const { findUserById } = require('../db/users');
     const user = await findUserById(req.session.userId);
-    const result = await require('../services/account-deletion').deleteAccount(req.session.userId);
+    const result = await require('../services/account-deletion').deleteAccount(req.session.userId, undefined, {
+      appStoreAcknowledged: req.body.appStoreAcknowledged === true,
+    });
     if (!result.deleted) return req.session.destroy(() => res.status(404).json({ error: 'Account not found.' }));
     if (user && user.email) {
       sendEmail({ to: user.email, ...authEmails.accountDeletedEmail() }).catch((e) => console.error('[account-delete] confirmation email failed:', safeError(e)));
@@ -548,6 +550,9 @@ router.post('/api/account/delete', async (req, res) => {
   } catch (err) {
     if (err.code === 'billing_cancel_failed') {
       return res.status(502).json({ error: "We couldn't cancel your membership, so nothing has been deleted. Please try again, or contact support." });
+    }
+    if (err.code === 'app_store_membership') {
+      return res.status(409).json({ code: err.code, error: 'Apple keeps charging you until you cancel. In your iPhone’s Settings, tap your name, then Subscriptions. Nothing has been deleted.' });
     }
     if (err.code === 'bank_consent_failed') {
       return res.status(502).json({ error: "We couldn't disconnect your bank, so nothing has been deleted. Please try again, or contact support." });

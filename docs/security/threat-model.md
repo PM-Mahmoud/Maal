@@ -16,7 +16,7 @@ This repository is public. Describe an unfixed weakness in Linear, not here or i
 4. **Accounts:** sign-in, two-step codes, sessions, password resets.
 5. **Correct figures.** A wrong tax or super figure can cost a member money, so a change that
    silently alters one is a security-grade fault.
-6. **Payment state.** Stripe holds the cards; we hold who is a member.
+6. **Payment state.** Stripe and Apple hold the cards; we hold who is a member.
 7. **The path to production.** Every merge to `main` deploys, so whoever can merge, or change
    CI, can change all of the above.
 
@@ -28,7 +28,7 @@ This repository is public. Describe an unfixed weakness in Linear, not here or i
 | Stranger on the internet | Password guessing, code guessing, fake sign-ups, finding out who has an account | Rate limits, lockouts keyed on account and network, one answer for every address on email sign-up |
 | Someone who once had access | A former partner, an ended household share, a stolen session | Consent and scope checks, sessions that can't come back once revoked |
 | Hostile content | Instructions hidden in a Vault file, bank description, web page or chat message | Delimited data in prompts, an advisor with no tool that changes financial records or moves money, watches created only when the member asks, server-filled figures |
-| Forged or repeated webhook | Granting a membership, queueing imports | Signature checks and one-time event ids |
+| Forged or repeated webhook | Granting a membership, queueing imports | Signature checks, one-time event ids, and for Apple purchases the member's own id inside the signed data |
 | A costly user | Running up model, storage or import bills | Per-account caps enforced in the same statement as the write |
 | A bad dependency or action | Code running in our build or server | Lockfiles, a three-day wait before a new release of a server package installs (`.npmrc`), Dependabot, no model secrets on pull requests |
 | Our own agents | A mistake, or an instruction planted in an issue, page or log | Agent guard, "Protect main", no agent merges, review by a separate agent |

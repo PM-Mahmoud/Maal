@@ -89,7 +89,9 @@ test('membership: the app and the website get the same answer, with the fields t
   const inApp = await (await call('GET', '/api/v1/membership', { key: KEYS[7] })).json();
   const onWebsite = await (await call('GET', '/billing/membership', { website: 7 })).json();
   assert.deepEqual(inApp, onWebsite);
-  assert.deepEqual(Object.keys(inApp).sort(), ['endedOn', 'endsOn', 'hasBilling', 'interval', 'legacy', 'memberSince', 'paid', 'pastDue', 'paymentMethod', 'plan', 'price', 'renewsOn', 'switchTo', 'switchingTo']);
+  // Buying in the app is off unless APP_STORE_BILLING=on.
+  assert.deepEqual(inApp.appStore, { available: false, canBuy: false, accountToken: null, productIds: null });
+  assert.deepEqual(Object.keys(inApp).sort(), ['appStore', 'endedOn', 'endsOn', 'hasBilling', 'interval', 'legacy', 'managedBy', 'memberSince', 'paid', 'pastDue', 'paymentMethod', 'plan', 'price', 'renewsOn', 'switchTo', 'switchingTo']);
 });
 
 test('feedback: saved for the key’s own member, with the website’s checks', async () => {
