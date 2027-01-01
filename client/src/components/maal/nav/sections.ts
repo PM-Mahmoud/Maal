@@ -221,6 +221,7 @@ export function pageTitleOverrideFor(path: string): string | null {
 /** Settings pages, shown as tabs in the floating header. */
 export const SETTINGS_TABS = [
   { to: "/app/settings/profile", label: "Profile" },
+  { to: "/app/settings/family", label: "Family" },
   { to: "/app/settings/refer", label: "Refer friends" },
   { to: "/app/settings/security", label: "Privacy & Security" },
   { to: "/app/settings/membership", label: "Membership" },

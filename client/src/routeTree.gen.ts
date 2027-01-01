@@ -61,6 +61,7 @@ import { Route as AuthenticatedAppServicesZakatRouteImport } from './routes/_aut
 import { Route as AuthenticatedAppSettingsIndexRouteImport } from './routes/_authenticated/app.settings.index'
 import { Route as AuthenticatedAppSettingsAppearanceRouteImport } from './routes/_authenticated/app.settings.appearance'
 import { Route as AuthenticatedAppSettingsDeleteAccountRouteImport } from './routes/_authenticated/app.settings.delete-account'
+import { Route as AuthenticatedAppSettingsFamilyRouteImport } from './routes/_authenticated/app.settings.family'
 import { Route as AuthenticatedAppSettingsFinancialProfileRouteImport } from './routes/_authenticated/app.settings.financial-profile'
 import { Route as AuthenticatedAppSettingsMembershipRouteImport } from './routes/_authenticated/app.settings.membership'
 import { Route as AuthenticatedAppSettingsNotificationsRouteImport } from './routes/_authenticated/app.settings.notifications'
@@ -378,6 +379,12 @@ const AuthenticatedAppSettingsDeleteAccountRoute =
     path: '/delete-account',
     getParentRoute: () => AuthenticatedAppSettingsRoute,
   } as any)
+const AuthenticatedAppSettingsFamilyRoute =
+  AuthenticatedAppSettingsFamilyRouteImport.update({
+    id: '/family',
+    path: '/family',
+    getParentRoute: () => AuthenticatedAppSettingsRoute,
+  } as any)
 const AuthenticatedAppSettingsFinancialProfileRoute =
   AuthenticatedAppSettingsFinancialProfileRouteImport.update({
     id: '/financial-profile',
@@ -560,6 +567,7 @@ export interface FileRoutesByFullPath {
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
   '/app/settings/delete-account': typeof AuthenticatedAppSettingsDeleteAccountRoute
+  '/app/settings/family': typeof AuthenticatedAppSettingsFamilyRoute
   '/app/settings/financial-profile': typeof AuthenticatedAppSettingsFinancialProfileRoute
   '/app/settings/membership': typeof AuthenticatedAppSettingsMembershipRoute
   '/app/settings/notifications': typeof AuthenticatedAppSettingsNotificationsRoute
@@ -633,6 +641,7 @@ export interface FileRoutesByTo {
   '/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
   '/app/settings/delete-account': typeof AuthenticatedAppSettingsDeleteAccountRoute
+  '/app/settings/family': typeof AuthenticatedAppSettingsFamilyRoute
   '/app/settings/financial-profile': typeof AuthenticatedAppSettingsFinancialProfileRoute
   '/app/settings/membership': typeof AuthenticatedAppSettingsMembershipRoute
   '/app/settings/notifications': typeof AuthenticatedAppSettingsNotificationsRoute
@@ -710,6 +719,7 @@ export interface FileRoutesById {
   '/_authenticated/app/services/zakat': typeof AuthenticatedAppServicesZakatRoute
   '/_authenticated/app/settings/appearance': typeof AuthenticatedAppSettingsAppearanceRoute
   '/_authenticated/app/settings/delete-account': typeof AuthenticatedAppSettingsDeleteAccountRoute
+  '/_authenticated/app/settings/family': typeof AuthenticatedAppSettingsFamilyRoute
   '/_authenticated/app/settings/financial-profile': typeof AuthenticatedAppSettingsFinancialProfileRoute
   '/_authenticated/app/settings/membership': typeof AuthenticatedAppSettingsMembershipRoute
   '/_authenticated/app/settings/notifications': typeof AuthenticatedAppSettingsNotificationsRoute
@@ -787,6 +797,7 @@ export interface FileRouteTypes {
     | '/app/services/zakat'
     | '/app/settings/appearance'
     | '/app/settings/delete-account'
+    | '/app/settings/family'
     | '/app/settings/financial-profile'
     | '/app/settings/membership'
     | '/app/settings/notifications'
@@ -860,6 +871,7 @@ export interface FileRouteTypes {
     | '/app/services/zakat'
     | '/app/settings/appearance'
     | '/app/settings/delete-account'
+    | '/app/settings/family'
     | '/app/settings/financial-profile'
     | '/app/settings/membership'
     | '/app/settings/notifications'
@@ -936,6 +948,7 @@ export interface FileRouteTypes {
     | '/_authenticated/app/services/zakat'
     | '/_authenticated/app/settings/appearance'
     | '/_authenticated/app/settings/delete-account'
+    | '/_authenticated/app/settings/family'
     | '/_authenticated/app/settings/financial-profile'
     | '/_authenticated/app/settings/membership'
     | '/_authenticated/app/settings/notifications'
@@ -1338,6 +1351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppSettingsDeleteAccountRouteImport
       parentRoute: typeof AuthenticatedAppSettingsRoute
     }
+    '/_authenticated/app/settings/family': {
+      id: '/_authenticated/app/settings/family'
+      path: '/family'
+      fullPath: '/app/settings/family'
+      preLoaderRoute: typeof AuthenticatedAppSettingsFamilyRouteImport
+      parentRoute: typeof AuthenticatedAppSettingsRoute
+    }
     '/_authenticated/app/settings/financial-profile': {
       id: '/_authenticated/app/settings/financial-profile'
       path: '/financial-profile'
@@ -1498,6 +1518,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAppSettingsRouteChildren {
   AuthenticatedAppSettingsAppearanceRoute: typeof AuthenticatedAppSettingsAppearanceRoute
   AuthenticatedAppSettingsDeleteAccountRoute: typeof AuthenticatedAppSettingsDeleteAccountRoute
+  AuthenticatedAppSettingsFamilyRoute: typeof AuthenticatedAppSettingsFamilyRoute
   AuthenticatedAppSettingsFinancialProfileRoute: typeof AuthenticatedAppSettingsFinancialProfileRoute
   AuthenticatedAppSettingsMembershipRoute: typeof AuthenticatedAppSettingsMembershipRoute
   AuthenticatedAppSettingsNotificationsRoute: typeof AuthenticatedAppSettingsNotificationsRoute
@@ -1514,6 +1535,7 @@ const AuthenticatedAppSettingsRouteChildren: AuthenticatedAppSettingsRouteChildr
       AuthenticatedAppSettingsAppearanceRoute,
     AuthenticatedAppSettingsDeleteAccountRoute:
       AuthenticatedAppSettingsDeleteAccountRoute,
+    AuthenticatedAppSettingsFamilyRoute: AuthenticatedAppSettingsFamilyRoute,
     AuthenticatedAppSettingsFinancialProfileRoute:
       AuthenticatedAppSettingsFinancialProfileRoute,
     AuthenticatedAppSettingsMembershipRoute:

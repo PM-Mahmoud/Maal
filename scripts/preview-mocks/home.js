@@ -15,6 +15,7 @@ const SECTIONS = {
   settings: '/spending-settings',
   goals: '/goals',
   recurring: '/transactions/recurring',
+  family: '/preview-family',
 };
 const ACCOUNTS = {
   cash: 'cash_accounts', investments: 'investments', super: 'super_accounts',

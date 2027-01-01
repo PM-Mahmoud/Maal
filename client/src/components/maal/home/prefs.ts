@@ -156,6 +156,15 @@ export function useWhose(): "me" | "both" {
   return useSyncExternalStore(subscribe, getWhose, () => "both");
 }
 
+/** Home's Mine or Together, for members who share with someone. Mine is the default. */
+const TOGETHER_KEY = "maal.home.together";
+export function setTogether(on: boolean) {
+  write(TOGETHER_KEY, on ? "1" : null);
+}
+export function useTogether(): boolean {
+  return useSyncExternalStore(subscribe, () => read(TOGETHER_KEY) === "1", () => false);
+}
+
 /** Dismissed Home cards (Forest score promo …), per browser. */
 export function dismissCard(key: string) {
   write(`maal.home.dismissed.${key}`, "1");

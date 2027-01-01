@@ -36,6 +36,11 @@ export type HomeEstimates = {
   taxImpact: { fiscalYear: string; total: number | null; standardDeduction?: number };
 };
 
+export type HomeFamily = {
+  household: { id: string; others: (string | null)[] } | null;
+  invite: { id: string; from: string | null } | null;
+};
+
 export type HomeData = {
   name: string;
   accounts: HomeAccount[];
@@ -51,6 +56,8 @@ export type HomeData = {
   score: MaalScore | null;
   estimates: HomeEstimates | null;
   budget: HomeBudgetSummary | null;
+  /** Who they share with, or an invite waiting for them (HEL-406). */
+  family: HomeFamily | null;
   /** Sections that failed to load (never silently shown as $0). */
   errors: { goals?: boolean; accounts?: boolean; history?: boolean; transactions?: boolean; score?: boolean; estimates?: boolean; budget?: boolean };
   loading: boolean;
@@ -138,6 +145,7 @@ type HomeResponse = {
   settings: SpendingSettings | null;
   goals: HomeGoal[] | null;
   recurring: Recurring[] | null;
+  family: HomeFamily | null;
   errors: string[];
 };
 
@@ -167,7 +175,7 @@ function withLatestExtras(home: Partial<HomeResponse>): Snapshot[] {
 /** Everything the Home page reads, from one request. */
 export function useHomeData() {
   const [data, setData] = useState<HomeData>({
-    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], excluded: undefined, score: null, estimates: null, budget: null,
+    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], excluded: undefined, score: null, estimates: null, budget: null, family: null,
     errors: {}, loading: true, refreshedAt: null,
   });
 
@@ -193,6 +201,7 @@ export function useHomeData() {
       budget,
       score: home.score ? toMaalScore(home.score) : null,
       estimates: home.estimates ?? null,
+      family: home.family ?? null,
       errors: {
         goals: !home.goals,
         accounts: !acc || !home.typed,

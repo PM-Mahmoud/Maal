@@ -8,6 +8,8 @@ module.exports = function registerSettingsMocks(app) {
   const pick = (req) => String(req.query.membership || ((req.headers.referer || '').match(/[?&]membership=([a-z]+)/) || [])[1] || 'active');
   app.get('/billing/membership', (req, res) => {
     const kind = pick(req);
+    // A partner's membership covers this person: nothing of their own to show.
+    if (/[?&]state=covered/.test(req.headers.referer || '')) return res.json({ paid: false, hasBilling: false });
     const legacy = kind === 'legacy';
     const ending = cancelled || kind === 'cancelled';
     res.json({

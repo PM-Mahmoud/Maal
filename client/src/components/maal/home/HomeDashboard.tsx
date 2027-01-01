@@ -14,7 +14,8 @@ import {
 } from "./SideCards";
 import { SpendingCard } from "./SpendingCard";
 import { NextStepCard } from "./NextStepCard";
-import { useView, useWhose } from "./prefs";
+import { InviteLine, TogetherCard } from "../family/Together";
+import { setTogether, useTogether, useView, useWhose } from "./prefs";
 import { useHomeData } from "./useHomeData";
 import "./home.css";
 import "./home-page.css";
@@ -31,10 +32,13 @@ export type HomeTab = "overview" | "accounts" | "ask";
 export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
   const data = useHomeData();
   const totals = useMemo(() => filteredTotals(data.accounts, null), [data.accounts]);
-  // Yours or both: only when an account is the partner's own.
+  // Someone they share with: Together is what both chose to share, and Mine is everything they added.
+  const household = data.family?.household ?? null;
+  const together = useTogether() && !!household;
+  // Without that, Mine and Together split accounts they marked as the partner's own.
   const whose = useWhose();
   const simple = useView() === "simple";
-  const couple = hasPartnerAccounts(data.accounts) || hasPartnerAccounts(data.hiddenAccounts);
+  const couple = !household && (hasPartnerAccounts(data.accounts) || hasPartnerAccounts(data.hiddenAccounts));
   const who = couple ? whose : undefined;
   const accounts = useMemo(() => accountsFor(data.accounts, who), [data.accounts, who]);
   const hiddenAccounts = useMemo(() => accountsFor(data.hiddenAccounts, who), [data.hiddenAccounts, who]);
@@ -45,7 +49,11 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
       <JoinPopup />
       <div className="mh-page">
         <HomeHeader name={data.name} tab={tab} />
-        {tab === "accounts" ? (
+        {data.family?.invite && tab === "overview" && <InviteLine from={data.family.invite.from} />}
+        {tab === "overview" && together && household ? (
+          // Spending, budget, score and goals are never shared, so they step aside here.
+          <TogetherCard household={household} onChange={setTogether} />
+        ) : tab === "accounts" ? (
           <AccountsTab accounts={accounts} hiddenAccounts={hiddenAccounts} who={who} snapshots={data.snapshots}
             loading={data.loading} error={data.errors.accounts} onRefresh={() => void data.reload()} />
         ) : tab === "ask" ? (
@@ -70,6 +78,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
               <NetWorthCard
                 accounts={accounts}
                 who={who}
+                onTogether={household ? setTogether : undefined}
                 snapshots={data.snapshots}
                 loading={data.loading}
                 error={data.errors.accounts}

@@ -158,6 +158,11 @@ async function inviteMember(householdId, actorId, email, ownership = 100) {
   if (await ownAddress(pool, actorId) === inviteeEmail) {
     throw new Error('Invalid invite: you cannot invite yourself.');
   }
+  const runsIt = (await pool.query(
+    "SELECT 1 FROM household_members WHERE household_id = $1 AND user_id = $2 AND role = 'owner' AND status = 'active'",
+    [householdId, actorId]
+  )).rows.length > 0;
+  if (!runsIt) return null;
   if (PEOPLE_LIMIT === 2 && await sharesWithSomeone(pool, actorId)) throw householdFull();
   // Refuse early when no place is left, counting invites still waiting.
   const places = (await pool.query(
