@@ -6,10 +6,12 @@
 // queued here still runs if that webhook never arrives. An import that failed for
 // good is queued again at the next sweep. Runs in the web server like
 // services/snapshot-scheduler.js. Does nothing while the feed is off.
+// Connected share accounts (lib/share-accounts.js) are collected the same way.
 
 const connections = require('../db/provider-connections');
 const importRuns = require('../db/import-runs');
 const registry = require('../lib/bank-feed-registry');
+const shareAccounts = require('../lib/share-accounts');
 const { safeError } = require('../lib/safe-log');
 const importRunner = require('./import-runner');
 
@@ -21,18 +23,18 @@ let running = false;
 async function sweep({
   connectionStore = connections, imports = importRuns, adapterFor = registry.adapterFor,
   isEnabled = registry.isEnabled, testEmails = registry.testEmails, now = () => new Date(),
-  wakeImports = importRunner.wake,
+  wakeImports = importRunner.wake, definitions = registry.DEFINITIONS, asksForRefresh = true,
 } = {}) {
   if (running) return null;
   running = true;
   const result = { queued: 0, refreshed: 0, failed: 0 };
   try {
-    for (const [provider, definition] of Object.entries(registry.DEFINITIONS)) {
+    for (const [provider, definition] of Object.entries(definitions)) {
       const adapter = adapterFor(provider);
-      if (!isEnabled(provider) || !adapter.requestRefresh || !adapter.isConfigured()) continue;
+      if (!isEnabled(provider) || (asksForRefresh && !adapter.requestRefresh) || !adapter.isConfigured()) continue;
       for (const connection of await connectionStore.listDueForRefresh(provider, testEmails())) {
         try {
-          if (await adapter.requestRefresh(connection)) result.refreshed += 1;
+          if (asksForRefresh && await adapter.requestRefresh(connection)) result.refreshed += 1;
         } catch (error) {
           console.error('[bank-feeds] refresh request failed:', provider, safeError(error));
         }
@@ -57,8 +59,15 @@ async function sweep({
   }
 }
 
+/** Banks, then share accounts. SnapTrade reads the brokers by itself each day, so we only collect. */
+async function sweepAll() {
+  await sweep();
+  const { DEFINITIONS, adapterFor, isEnabled, testEmails } = shareAccounts;
+  await sweep({ definitions: DEFINITIONS, adapterFor, isEnabled, testEmails, asksForRefresh: false });
+}
+
 /** Start the schedule, in production only. */
-function start({ env = process.env, run = sweep } = {}) {
+function start({ env = process.env, run = sweepAll } = {}) {
   if (env.NODE_ENV !== 'production') return false;
   stop();
   const first = setTimeout(() => { run(); }, FIRST_RUN_MS);
@@ -70,4 +79,4 @@ function start({ env = process.env, run = sweep } = {}) {
 
 function stop() { timers.forEach((t) => { clearTimeout(t); clearInterval(t); }); timers = []; }
 
-module.exports = { start, stop, sweep, EVERY_MS };
+module.exports = { start, stop, sweep, sweepAll, EVERY_MS };

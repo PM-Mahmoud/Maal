@@ -11,7 +11,7 @@ function createInvestDb(pool = require('./pool')) {
               m.investment_id AS manual_id, m.symbol AS manual_symbol, m.exchange AS manual_exchange, m.account_name AS manual_account,
               m.unit_cost AS manual_unit_cost, m.last_price AS manual_last_price,
               m.purchase_date AS manual_purchase_date,
-              la.institution_name AS institution
+              COALESCE(la.institution_name, CASE WHEN i.source = 'connected' THEN m.account_name END) AS institution
          FROM investments i
          LEFT JOIN invest_manual_holdings m
            ON m.investment_id = i.id AND m.user_id = i.user_id
@@ -141,7 +141,9 @@ function createInvestDb(pool = require('./pool')) {
   /** Distinct manual account names the user has used. */
   async function listManualAccountNames(userId) {
     const { rows } = await pool.query(
-      `SELECT DISTINCT account_name FROM invest_manual_holdings WHERE user_id = $1 ORDER BY account_name`,
+      `SELECT DISTINCT m.account_name FROM invest_manual_holdings m
+         JOIN investments i ON i.id = m.investment_id AND i.user_id = $1 AND COALESCE(i.source, 'manual') <> 'connected'
+        WHERE m.user_id = $1 ORDER BY m.account_name`,
       [userId]
     );
     return rows.map((r) => r.account_name);
