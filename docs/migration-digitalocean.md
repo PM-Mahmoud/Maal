@@ -11,6 +11,10 @@
 - Passed on the practice address: emailed-code sign-in and Vault files.
 - Admin needed two fixes: the Access token under our own header name, and a
   saved admin password that had changed in the bulk paste.
+- The bare domain stayed on Render at first. It had an A record to Render's
+  shared address, and Cloudflare then lets Render's zone answer before our Worker
+  route. A proxied CNAME, like `www` has, fixed it. Check every hostname for the
+  `x-do-app-origin` header, not just for the right page.
 - Not seen yet: a real Stripe event.
 
 ## 31 December 2026 plan (what we followed)
@@ -105,10 +109,13 @@ DigitalOcean (section 4), put the old targets back first, then delete the routes
 2. Moving the Render workspace to the free Hobby plan before 1 January should
    avoid the US$25 plan fee, and keeps the old service as the way back for about
    US$0.81 a day (2 GB size, billed by the second). Check the Billing page.
-3. Just before deleting the service, point the four DNS records at the
-   `*.ondigitalocean.app` address, still proxied, so no record names a Render
-   address that someone else could claim. The Worker still answers for them.
-4. Delete the service when the way back isn't needed. Then remove `render.yaml`.
+3. Remove the custom domains from the Render service first: while Render still
+   claims a hostname, Cloudflare can send it there ahead of our own settings.
+   Start with the bare domain and check it before the next one.
+4. Straight after each one, point its DNS record at the `*.ondigitalocean.app`
+   address, still proxied, so no record names a Render address that someone else
+   could claim. The Worker still answers for them. Look for `x-do-app-origin`.
+5. Delete the service when the way back isn't needed. Then remove `render.yaml`.
 
 ---
 
