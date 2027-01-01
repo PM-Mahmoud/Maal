@@ -65,8 +65,9 @@ const whoami = (req, res) => res.json({ userId: (req.session && req.session.user
 app.all(['/api/v1/whoami', '/admin', '/billing/x', '/api/auth/login', '/api/v1/api-tokens', '/api/v1/security/2fa/start'], whoami);
 // Mounted like server.js does it.
 const mounted = express.Router();
-mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login', '/v1/collaboration/grants', '/v1/collaboration/households/1/members', '/v1/partners/x/consents'], whoami);
+mounted.post(['/v1/api-tokens', '/v1/webhooks', '/v1/security/2fa/start', '/auth/login', '/v1/collaboration/grants', '/v1/partners/x/consents'], whoami);
 mounted.get(['/v1/admin/partners', '/v1/collaboration/grants'], whoami);
+mounted.all('/v1/collaboration/{*rest}', whoami);
 app.use('/api', mounted);
 app.post('/api/v1/leave', (req, res) => req.session.destroy(() => res.json({ left: req.session === undefined })));
 
@@ -192,7 +193,7 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
   for (const url of ['/admin', '/billing/x']) {
     assert.deepEqual(await (await fetch(base() + url, { headers: bearer(key) })).json(), { userId: null }, url);
   }
-  for (const url of ['/api/v1/collaboration/grants', '/api/v1/collaboration/households/1/members', '/api/v1/partners/x/consents', '/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/']) {
+  for (const url of ['/api/v1/collaboration/grants', '/api/v1/collaboration/households/1/ownership', '/api/v1/partners/x/consents', '/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/']) {
     assert.equal((await post(url, {}, bearer(key))).status, 403, url);
   }
   for (const url of ['/api//v1/api-tokens', '/api//v1/webhooks', '/api//v1/security/2fa/start', '/api//auth/login', '/api/v1//api-tokens', '/API//v1/api-tokens']) {
@@ -200,6 +201,21 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
     assert.ok(r.status >= 400, `${url} ${r.status}`);
   }
   assert.equal((await fetch(`${base()}/api/v1/api-tokens`, { headers: bearer(key) })).status, 200);
+});
+
+test('a key can do what Settings › Family does, and change no other shared access', async () => {
+  const key = await getKey();
+  const send = async (method, path) => (await fetch(`${base()}/api/v1/collaboration${path}`, { method, headers: bearer(key) })).status;
+  for (const [method, path] of [
+    ['POST', '/households'], ['POST', '/households/1/members'], ['DELETE', '/households/1/members/8'],
+    ['DELETE', '/households/1/invites/3'], ['POST', '/households/1/leave'], ['PUT', '/households/1/shares/cash_accounts/4'],
+    ['POST', '/household-invites/3/accept'], ['POST', '/household-invites/3/decline'],
+  ]) assert.equal(await send(method, path), 200, `${method} ${path}`);
+  for (const [method, path] of [
+    ['PUT', '/households/1/ownership'], ['PATCH', '/households/1/members/8'], ['DELETE', '/households'], ['POST', '/householdsx'],
+    ['POST', '/grants'], ['POST', '/grants/1/accept'], ['DELETE', '/grants/1'], ['POST', '/documents'], ['DELETE', '/documents/1'],
+    ['POST', '/households/1/members/..%2f..%2fgrants'], ['PUT', '/households/1/shares/cash_accounts/4/x'], ['POST', '/household-invites/x/accept'],
+  ]) assert.equal(await send(method, path), 403, `${method} ${path}`);
 });
 
 test('a key reaches the two-step setting, which asks for its own proof', async () => {
