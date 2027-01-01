@@ -5,7 +5,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import {
   CalendarDays, ChartLine, ChartNoAxesColumn, ChartPie, Check, ChevronRight, EyeOff, Filter, LayoutGrid, List, MoreVertical,
-  Plus, RefreshCw, TrendingDown, TrendingUp, User, Users,
+  Plus, RefreshCw, TrendingDown, TrendingUp,
 } from "lucide-react";
 import type { Snapshot } from "@/lib/snapshots";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../../../../shared/home-accounts.mjs";
 import { useDockedFigure } from "../app/DockFigure";
 import { openAddAccount } from "../accounts/api";
+import { WhoSwitch } from "../family/Together";
 import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
 import { AskItem } from "./HomeCard";
@@ -40,11 +41,13 @@ export type AccountsView = "institution" | "type";
  * Add account. Accounts tab: the same card with the list/grid view switch.
  */
 export function NetWorthCard({
-  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange, who,
+  accounts, snapshots, loading, error, onRefresh, variant = "overview", view, onViewChange, who, onTogether,
 }: {
   accounts: HomeAccount[];
   /** Set when an account is the partner's own: "me" means `accounts` leaves those out. */
   who?: "me" | "both";
+  /** Set when the member shares with someone: opens what they share (family/Together.tsx). */
+  onTogether?: (together: boolean) => void;
   snapshots: Snapshot[];
   loading: boolean;
   error?: boolean;
@@ -258,12 +261,8 @@ export function NetWorthCard({
               </>
             )}
           </div>
-          {who && (
-            <div className="hp-seg hp-who" role="group" aria-label="Whose money">
-              <button type="button" aria-pressed={who === "me"} onClick={() => setWhose("me")}><User aria-hidden />Yours</button>
-              <button type="button" aria-pressed={who === "both"} onClick={() => setWhose("both")}><Users aria-hidden />Both</button>
-            </div>
-          )}
+          {onTogether ? <WhoSwitch together={false} onChange={onTogether} />
+            : who && <WhoSwitch together={who === "both"} onChange={(together) => setWhose(together ? "both" : "me")} />}
           {!partial && hasAccounts && (
             <div className="hp-seg" role="group" aria-label="Show">
               {MODES.map((m) => (

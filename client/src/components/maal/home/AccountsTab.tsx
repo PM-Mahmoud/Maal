@@ -29,7 +29,7 @@ const signed = (v: number) => `${v < 0 ? "−" : ""}${aud(Math.abs(v))}`;
 function rowLink(a: HomeAccount): { to: string; params?: Record<string, string>; search?: Record<string, string> } {
   if (isTyped(a)) {
     const edit = TYPED_EDIT[a.id];
-    return { to: "/app/financial-health", search: edit ? { edit } : { view: "profile" } };
+    return { to: "/app/financial-health", search: edit ? { edit } : {} };
   }
   if (a.id.startsWith("equity:")) return { to: "/app/equity" };
   return { to: "/app/accounts/$accountId", params: { accountId: accountParam(a.id) } };

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
-import { ChevronLeft, ChevronRight, Ellipsis, MessageSquare, Plus, ScanFace } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis, MessageSquare, Plus, SlidersHorizontal } from "lucide-react";
 import { threads, useThreads } from "./api";
 import { RecentChats } from "./ChatList";
 import { Conversation } from "./Conversation";
@@ -30,8 +30,8 @@ export function AiPage({ threadId, isNew }: { threadId: string | null; isNew: bo
           <PanelSection id="ai.chats" title="Recent chats" short="Chats" icon={MessageSquare} open>
             <RecentChats activeId={threadId} onOpen={open} onDeleted={(id) => { if (id === threadId) goList(); }} />
           </PanelSection>
-          <Link to="/app/financial-health" search={{ view: "profile" }} className="pn-tap ai-page-profile">
-            <ScanFace className="pn-icon" aria-hidden strokeWidth={1.75} /><span className="pn-title">Financial profile</span><span className="pn-gap" /><ChevronRight className="pn-chev" aria-hidden />
+          <Link to="/app/advisor/personalise" className="pn-tap ai-page-profile">
+            <SlidersHorizontal className="pn-icon" aria-hidden strokeWidth={1.75} /><span className="pn-title">Personalise</span><span className="pn-gap" /><ChevronRight className="pn-chev" aria-hidden />
           </Link>
         </>
       )}>

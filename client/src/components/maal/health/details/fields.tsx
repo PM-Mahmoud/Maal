@@ -1,10 +1,7 @@
-// Financial profile fields, shared by the edit panel and the guided flow.
+// The fields for the member's answers, shared by the edit panel and the guided flow.
 // What to ask and when: shared/profile-fields.mjs. Rules: lib/financial-profile.js.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import {
-  Baby, CircleDollarSign, CreditCard, PiggyBank, ScrollText, SlidersHorizontal, Umbrella, Wallet, type LucideIcon,
-} from "lucide-react";
 import { getConstants } from "@/lib/au-constants";
 import {
   ApiError, EMPLOYMENT_OPTIONS, HOUSING_OPTIONS, TAX_RESIDENCY_OPTIONS, isoToAu, maskAuDate, money, saveFinancialSection,
@@ -16,21 +13,14 @@ import { bodyFor, visibleFields, type Draft, type FieldContext, type KnownFigure
 import { maskMoney } from "../../../../../../shared/typed-money.mjs";
 import "./details.css";
 
-export const SECTION_META: Record<SectionKey, { label: string; icon: LucideIcon; lede: string }> = {
-  dependants: { label: "You and your family", icon: Baby, lede: "Your age and who relies on you change what your score looks for." },
-  income_tax: { label: "Income and tax", icon: CircleDollarSign, lede: "Your debts and super are measured against your income." },
-  cash_spending: { label: "Cash and spending", icon: Wallet, lede: "Together these show how many months you could cover. It’s the biggest part of your score." },
-  super_savings: { label: "Super", icon: PiggyBank, lede: "Your balance and what goes in each year." },
-  debt_credit: { label: "Home and debts", icon: CreditCard, lede: "Where you live and what you owe." },
-  insurance: { label: "Insurance", icon: Umbrella, lede: "The cover you already have, inside or outside super." },
-  estate: { label: "Estate planning", icon: ScrollText, lede: "The documents that protect you and your family." },
-  risk: { label: "Risk profile", icon: SlidersHorizontal, lede: "How you feel about investment ups and downs." },
+export const SECTION_LABEL: Record<SectionKey, string> = {
+  dependants: "You and your family", income_tax: "Income and tax", cash_spending: "Cash and spending", super_savings: "Super",
+  debt_credit: "Home and debts", insurance: "Insurance", estate: "Estate planning", risk: "Risk profile",
 };
 
 const OPTIONS: Record<string, { value: string; label: string }[]> = {
   employment_status: EMPLOYMENT_OPTIONS, partner_employment_status: EMPLOYMENT_OPTIONS, housing: HOUSING_OPTIONS, tax_residency: TAX_RESIDENCY_OPTIONS,
 };
-export const optionLabel = (key: string, value: string | null) => OPTIONS[key]?.find((o) => o.value === value)?.label ?? null;
 
 const MONEY_KEYS = new Set([
   "annual_income", "partner_annual_income", "hecs_balance", "cash_estimate", "monthly_expenses", "super_balance", "salary_sacrifice",
@@ -93,17 +83,17 @@ export function useSectionForm(fp: FinancialProfile, section: SectionKey) {
   return { draft, set, errors, setErrors, saving, dirty, save, ctx, all: visibleFields(section, draft, ctx) };
 }
 
-const SOURCE: Record<KnownFigure["from"], { text: string; to: string; link: string }> = {
-  accounts: { text: "From your accounts", to: "/app/accounts", link: "Edit in Accounts" },
-  transactions: { text: "From your transactions", to: "/app/transactions", link: "See transactions" },
-  budget: { text: "From your budget", to: "/app/spending/budget", link: "Open Budget" },
-  will: { text: "From Estate planning", to: "/app/services/estate-planning", link: "Open Estate planning" },
+const SOURCE: Record<KnownFigure["from"], { to: string; link: string }> = {
+  accounts: { to: "/app/accounts", link: "Edit in Accounts" },
+  transactions: { to: "/app/transactions", link: "See transactions" },
+  budget: { to: "/app/spending/budget", link: "Open Budget" },
+  will: { to: "/app/services/estate-planning", link: "Open Estate planning" },
 };
 
-function KnownRow({ label, value, note, to, link, amount }: { label: string; value: string; note: string; to: string; link: string; amount?: boolean }) {
+function KnownRow({ label, value, to, link, amount }: { label: string; value: string; to: string; link: string; amount?: boolean }) {
   return (
     <div className="fd-known">
-      <div><span>{label}</span><b className={amount ? "mh-amount" : undefined}>{value}</b><small>{note}</small></div>
+      <div><span>{label}</span><b className={amount ? "mh-amount" : undefined}>{value}</b></div>
       <Link to={to} className="hp-link">{link}</Link>
     </div>
   );
@@ -117,12 +107,12 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
     const figure = ctx.known[f.key];
     if (f.known && figure) {
       const s = SOURCE[figure.from];
-      return <KnownRow key={f.key} label={f.knownLabel ?? label} value={typeof figure.value === "number" ? money(figure.value) : "Signed"} amount={typeof figure.value === "number"} note={s.text} to={s.to} link={s.link} />;
+      return <KnownRow key={f.key} label={f.knownLabel ?? label} value={typeof figure.value === "number" ? money(figure.value) : "Signed"} amount={typeof figure.value === "number"} to={s.to} link={s.link} />;
     }
     const value = draft[f.key];
     const text = typeof value === "string" ? value : "";
     const error = errors[f.key];
-    const standIn = figure?.editable ? (figure.from === "budget" ? "We use your budget until you add a figure." : "We use your transactions. Add a figure if some of your spending isn’t in HelloMaal.") : null;
+    const standIn = figure?.editable ? (figure.from === "budget" ? "From your budget until you add a figure" : "From your transactions until you add a figure") : null;
     const hint = standIn ?? f.hint?.(draft, ctx);
     const common = { label, error, hint, value: text };
     switch (f.kind) {
@@ -140,5 +130,5 @@ export function DetailFields({ fields, draft, set, errors, ctx }: {
 
 /** A detail that Profile holds (birthday, partner): shown here, edited there, so it is never asked twice. */
 export function FromProfile({ label, value }: { label: string; value: string }) {
-  return <KnownRow label={label} value={value} note="From your profile" to="/app/settings/profile" link="Edit in Profile" />;
+  return <KnownRow label={label} value={value} to="/app/settings/profile" link="Edit in Profile" />;
 }

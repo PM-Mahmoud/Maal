@@ -59,6 +59,7 @@ async function main() {
     await require('../migrations/1764600610000_household_member_consent').up(admin);
     await require('../migrations/1764600610000_household_member_consent').up(admin); // idempotent
     await require('../migrations/1768200000000_household_account_shares').up(admin);
+    await require('../migrations/1768300000000_household_invite_limits').up(admin);
 
     const owner = (await admin.query("INSERT INTO users(email,name) VALUES('owner@example.com','Owner Person') RETURNING id")).rows[0].id;
     const victim = (await admin.query("INSERT INTO users(email,name) VALUES('victim@example.com','Victim Person') RETURNING id")).rows[0].id;
@@ -191,6 +192,68 @@ async function main() {
     assert.equal(handedOn.created_by, victim, 'the household no longer hangs on the login that left');
     assert.ok(await collaboration.leaveHousehold(household.id, victim));
     assert.equal((await admin.query('SELECT 1 FROM households WHERE id = $1', [household.id])).rows.length, 0);
+
+    // 11. An address is matched the way sign-up stores it, one partner at a time.
+    const add = async (email, name) => (await admin.query('INSERT INTO users(email,name) VALUES($1,$2) RETURNING id', [email, name])).rows[0].id;
+    const sam = await add('sam@example.com', 'Sam');
+    const sara = await add('saralee@gmail.com', 'Sara Lee');
+    const other = await add('other-person@example.com', 'Other');
+    const home = await collaboration.createHousehold(sam, 'Family');
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), false);
+    const typed = await collaboration.inviteMember(home.id, sam, 'Sara.Lee+home@gmail.com');
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), true, 'a dotted Gmail invite lets the plain address sign up');
+    assert.equal(await collaboration.hasPendingInvite('other-person@example.com'), false);
+    assert.deepEqual(await collaboration.homeFamily(sara), { household: null, invite: { id: String(typed.id), from: 'Sam' } });
+    assert.deepEqual(await collaboration.homeFamily(other), { household: null, invite: null });
+    // Two people who invited each other end up in one household, with no invite left over.
+    const saras = await collaboration.createHousehold(sara, 'Family');
+    const back = await collaboration.inviteMember(saras.id, sara, 'sam@example.com');
+    assert.ok(await collaboration.acceptHouseholdInvite(typed.id, sara));
+    assert.equal(await collaboration.acceptHouseholdInvite(back.id, sam), null);
+    assert.deepEqual(await collaboration.homeFamily(sam), { household: { id: String(home.id), others: ['Sara Lee'] }, invite: null });
+    assert.equal(String((await collaboration.listHouseholds(sara))[0].id), String(home.id), 'the shared household comes first');
+    // Someone who already shares can't invite or accept anyone else.
+    await assert.rejects(() => collaboration.inviteMember(saras.id, sara, 'other-person@example.com'), { statusCode: 409 });
+    const others = await collaboration.createHousehold(other, 'Family');
+    const late = await collaboration.inviteMember(others.id, other, 'sara.lee@gmail.com');
+    await assert.rejects(() => collaboration.acceptHouseholdInvite(late.id, sara), { statusCode: 409 });
+    // An invite from someone who left the household lets nobody in.
+    await admin.query('DELETE FROM household_members WHERE household_id = $1', [others.id]);
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), false);
+
+    // 12. Withdrawing, or leaving and starting again, never opens the waitlist to more addresses.
+    const eager = await add('eager@example.com', 'Eager');
+    let place = await collaboration.createHousehold(eager, 'Family');
+    const ask = async (n) => collaboration.inviteMember(place.id, eager, `guest${n}@example.com`);
+    for (let n = 0; n < 5; n++) await collaboration.revokeHouseholdInvite(place.id, eager, (await ask(n)).id);
+    await assert.rejects(() => ask(5), { statusCode: 429 });
+    await collaboration.leaveHousehold(place.id, eager);
+    assert.equal((await collaboration.listHouseholds(eager)).length, 0);
+    place = await collaboration.createHousehold(eager, 'Family');
+    await assert.rejects(() => ask(5), { statusCode: 429 });
+    assert.ok(await ask(0), 'someone already invited can be asked again');
+    await admin.query("UPDATE household_invited_addresses SET first_invited_at = NOW() - INTERVAL '2 days' WHERE user_id = $1", [eager]);
+    await collaboration.revokeHouseholdInvite(place.id, eager, (await ask(0)).id);
+    // Many at once still leave one waiting.
+    const burst = await Promise.allSettled([5, 6, 7, 8].map(ask));
+    assert.equal(burst.filter((r) => r.status === 'fulfilled').length, 1);
+    assert.equal(Number((await admin.query("SELECT COUNT(*) FROM household_invites WHERE invited_by = $1 AND status = 'pending'", [eager])).rows[0].count), 1);
+
+    await admin.query("INSERT INTO household_invited_addresses(user_id, address_hash, first_invited_at) SELECT $1, 'old' || n, NOW() - INTERVAL '9 days' FROM generate_series(1, 20) n", [eager]);
+    await admin.query("UPDATE household_invites SET status = 'revoked' WHERE invited_by = $1", [eager]);
+    await assert.rejects(() => ask(30), { statusCode: 429 });
+
+    // 13. Two accepts at the same moment leave one person in one household.
+    const [ann, ben, cam] = [await add('ann@example.com', 'Ann'), await add('ben@example.com', 'Ben'), await add('cam@example.com', 'Cam')];
+    const from = async (who, to) => collaboration.inviteMember((await collaboration.createHousehold(who, 'Family')).id, who, to);
+    const invites = [await from(ann, 'ben@example.com'), await from(cam, 'ben@example.com')];
+    const both = await Promise.allSettled(invites.map((i) => collaboration.acceptHouseholdInvite(i.id, ben)));
+    assert.equal(both.filter((r) => r.status === 'fulfilled' && r.value).length, 1);
+    const [dee, eli] = [await add('dee@example.com', 'Dee'), await add('eli@example.com', 'Eli')];
+    const cross = [[await from(dee, 'eli@example.com'), eli], [await from(eli, 'dee@example.com'), dee]];
+    const crossed = await Promise.allSettled(cross.map(([i, who]) => collaboration.acceptHouseholdInvite(i.id, who)));
+    assert.equal(crossed.filter((r) => r.status === 'fulfilled' && r.value).length, 1);
+    assert.ok(crossed.every((r) => r.status === 'fulfilled' || r.reason.statusCode === 409), 'no deadlock');
 
     console.log('✓ Household consent PostgreSQL contract: invite, accept, decline, leave and no data without consent');
   } finally {

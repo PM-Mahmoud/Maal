@@ -9,6 +9,8 @@ export type Usage = {
   basePlan: string; // what's stored on the account (free / member / legacy pro, max)
   paid: boolean;
   paywalled: boolean;
+  /** The person who invited them pays (HEL-406). */
+  coveredByFamily?: boolean;
   trial: { active: boolean; endsAt: string | null; daysLeft: number } | null;
   offer: { month: string; year: string; line: string };
   period: string; // 'YYYY-MM'

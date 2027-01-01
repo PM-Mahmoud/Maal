@@ -11,7 +11,7 @@ Both options are in the **Danger zone** at the bottom of **Settings › Privacy 
 
 Use this to start again from scratch while keeping your account.
 
-It permanently removes your accounts, holdings, transactions, goals, budgets, AI chats and memory, Vault documents and financial profile straight away. We keep your login, membership, consent choices and sign-in activity, so your account keeps working and stays secure.
+It permanently removes your accounts, holdings, transactions, goals, budgets, AI chats and memory, Vault documents and Financial health answers straight away. We keep your login, membership, consent choices and sign-in activity, so your account keeps working and stays secure.
 
 ## Delete your account
 

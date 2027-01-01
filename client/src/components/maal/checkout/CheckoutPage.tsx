@@ -168,13 +168,15 @@ function PlanCard({ offer, usage, note, onLeave }: { offer: Offer; usage: Usage 
     return () => window.removeEventListener("pageshow", reset);
   }, []);
 
-  if (usage?.paid) {
+  if (usage?.paid || usage?.coveredByFamily) {
     return (
       <section className="co-card" aria-labelledby="co-h">
         <div className="co-head">
           <span className="co-tile" aria-hidden="true"><CircleCheck size={22} strokeWidth={1.75} /></span>
           <h1 id="co-h" className="co-h1">You’re already a member</h1>
-          <p className="co-sub">Your membership is active. You can see your plan, renewal date and invoices in Settings › Membership.</p>
+          <p className="co-sub">{usage.paid
+            ? "Your membership is active. You can see your plan, renewal date and invoices in Settings › Membership."
+            : "Your partner’s membership covers you too. There’s nothing to pay."}</p>
         </div>
         <a href="/app/settings/membership" className="hs-btn hs-btn-primary hs-btn-block">Go to Membership</a>
         <button type="button" className="co-text-btn" onClick={onLeave}>Back to HelloMaal</button>
