@@ -345,7 +345,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
               <li key={m.pct} data-reached={m.reached ? "" : undefined}>
                 {m.reached ? <CircleCheck aria-hidden /> : <Flag aria-hidden />}
                 <span><strong>{m.pct}% · <span className="mh-amount">{aud(m.amount)}</span></strong>
-                  <small>{m.reached ? "Reached" : m.est ? `Est. ${monthYear(m.est)}` : "No estimate yet"}</small></span>
+                  <small className={m.reached ? "sr-only" : undefined}>{m.reached ? "Reached" : m.est ? `Est. ${monthYear(m.est)}` : "No estimate yet"}</small></span>
               </li>
             ))}
           </ul>

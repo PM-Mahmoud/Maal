@@ -181,7 +181,7 @@ function Radio({ name, checked, onChange, children, card }: { name: string; chec
 function TypeStep({ value, onChange }: { value: CompanyType; onChange: (v: CompanyType) => void }) {
   return (
     <fieldset className="eq-fieldset">
-      <legend className="eq-lead">Is this company listed or private?</legend>
+      <legend className="sr-only">Is this company listed or private?</legend>
       <Radio name="ctype" checked={value === "listed"} onChange={() => onChange("listed")}>Listed on a stock exchange (for example the ASX)</Radio>
       <Radio name="ctype" checked={value === "private"} onChange={() => onChange("private")}>Private company</Radio>
     </fieldset>

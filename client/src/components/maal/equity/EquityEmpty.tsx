@@ -11,7 +11,7 @@ const BENEFITS = [
 /** Both Equity tabs before a company is added. */
 export function EquityEmpty({ onAdd }: { onAdd: () => void }) {
   return (
-    <Intro id="eq-intro" title="Understand your equity" text="See what has vested, what comes next and what it’s worth."
+    <Intro id="eq-intro" title="Understand your equity"
       actions={<button type="button" className="it-btn" onClick={onAdd}>Add my equity</button>}
       note="Your details stay private to you. Estimates are educational, not tax advice."
       example={(

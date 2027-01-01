@@ -12,7 +12,7 @@ export function Intro({ id, badge, title, text, actions, note, example, benefits
   id: string;
   badge?: ReactNode;
   title: ReactNode;
-  text: ReactNode;
+  text?: ReactNode;
   /** One `it-btn`, and at most one `it-btn it-btn--quiet` beside it. */
   actions: ReactNode;
   note?: ReactNode;
@@ -25,7 +25,7 @@ export function Intro({ id, badge, title, text, actions, note, example, benefits
         <div className="it-words">
           {badge && <span className="it-badge">{badge}</span>}
           <h2 id={`${id}-title`} className="it-title">{title}</h2>
-          <p className="it-text">{text}</p>
+          {text && <p className="it-text">{text}</p>}
           <div className="it-actions">{actions}</div>
           {note && <p className="it-note">{note}</p>}
         </div>
