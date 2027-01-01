@@ -625,6 +625,12 @@ test('reviewed rules carry the 31 Dec 2026 benchmark fixes (HEL-425)', () => {
   assert.ok(under.includes('= ' + money(90000 * 400000 / (0.8 * 600000)) + ' before the excess'), 'section 44 example adds up');
   assert.match(under, /no cut if the sum insured is at least 80% of the value/);
 
+  // From asking the questions again on the live site, 1 Jan 2027.
+  assert.match(rule('Child Care Subsidy hours'), /activity test is GONE[\s\S]*at least 72 hours[\s\S]*even if nobody is working[\s\S]*100 hours if each parent has more than 48 hours/);
+  assert.match(rule('Child support and Family Tax Benefit Part A'), /Part A can be cut for money that never came/);
+  assert.match(rule('Grandparents raising grandchildren'), /grandparent COUPLE, Part B does not stop when the youngest turns 13/);
+  assert.match(rule('Family Tax Benefit'), /youngest turns 13, EXCEPT grandparent carers/);
+
   // The dental cap set for 2026 visits runs to the end of 2027.
   assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule('Child Dental Benefits Schedule', '2027-12-31')));
   assert.equal(getConstants(D).reviewedRules.find(r => r.topic === 'Child Dental Benefits Schedule').figuresUntil, '2027-12-31');
