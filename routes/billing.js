@@ -792,7 +792,7 @@ async function membershipHandler(req, res) {
       return res.json({
         ...shown,
         managedBy: throughApple || retrying ? 'apple' : shown.paid && shown.hasBilling ? 'stripe' : null,
-        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid || stripePays),
+        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid || stripePays || !!retrying),
       });
     };
     const stripe = getStripe();

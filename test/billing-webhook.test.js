@@ -449,8 +449,14 @@ async function test(name, fn) {
     users.set(83, { plan: 'free', stripe_customer_id: null });
     applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: true }));
     const as = makeApp({ userId: 83, email: 'apple@example.test' });
+    // Selling in the app is off in these tests, so look at what the offer is told.
+    const apple = require('../services/app-store').appStore();
+    const { offerFor } = apple;
+    let taken;
+    apple.offerFor = (userId, email, paid) => { taken = paid; return offerFor(userId, email, paid); };
     const m = (await request(as, 'GET', '/billing/membership')).json;
-    assert.deepStrictEqual([m.paid, m.managedBy, m.pastDue], [false, 'apple', true]);
+    apple.offerFor = offerFor;
+    assert.deepStrictEqual([m.paid, m.managedBy, m.pastDue, taken], [false, 'apple', true, true]);
     assert.match((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, /billing=already/);
     assert.deepStrictEqual(checkoutCreates, []);
     // Apple gave up, or they cancelled: they can join here.

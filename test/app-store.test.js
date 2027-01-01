@@ -184,7 +184,8 @@ test('access lasts through Apple’s grace period, and stops after it', async ()
   const late = transaction({ purchaseDate: now - 31 * DAY, expiresDate: now - DAY });
   await store.handleNotification(notification(late, renewal({ gracePeriodExpiresDate: now + 5 * DAY }), { type: 'DID_FAIL_TO_RENEW' }));
   assert.equal(users[7].plan, 'member');
-  assert.equal(appStoreSummary(saved.get('100')).pastDue, true);
+  const inGrace = appStoreSummary(saved.get('100'));
+  assert.deepEqual([inGrace.pastDue, inGrace.renewsOn], [true, null]); // the renewal day has passed
   await store.handleNotification(notification(late, renewal({ gracePeriodExpiresDate: now - 1000 }), { type: 'GRACE_PERIOD_EXPIRED', at: now + 10 }));
   assert.equal(users[7].plan, 'free');
 });
