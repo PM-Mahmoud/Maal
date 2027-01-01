@@ -445,6 +445,27 @@ async function test(name, fn) {
     assert.deepStrictEqual([m.paid, m.managedBy, m.price, m.paymentMethod, m.hasBilling, m.appStore.canBuy], [true, 'apple', '$14.99', 'Apple', false, false]);
   });
 
+  await test('someone a household membership covers is offered nothing to buy', async () => {
+    users.set(84, { plan: 'free', stripe_customer_id: null });
+    const as = makeApp({ userId: 84, email: 'covered@example.test' });
+    const access = require('../services/access');
+    const apple = require('../services/app-store').appStore();
+    const { isCovered } = access; const { offerFor } = apple;
+    const taken = [];
+    apple.offerFor = (userId, email, paid) => { taken.push(paid); return offerFor(userId, email, paid); };
+    for (const covered of [true, false]) {
+      access.isCovered = async () => covered;
+      const m = (await request(as, 'GET', '/billing/membership')).json;
+      assert.deepStrictEqual([m.paid, m.coveredByFamily], [false, covered]);
+    }
+    access.isCovered = async () => true;
+    const opened = checkoutCreates.length;
+    assert.match((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, /billing=already/);
+    assert.strictEqual(checkoutCreates.length, opened);
+    access.isCovered = isCovered; apple.offerFor = offerFor;
+    assert.deepStrictEqual(taken, [true, false]);
+  });
+
   await test('while Apple retries a failed card there is no access, and no second membership to buy', async () => {
     users.set(83, { plan: 'free', stripe_customer_id: null });
     applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: true }));

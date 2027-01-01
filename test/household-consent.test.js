@@ -68,8 +68,9 @@ async function test(name, fn) {
       inviterAccess = unpaid;
       const res = fakeRes();
       await collaboration.addMemberHandler(req('1', { householdId: '5' }, { email: 'partner@example.com' }), res);
-      assert.equal(res.statusCode, 402);
-      assert.equal(res.body.code, 'membership_needed');
+      // Someone already covered isn't asked to buy a membership.
+      assert.equal(res.statusCode, unpaid.coveredByFamily ? 409 : 402);
+      assert.equal(res.body.code, unpaid.coveredByFamily ? undefined : 'membership_needed');
     }
     inviterAccess = { paywalled: false };
     assert.equal(calls.length, 0);

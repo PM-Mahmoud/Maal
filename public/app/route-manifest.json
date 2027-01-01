@@ -48,6 +48,7 @@
     "/app/settings/",
     "/app/settings/appearance",
     "/app/settings/delete-account",
+    "/app/settings/family",
     "/app/settings/financial-profile",
     "/app/settings/membership",
     "/app/settings/notifications",

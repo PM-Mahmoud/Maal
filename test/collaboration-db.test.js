@@ -84,6 +84,7 @@ async function main() {
     await require('../migrations/1755500000000_canonical_wealth').up(admin);
     await require('../migrations/1757430000074_household_ownership').up(admin);
     await require('../migrations/1764600610000_household_member_consent').up(admin);
+    await require('../migrations/1768300000000_household_invite_limits').up(admin);
 
     const firstUser = (await admin.query("INSERT INTO users(email,name) VALUES('owner@example.com','Owner') RETURNING id")).rows[0].id;
     const secondUser = (await admin.query("INSERT INTO users(email,name) VALUES('adviser@example.com','Adviser') RETURNING id")).rows[0].id;

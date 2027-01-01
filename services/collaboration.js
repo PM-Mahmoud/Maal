@@ -5,6 +5,8 @@ const crypto = require('crypto');
 const collaborationDb = require('../db/collaboration');
 const householdShares = require('../db/household-shares');
 const access = require('./access');
+const { familyAccess } = require('../lib/membership');
+const { sendFamilyInvite } = require('./family-invites');
 const { findUserById } = require('../db/users');
 const { ACCOUNT_TABLES, isShareable, normalizeShare, householdWealth } = require('../lib/household-shares');
 const { listAccountRows, getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
@@ -63,7 +65,11 @@ async function getHouseholdHandler(req, res) {
   try {
     const household = await collaborationDb.getHousehold(positiveId(req.params.householdId, 'household id'), userId);
     if (!household) return res.status(404).json({ error: 'Household not found.' });
-    res.json(household);
+    // Whether the first person's membership covers the others: a free trial doesn't.
+    const owner = household.role === 'owner' && await findUserById(userId);
+    const covers = owner ? !!familyAccess([owner], process.env.PAYWALL_EXEMPT_EMAILS)
+      : !!(await access.forUser(await findUserById(userId))).coveredByFamily;
+    res.json({ ...household, covers });
   } catch (error) { sendError(res, error, 'Could not load household.'); }
 }
 
@@ -73,15 +79,19 @@ async function addMemberHandler(req, res) {
   try {
     const invite = normalizeHouseholdInvite(bodyData(req));
     // The person who invites is the one who pays, so their access has to be live.
-    const own = await access.forUser(await findUserById(actorId));
-    if (own.paywalled || own.coveredByFamily) {
+    const actor = await findUserById(actorId);
+    const own = await access.forUser(actor);
+    if (own.coveredByFamily) return res.status(409).json({ error: 'You already share with the person who pays for your membership.' });
+    if (own.paywalled) {
       return res.status(402).json({ error: 'Join HelloMaal in Settings › Membership to invite someone.', code: 'membership_needed' });
     }
     const row = await collaborationDb.inviteMember(
       positiveId(req.params.householdId, 'household id'), actorId, invite.email, invite.ownership
     );
     if (!row) return res.status(403).json({ error: 'Only the household owner can invite members.' });
-    res.status(201).json(row);
+    // To the address as typed: the stored one is the form sign-up uses.
+    const emailed = await sendFamilyInvite({ from: actor, to: invite.email });
+    res.status(201).json({ ...row, emailed });
   } catch (error) { sendError(res, error); }
 }
 
@@ -197,6 +207,8 @@ async function listSharesHandler(req, res) {
         const share = canShare ? saved.get(`${table}:${row.id}`) : null;
         return {
           table, id: String(row.id), kind, name: row.name || row.label, canShare,
+          // Hidden from net worth counts nowhere, the household included.
+          hidden: row.include_in_net_worth === false,
           level: share ? share.level : 'private',
           shareId: share ? String(share.id) : null,
           sameAs: share && share.same_as !== null ? String(share.same_as) : null,
