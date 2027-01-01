@@ -3,6 +3,7 @@
 // Pool comes from db/auth.js (singleton).
 
 const { pool } = require('./auth');
+const { payersSql } = require('./household-shares');
 const { hashOtp } = require('../lib/otp-hash');
 
 // ─── Create ─────────────────────────────────────────────────────────────────
@@ -42,7 +43,7 @@ async function findUserById(id) {
 // `trial` is null until services/access.js starts one.
 async function findUserWithTrial(id) {
   const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.plan, t.started_at, t.ends_at
+    `SELECT u.id, u.email, u.plan, t.started_at, t.ends_at, ${payersSql('$1')} AS payers
        FROM users u LEFT JOIN user_trials t ON t.user_id = $1
       WHERE u.id = $1`,
     [id]
@@ -528,7 +529,8 @@ async function withSecurityAttempt(userId, verify) {
 // plan and trial_ends_at let services/digest.js leave out members whose access ended.
 async function usersWithDigestOptIn() {
   const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.name, u.plan, t.ends_at AS trial_ends_at
+    `SELECT u.id, u.email, u.name, u.plan, t.ends_at AS trial_ends_at,
+            ${payersSql('u.id')} AS payers
        FROM users u LEFT JOIN user_trials t ON t.user_id = u.id
       WHERE COALESCE(u.notification_prefs->>'daily_digest','false') = 'true'
         AND COALESCE(u.notification_prefs->>'email_enabled','true') <> 'false'
