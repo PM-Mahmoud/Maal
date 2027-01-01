@@ -168,6 +168,17 @@ function fakeStorage({ failKeys = [] } = {}) {
     assert.strictEqual((await deleteAccount(7, deps, { appStoreAcknowledged: true })).deleted, true);
   });
 
+  await test('households are handed on before the user row goes, or nothing is deleted', async () => {
+    const pool = fakePool();
+    const seen = [];
+    const deps = { pool, stripe: null, storage: null, log: quietLog, leaveHouseholds: async (id) => { seen.push(id, pool.calls.some((c) => /^DELETE/.test(c.sql))); } };
+    assert.strictEqual((await deleteAccount(7, deps)).deleted, true);
+    assert.deepStrictEqual(seen, [7, false]);
+    const failing = fakePool();
+    await assert.rejects(() => deleteAccount(7, { ...deps, pool: failing, leaveHouseholds: async () => { throw new Error('down'); } }), /down/);
+    assert.ok(!failing.calls.some((c) => /^DELETE/.test(c.sql)));
+  });
+
   await test('unknown user → not_found, nothing deleted', async () => {
     const pool = fakePool({ userExists: false });
     const r = await deleteAccount(7, { pool, stripe: null, storage: null, log: quietLog });

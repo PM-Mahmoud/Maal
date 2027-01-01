@@ -289,7 +289,7 @@ async function gateAiUse(req, res, deps = {}) {
   // At the daily spend cap this throws before the message is taken (HEL-414).
   await require('./ai-usage').assertUnderCap('will_wording');
   try {
-    if ((await usageDb.incrementIfUnder(req.session.userId, feature, limit)) === null) return deny();
+    if ((await usageDb.incrementIfUnder(acc.usageUserId || req.session.userId, feature, limit)) === null) return deny();
   } catch (e) {
     console.error('[estate] metering failed open:', safeError(e));
   }
