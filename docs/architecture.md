@@ -123,6 +123,7 @@ a reply is slow or wrong: find the step first.
    every 15 seconds.
 2. **Session and limits** (`routes/api.js` `advisorMessage`): session check,
    then the per-user burst limit (20 a minute, `lib/rate-limiters.js`), then the
+   feature's daily spend cap when one is set (`services/ai-usage.js`), then the
    monthly plan quota (`gateMonthlyAiUsage`, `lib/plan-limits.js`). A member over
    quota gets a 402 before any model is called.
 3. **Short cuts**: a "watch this event" or "research" message goes to its own
