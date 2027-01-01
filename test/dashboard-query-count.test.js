@@ -129,6 +129,8 @@ test("today's score and its history take one owner-scoped statement", async (t) 
   assert.equal(query.mock.callCount(), 1);
   const [sql, args] = query.mock.calls[0].arguments;
   assert.match(sql, /WHERE user_id = \$1/);
+  assert.match(sql, /Australia\/Perth/);
+  assert.doesNotMatch(sql, /CURRENT_DATE/, 'the database day is UTC');
   assert.deepEqual(args, [42, 72, 'Strong', JSON.stringify([{ key: 'savings', score: 80, method: METHODOLOGY }]), 366]);
 });
 

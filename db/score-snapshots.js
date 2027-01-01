@@ -10,8 +10,12 @@
 const { pool } = require('./auth');
 const { METHODOLOGY } = require('../lib/score-formula');
 
+// The day in Perth, as for net worth, not the database's UTC day: before 8 am in
+// Perth that is still yesterday, so a new score replaced yesterday's.
+const TODAY_SQL = "(NOW() AT TIME ZONE 'Australia/Perth')::date";
+
 const UPSERT_SQL = `INSERT INTO maal_score_snapshots (user_id, snap_date, score, band, pillars)
-     VALUES ($1, CURRENT_DATE, $2, $3, $4)
+     VALUES ($1, ${TODAY_SQL}, $2, $3, $4)
      ON CONFLICT (user_id, snap_date)
      DO UPDATE SET score = $2, band = $3, pillars = $4`;
 
@@ -47,8 +51,8 @@ async function recordAndGetScoreSnapshots(userId, { score, band, pillars }, days
      UNION ALL
      SELECT snap_date, score, band, pillars
        FROM maal_score_snapshots
-      WHERE user_id = $1 AND snap_date >= CURRENT_DATE - ($5 - 1)::int
-        AND snap_date <> CURRENT_DATE
+      WHERE user_id = $1 AND snap_date >= ${TODAY_SQL} - ($5 - 1)::int
+        AND snap_date <> ${TODAY_SQL}
      ORDER BY snap_date ASC`,
     [...upsertValues(userId, { score, band, pillars }), windowDays(days)]
   );
@@ -59,7 +63,7 @@ async function getScoreSnapshots(userId, days) {
   const result = await pool.query(
     `SELECT snap_date, score, band, pillars
      FROM maal_score_snapshots
-     WHERE user_id = $1 AND snap_date >= CURRENT_DATE - ($2 - 1)::int
+     WHERE user_id = $1 AND snap_date >= ${TODAY_SQL} - ($2 - 1)::int
      ORDER BY snap_date ASC`,
     [userId, windowDays(days)]
   );
