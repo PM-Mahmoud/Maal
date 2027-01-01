@@ -5,7 +5,7 @@
 // activity, reset all data (keeps the login and membership; same dialog
 // pattern as delete), delete account (493:4181 dialog, then /account-deleted 493:4373).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CircleCheck, Check, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
+import { AlertTriangle, ChartLine, CircleCheck, Check, CreditCard, Download, KeyRound, Landmark, LogIn, LogOut, RotateCcw, ShieldCheck, Smartphone, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTrainingConsent } from "@/components/maal/app/TrainingConsentProvider";
 import {
@@ -312,7 +312,7 @@ function YourDataCard() {
 
 const EVENT_ICONS: Record<string, typeof LogIn> = {
   sign_in: LogIn, sign_out: LogOut, password_reset: KeyRound, password_changed: KeyRound, data_export: Download,
-  two_factor_enabled: ShieldCheck, two_factor_disabled: ShieldCheck, bank_connection_added: Landmark, bank_connection_removed: Landmark,
+  two_factor_enabled: ShieldCheck, two_factor_disabled: ShieldCheck, bank_connection_added: Landmark, bank_connection_removed: Landmark, share_account_added: ChartLine, share_account_removed: ChartLine,
 };
 const DAY = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric" });
 const WHEN = new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });

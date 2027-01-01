@@ -174,6 +174,6 @@ export async function getAccountHistory(historyKey: string): Promise<SeriesPoint
 // ---- Add account dialog: open from anywhere ----
 export const OPEN_ADD_ACCOUNT_EVENT = "maal:open-add-account";
 export const ACCOUNTS_CHANGED_EVENT = "maal:accounts-changed";
-export function openAddAccount(start: "add" | "manual" = "add") {
+export function openAddAccount(start: "add" | "manual" | "brokers" = "add") {
   window.dispatchEvent(new CustomEvent(OPEN_ADD_ACCOUNT_EVENT, { detail: { start } }));
 }
