@@ -10,6 +10,7 @@ const waitlistDb = require('../db/waitlist');
 const users = require('../db/users');
 const referrals = require('./referrals');
 const referralDb = require('../db/referrals');
+const collaborationDb = require('../db/collaboration');
 
 const NOT_INVITED_MESSAGE =
   'We’re letting people in from a waitlist for now, and this email hasn’t been invited yet. Join the waitlist and we’ll email you when your spot opens.';
@@ -27,6 +28,12 @@ async function findEntry(email) {
 // even while the waitlist gate is on (services/referrals.js validInvite).
 async function signupAccess(email, referralCode) {
   if (!gate.isGateOn() || gate.canCreateAccount(await findEntry(email))) return { referral: null };
+  // A partner's invite lets that one address in too.
+  try {
+    if (await collaborationDb.hasPendingInvite(email)) return { referral: null };
+  } catch (e) {
+    console.error('[waitlist] family invite check failed:', safeError(e));
+  }
   if (!referralCode) return null;
   try {
     const referral = await referrals.validInvite(referralCode, email);

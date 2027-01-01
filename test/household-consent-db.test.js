@@ -192,6 +192,34 @@ async function main() {
     assert.ok(await collaboration.leaveHousehold(household.id, victim));
     assert.equal((await admin.query('SELECT 1 FROM households WHERE id = $1', [household.id])).rows.length, 0);
 
+    // 11. An address is matched the way sign-up stores it, one partner at a time.
+    const add = async (email, name) => (await admin.query('INSERT INTO users(email,name) VALUES($1,$2) RETURNING id', [email, name])).rows[0].id;
+    const sam = await add('sam@example.com', 'Sam');
+    const sara = await add('saralee@gmail.com', 'Sara Lee');
+    const other = await add('other-person@example.com', 'Other');
+    const home = await collaboration.createHousehold(sam, 'Family');
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), false);
+    const typed = await collaboration.inviteMember(home.id, sam, 'Sara.Lee+home@gmail.com');
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), true, 'a dotted Gmail invite lets the plain address sign up');
+    assert.equal(await collaboration.hasPendingInvite('other-person@example.com'), false);
+    assert.deepEqual(await collaboration.homeFamily(sara), { household: null, invite: { id: String(typed.id), from: 'Sam' } });
+    assert.deepEqual(await collaboration.homeFamily(other), { household: null, invite: null });
+    // Two people who invited each other end up in one household, with no invite left over.
+    const saras = await collaboration.createHousehold(sara, 'Family');
+    const back = await collaboration.inviteMember(saras.id, sara, 'sam@example.com');
+    assert.ok(await collaboration.acceptHouseholdInvite(typed.id, sara));
+    assert.equal(await collaboration.acceptHouseholdInvite(back.id, sam), null);
+    assert.deepEqual(await collaboration.homeFamily(sam), { household: { id: String(home.id), others: ['Sara Lee'] }, invite: null });
+    assert.equal(String((await collaboration.listHouseholds(sara))[0].id), String(home.id), 'the shared household comes first');
+    // Someone who already shares can't invite or accept anyone else.
+    await assert.rejects(() => collaboration.inviteMember(saras.id, sara, 'other-person@example.com'), { statusCode: 409 });
+    const others = await collaboration.createHousehold(other, 'Family');
+    const late = await collaboration.inviteMember(others.id, other, 'sara.lee@gmail.com');
+    await assert.rejects(() => collaboration.acceptHouseholdInvite(late.id, sara), { statusCode: 409 });
+    // An invite from someone who left the household lets nobody in.
+    await admin.query('DELETE FROM household_members WHERE household_id = $1', [others.id]);
+    assert.equal(await collaboration.hasPendingInvite('saralee@gmail.com'), false);
+
     console.log('✓ Household consent PostgreSQL contract: invite, accept, decline, leave and no data without consent');
   } finally {
     if (global.__maalPool) await global.__maalPool.end();

@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const collaborationDb = require('../db/collaboration');
 const householdShares = require('../db/household-shares');
 const access = require('./access');
+const { sendFamilyInvite } = require('./family-invites');
 const { findUserById } = require('../db/users');
 const { ACCOUNT_TABLES, isShareable, normalizeShare, householdWealth } = require('../lib/household-shares');
 const { listAccountRows, getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
@@ -73,7 +74,8 @@ async function addMemberHandler(req, res) {
   try {
     const invite = normalizeHouseholdInvite(bodyData(req));
     // The person who invites is the one who pays, so their access has to be live.
-    const own = await access.forUser(await findUserById(actorId));
+    const actor = await findUserById(actorId);
+    const own = await access.forUser(actor);
     if (own.paywalled || own.coveredByFamily) {
       return res.status(402).json({ error: 'Join HelloMaal in Settings › Membership to invite someone.', code: 'membership_needed' });
     }
@@ -81,7 +83,9 @@ async function addMemberHandler(req, res) {
       positiveId(req.params.householdId, 'household id'), actorId, invite.email, invite.ownership
     );
     if (!row) return res.status(403).json({ error: 'Only the household owner can invite members.' });
-    res.status(201).json(row);
+    // To the address as typed: the stored one is the form sign-up uses.
+    const emailed = await sendFamilyInvite({ from: actor, to: invite.email });
+    res.status(201).json({ ...row, emailed });
   } catch (error) { sendError(res, error); }
 }
 
