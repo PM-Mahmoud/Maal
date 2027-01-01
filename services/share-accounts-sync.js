@@ -37,7 +37,7 @@ function createShareAccountsSync({
         waiting: link.disabled !== true && (!all.length || own.some((account) => !account.sync_status?.positions || !account.sync_status?.balances))
           && now() - new Date(link.created_date || 0).getTime() < FIRST_READ_MS,
         accounts: own,
-        // Bank accounts, cards and loans at a bank that is also a broker. We read investments only, and say so.
+        // Bank accounts, cards, loans, annuities and employee share plans. We read investment accounts only, and say so.
         others: all.filter((account) => account.kind !== 'investment' && !['closed', 'archived'].includes(account.status)).length,
       };
     });

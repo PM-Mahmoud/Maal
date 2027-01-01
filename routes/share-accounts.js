@@ -88,8 +88,10 @@ function createRouter({
     const userId = req.session.userId;
     if (!isReady()) return res.redirect(result('unavailable'));
     try {
-      const slug = shareAccounts.offeredBrokers(await adapter.listBrokers()).find((offered) => offered.id === req.query.broker)?.slug;
-      if (!slug) return res.redirect(result('unavailable'));
+      const broker = shareAccounts.findOffered(shareAccounts.offeredBrokers(await adapter.listBrokers()), req.query.broker);
+      // `understood` is set once the member has read the warning on a caution broker.
+      if (!broker?.slug || (broker.caution && req.query.understood !== '1')) return res.redirect(result('unavailable'));
+      const { slug } = broker;
       const outcome = await store.withMemberLock(userId, async () => {
         const connection = await memberConnection(userId);
         const links = await adapter.listConnections(connection);
@@ -145,13 +147,14 @@ function createRouter({
     const userId = req.session.userId;
     try {
       const open = shareAccounts.isEnabled() && isReady() && await canConnect(userId);
-      const brokers = open ? (await offered()).map(({ id, name, featured, caution }) => ({ id, name, featured, caution })) : [];
+      const choices = open ? await offered() : [];
+      const brokers = choices.map(({ id, name, featured, caution }) => ({ id, name, featured, caution }));
       const available = brokers.length > 0;
       const none = { available, brokers, connection: null, duplicates: [] };
       if (!await connectionStore.getConnectionMetadata(userId, PROVIDER)) return res.json(none);
       const [health, last] = await Promise.all([healthStore.getHealth(userId, PROVIDER), store.getLastImport(userId)]);
       const connected = (health?.details?.brokers || []).map((broker) => ({
-        id: shareAccounts.brokerNamed(broker.name)?.id || (broker.slug ? String(broker.slug).toLowerCase() : null),
+        id: shareAccounts.reconnectId(choices, broker),
         name: broker.name, accounts: Number(broker.accounts) || 0, stopped: broker.stopped === true,
       }));
       const importing = !!last && IMPORTING.includes(last.status);

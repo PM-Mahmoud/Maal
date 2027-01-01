@@ -14,6 +14,7 @@ const { envString, providerError, DEFAULT_TIMEOUT_MS } = require('../lib/bankfee
 const PROVIDER = 'snaptrade';
 const BASE_URL = 'https://api.snaptrade.com';
 const BROKERAGES_TTL_MS = 60 * 60 * 1000;
+const BROKERAGES_RETRY_MS = 60 * 1000;
 
 const isConfigured = () => !!(envString('SNAPTRADE_CLIENT_ID') && envString('SNAPTRADE_CONSUMER_KEY'));
 
@@ -79,16 +80,29 @@ async function registerUser(providerUserId) {
   return json.userSecret;
 }
 
-let brokerages = null;
-/** The brokers and exchanges our key can connect right now: [{ slug, name }]. */
+let brokerages = { list: null, until: 0 };
+let asking = null;
+/**
+ * The brokers and exchanges our key can connect right now: [{ slug, name }].
+ * One question at a time. When SnapTrade can't answer, the last list stands and
+ * we ask again in a minute, so the Accounts page isn't held up on every visit.
+ */
 async function listBrokers(now = Date.now()) {
-  if (!brokerages || brokerages.until <= now) {
-    const rows = listIn(await request('/brokerages', { label: 'brokerages', timeoutMs: 8000 }), 'brokerages');
-    const list = rows.filter((row) => row && /^[\w-]{1,60}$/.test(row.slug || '') && row.enabled !== false && row.maintenance_mode !== true)
-      .map((row) => ({ slug: row.slug, name: String(row.display_name || row.name || row.slug).trim().slice(0, 60) }));
-    brokerages = { until: now + BROKERAGES_TTL_MS, list };
+  if (brokerages.until <= now) {
+    asking ??= askBrokers().then(
+      (list) => { brokerages = { list, until: now + BROKERAGES_TTL_MS }; },
+      (error) => { brokerages = { list: brokerages.list, until: now + BROKERAGES_RETRY_MS, error }; },
+    ).finally(() => { asking = null; });
+    await asking;
   }
+  if (!brokerages.list) throw brokerages.error;
   return brokerages.list;
+}
+
+async function askBrokers() {
+  const rows = listIn(await request('/brokerages', { label: 'brokerages', timeoutMs: 8000 }), 'brokerages');
+  return rows.filter((row) => row && /^[\w-]{1,60}$/.test(row.slug || '') && row.enabled !== false && row.maintenance_mode !== true)
+    .map((row) => ({ slug: row.slug, name: String(row.display_name || row.name || row.slug).trim().slice(0, 60) }));
 }
 
 /** The page where the member signs in to one broker. It works for five minutes. */

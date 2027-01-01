@@ -58,15 +58,41 @@ const LIST = ['Stake UK', 'Stake Australia', 'Kraken', 'CommSec', 'AJ Bell', 'Tr
 test('everything SnapTrade can connect is offered: Australian brokers first, CommSec with a warning, no practice money', () => {
   const offered = shareAccounts.offeredBrokers(LIST);
   assert.deepEqual(offered.map((b) => [b.id, b.slug]), [
-    ['commsec', 'COMMSEC'], ['stake', 'STAKE-AUSTRALIA'], ['aj-bell', 'AJ-BELL'], ['kraken', 'KRAKEN'], ['stake-uk', 'STAKE-UK'],
+    ['commsec', 'COMMSEC'], ['stake', 'STAKE-AUSTRALIA'], ['slug:AJ-BELL', 'AJ-BELL'], ['slug:KRAKEN', 'KRAKEN'], ['slug:STAKE-UK', 'STAKE-UK'],
   ], 'Interactive Brokers is not in the list today, so it is not offered');
   assert.deepEqual(offered.filter((b) => b.caution).map((b) => b.id), ['commsec']);
+  const more = shareAccounts.offeredBrokers([...LIST, { name: 'CommSec International', slug: 'CI' }, { name: 'Commonwealth Securities', slug: 'CS' }]);
+  assert.deepEqual(more.filter((b) => b.caution).map((b) => b.slug), ['COMMSEC', 'CS', 'CI'], 'every CommSec entry warns');
   assert.equal(shareAccounts.brokerNamed('Stake UK'), null);
   assert.deepEqual(shareAccounts.offeredBrokers(null).map((b) => b.id), ['commsec', 'stake', 'interactive-brokers'], 'when SnapTrade cannot be asked');
   process.env.SNAPTRADE_BROKERS = 'sandbox, nope, stake, stake';
   assert.deepEqual(shareAccounts.offeredBrokers(LIST).map((b) => b.id), ['sandbox', 'stake']);
   process.env.SNAPTRADE_ENABLED = 'TRUE';
   assert.equal(shareAccounts.isEnabled(), false);
+});
+
+test('a stopped broker is found again by its short code, not by a name it shares', () => {
+  const offered = shareAccounts.offeredBrokers([{ name: 'IBKR', slug: 'IBKR' }, { name: 'IBKR Flex', slug: 'FLEX' }]);
+  const again = (broker, list = offered) => shareAccounts.findOffered(offered, shareAccounts.reconnectId(list, broker))?.slug;
+  assert.equal(again({ name: 'Interactive Brokers', slug: 'FLEX' }), 'FLEX');
+  assert.equal(again({ name: 'Interactive Brokers', slug: 'IBKR' }), 'IBKR');
+  assert.equal(again({ name: 'Interactive Brokers', slug: 'FLEX' }, shareAccounts.offeredBrokers(null)), 'FLEX', 'also when the list could not be read');
+  assert.equal(again({ name: 'Interactive Brokers' }), 'IBKR');
+});
+
+test('the broker list outlives an outage, and SnapTrade is asked once a minute at most', async () => {
+  let asked = 0;
+  let up = false;
+  globalThis.fetch = async () => { asked += 1; return up ? answer(200, [{ slug: 'KRAKEN', name: 'Kraken' }, { slug: 'OFF', name: 'Off', enabled: false }]) : answer(500, {}); };
+  const [hour, minute, t] = [3600e3, 60e3, 1e12];
+  await Promise.all([1, 2].map(() => assert.rejects(snaptrade.listBrokers(t))));
+  await assert.rejects(snaptrade.listBrokers(t + minute - 1));
+  assert.equal(asked, 1);
+  up = true;
+  assert.deepEqual(await snaptrade.listBrokers(t + minute), [{ slug: 'KRAKEN', name: 'Kraken' }]);
+  up = false;
+  for (const late of [0, 1]) assert.equal((await snaptrade.listBrokers(t + minute + hour + late)).length, 1);
+  assert.equal(asked, 3);
 });
 
 // ── Import ────────────────────────────────────────────────────────────────
@@ -207,6 +233,12 @@ test('a broker that stopped is mended, and there is a limit on new ones', async 
 
 test('closed to everyone else: other brokers, other members, other sites, signed out, switched off', async () => {
   const h = await harness();
+  const warned = await harness({ adapter: { listBrokers: async () => [{ slug: 'COMMSEC', name: 'CommSec' }] } });
+  assert.equal((await warned.get('/share-accounts/connect?broker=commsec')).headers.get('location'), '/app/accounts/connect?shares=unavailable', 'not without reading the warning');
+  assert.equal(warned.calls.length, 0);
+  await warned.get('/share-accounts/connect?broker=commsec&understood=1');
+  assert.ok(warned.calls.length > 0);
+  warned.close();
   for (const broker of ['commsec', 'nope', '']) assert.equal((await h.get(`/share-accounts/connect?broker=${broker}`)).headers.get('location'), '/app/accounts/connect?shares=unavailable');
   assert.equal((await h.get('/share-accounts/connect?broker=stake', { headers: { 'Sec-Fetch-Site': 'cross-site' } })).status, 403);
   process.env.SNAPTRADE_ENABLED = '';

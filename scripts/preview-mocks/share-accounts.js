@@ -24,7 +24,7 @@ module.exports = function registerShareAccountMocks(app) {
   const brokers = [
     ...[['commsec', 'CommSec'], ['stake', 'Stake'], ['interactive-brokers', 'Interactive Brokers']].map(([id, name]) => ({ id, name, featured: true, caution: id === 'commsec' })),
     ...['AJ Bell', 'Binance', 'Coinbase', 'DEGIRO', 'eToro', 'Fidelity', 'Kraken', 'moomoo', 'Questrade', 'Robinhood', 'Trading212', 'Vanguard UK', 'Wealthsimple', 'Zerodha']
-      .map((name) => ({ id: name.toLowerCase().replace(/ /g, '-'), name, featured: false, caution: false })),
+      .map((name) => ({ id: `slug:${name}`, name, featured: false, caution: false })),
   ];
 
   app.get('/api/v1/share-accounts', (_req, res) => {

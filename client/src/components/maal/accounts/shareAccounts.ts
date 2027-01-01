@@ -40,9 +40,9 @@ export function useShareAccounts(active = true) {
   return shares;
 }
 
-/** Leaves the app for SnapTrade's page, where the member signs in to their broker. Mends a connection that has stopped. */
-export function goToBroker(broker: string) {
-  const query = new URLSearchParams({ broker });
+/** Leaves the app for SnapTrade's page, where the member signs in to their broker. Mends a connection that has stopped. `understood`: they have read the warning a caution broker needs. */
+export function goToBroker(broker: string, understood = false) {
+  const query = new URLSearchParams({ broker, ...(understood ? { understood: "1" } : {}) });
   // A page address can't carry the header that names this tab's member (lib/account-switch.js).
   const member = accountGuard.member();
   if (member) query.set("hm_member", member);

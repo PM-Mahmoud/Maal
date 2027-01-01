@@ -99,7 +99,7 @@ export function BrokerWarning({ broker, onManual }: { broker: Broker; onManual: 
       <h3 className="ac-soon-title">{broker.name} says not to share your password</h3>
       <p className="ac-soon-text">SnapTrade needs your {broker.name} password, and {broker.name}’s terms say not to give it to anyone. {broker.name} could block your account, or refuse to cover money lost to fraud.</p>
       <button type="button" className="ac-btn ac-btn--block" onClick={onManual}>Add shares by hand instead</button>
-      <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => goToBroker(broker.id)}>I understand, connect {broker.name}</button>
+      <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => goToBroker(broker.id, true)}>I understand, connect {broker.name}</button>
     </div>
   );
 }
@@ -194,7 +194,7 @@ function BrokerList({ brokers, canMend = false }: { brokers: ConnectedBroker[]; 
             <span className="ac-option-sub">{b.stopped ? "Stopped updating" : b.accounts ? accountCount(b.accounts) : "No investment accounts"}</span>
           </span>
           {canMend && b.stopped && b.id && (
-            <button type="button" className="ac-btn ac-btn--secondary" onClick={() => goToBroker(b.id as string)}>Reconnect</button>
+            <button type="button" className="ac-btn ac-btn--secondary" onClick={() => goToBroker(b.id as string, true)}>Reconnect</button>
           )}
         </li>
       ))}
@@ -236,7 +236,7 @@ export function ShareAccountsCard({ shares, onAdd }: { shares: ShareAccounts | n
         <p className="ac-foot">{connection.left_out} {connection.left_out === 1 ? "holding isn’t" : "holdings aren’t"} counted. We can’t value options, futures or anything without a price.</p>
       )}
       {connection.other_accounts > 0 && (
-        <p className="ac-foot">{connection.other_accounts} bank or loan {connection.other_accounts === 1 ? "account isn’t" : "accounts aren’t"} counted. We only read investments here.</p>
+        <p className="ac-foot">{connection.other_accounts} other {connection.other_accounts === 1 ? "account isn’t" : "accounts aren’t"} counted. We only read investment accounts here.</p>
       )}
       <div className="ac-bank-actions">
         {shares.available && <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onAdd}>Connect another broker</button>}

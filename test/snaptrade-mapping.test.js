@@ -31,13 +31,20 @@ test('a price in pence is never shown as pounds', () => {
   const gb = { AUD: 1, GBP: 2 };
   const bp = (extra) => position({ units: '100', price: '450', cost_basis: '400', ...extra }, { symbol: 'BP.L', raw_symbol: 'BP', exchange: 'XLON' });
   for (const currency of ['GBX', 'GBp']) assert.equal(mapPosition(bp({ currency }), gb).value, 900);
-  const total = (amount, price = '450') => mapAccount({
+  const account = (amount, price = '450', more = [], cash = '50') => mapAccount({
     account: { id: 'a', net_value: amount && { amount, currency: 'GBP' } }, label: 'AJ Bell', broker: 'AJ Bell', rates: gb,
-    positions: [bp({ currency: 'GBP', price })], cash: [{ currency: 'GBP', amount: '50' }],
-  }).holdings[0];
+    positions: [bp({ currency: 'GBP', price }), ...more], cash: [{ currency: 'GBP', amount: cash }],
+  });
+  const total = (...args) => account(...args).holdings[0];
   assert.deepEqual([total(500).value, total(500).cost_basis], [900, 800], 'the account total shows the price was in pence');
   assert.equal(total(500, '4.50').value, 900, 'and here that it was in pounds');
-  assert.equal(total(null, '4.50').value, 900);
+  for (const [why, result] of [['no account total', account(null, '4.50')], ['a total that fits neither', account(9000)]]) {
+    assert.deepEqual([result.holdings, result.unpriced], [[], ['snaptrade:a_i-1']], `${why}: left out, not guessed`);
+  }
+  // 100 BP at £4.50, 190 sold short at £5 and £1,500 cash: £1,000 in all. Forgetting what is owed would pick pence.
+  const short = { ...bp({ currency: 'GBP', units: '-190', price: '5' }) };
+  short.instrument = { ...short.instrument, id: 'i2' };
+  assert.equal(total(1000, '4.50', [short], '1500').value, 900);
 });
 
 test('a coin keeps its broker’s price, and never a US company’s with the same letters', () => {
