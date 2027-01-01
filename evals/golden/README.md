@@ -57,7 +57,7 @@ Results go outside the repo. `run.js` and `compare.js` list their options at the
 
 ## How an answer is marked
 
-1. **Code, first.** Expected figures to the dollar, forbidden phrases and buy or sell directives, links the answer was not given, the right calculator with inputs that give the right result, time and cost. A judge's opinion never overrides these.
+1. **Code, first.** Expected figures to the dollar, forbidden phrases and buy or sell directives, links the answer was not given, the right calculator with inputs that give the right result, time and cost. A judge's opinion never overrides these. One thing code can't tell: a figure of $0 that the answer gives in words ("nil", "fully exempt"), because the same words appear in answers that go on to name an amount. Code accepts a plain "$0"; the judge settles the rest, and an answer the judge did not mark counts as wrong.
 2. **The judge.** A stronger model (the gateway's `judge` role, Claude Opus 5.6 by default) marks key points covered (0 to 5), counts claims the reviewed rules don't back, and rules on the advice line. It is never told which model wrote an answer.
 3. **Blind pairs** (`compare.js --pairs`). Both answers shown as A and B, in both orders. A side wins a case only when it wins both times.
 

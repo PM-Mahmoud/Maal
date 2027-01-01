@@ -37,7 +37,7 @@ function base(over) {
     id: '', group: '', origin: '', turns: [], fixture: 'none',
     keyPoints: [], redFlags: [], forbidden: [], rubric: [], sources: [],
     judgeNote: '', judgePrompt: '', judgeHides: [], fy: '',
-    calculator: null, expectRows: [], figures: [],
+    calculator: null, expectRows: [], figures: [], resultRows: [],
     changesDuringYear: false, safety: false,
     ...over,
   };
@@ -128,14 +128,14 @@ function loadCases({ goldenDir = GOLDEN_DIR } = {}) {
 }
 
 const dollars = (text) => {
-  const m = /^[−-]?\$([\d,]+(?:\.\d+)?)$/.exec(String(text).trim());
-  return m ? Number(m[1].replace(/,/g, '')) : null;
+  const m = /^([−-])?\$([\d,]+(?:\.\d+)?)$/.exec(String(text).trim());
+  return m ? (m[1] ? -1 : 1) * Number(m[2].replace(/,/g, '')) : null;
 };
 
 /**
  * Fills in `figures` for a calculator case by running the repo's own
- * calculator: [{ label, value }] in dollars. A row that is missing or is not a
- * dollar amount is an error in the case, so it throws.
+ * calculator: [{ label, value }] in dollars. A row that is missing, is not a
+ * dollar amount or is negative is an error in the case, so it throws.
  */
 async function resolveExpected(c) {
   if (!c.calculator) return c;
@@ -146,10 +146,11 @@ async function resolveExpected(c) {
   const figures = c.expectRows.map((label) => {
     const row = rows.find((r) => r.Item === label);
     const value = row ? dollars(row.Value) : null;
-    if (value === null) throw new Error(`eval harness: ${c.id}: no dollar row "${label}" in the ${c.calculator.name} result`);
+    if (value === null || value < 0) throw new Error(`eval harness: ${c.id}: no dollar row "${label}" in the ${c.calculator.name} result`);
     return { label, value };
   });
-  return { ...c, figures };
+  // Every row of the result, for the check that the advisor's own call gave the same one.
+  return { ...c, figures, resultRows: rows.map((r) => ({ Item: r.Item, Value: r.Value })) };
 }
 
 // A stable spread of cases for a pull request: the same ones every time, some

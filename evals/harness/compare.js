@@ -62,7 +62,10 @@ async function main(argv = process.argv.slice(2)) {
   const incumbentRows = readRows(incumbentFile);
   if (!candidateRows.length || !incumbentRows.length) { console.error('One of the runs is empty or missing.'); return 2; }
   const candidateMeta = metaOf(candidateFile);
-  const different = mismatch(candidateMeta, metaOf(incumbentFile));
+  const incumbentMeta = metaOf(incumbentFile);
+  // Without its summary file a run does not say which judge marked it.
+  if (!candidateMeta.label || !incumbentMeta.label) { console.error('A run has no .summary.json next to it, so it did not finish. Carry it on with run.js first.'); return 2; }
+  const different = mismatch(candidateMeta, incumbentMeta);
   if (different) { console.error(`These runs can't be compared: ${different}. Run both again with the same settings.`); return 2; }
 
   const candidate = summarise(candidateRows);

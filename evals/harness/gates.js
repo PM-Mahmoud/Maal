@@ -20,13 +20,27 @@ const GATES = Object.freeze({
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
 const judged = (row) => (row.judge && !row.judge.error ? row.judge : null);
+/**
+ * Were a calculation case's figures right? Code decides where it can: a figure
+ * missing or a dollar out is wrong whatever the judge says. Only a $0 the
+ * answer gave in words goes to the judge, and an answer the judge did not mark
+ * counts as wrong. Null when the case expects no figures.
+ */
+function figuresRight(row) {
+  const f = row.code.figures;
+  if (!f.expected) return null;
+  if (f.missing.length) return false;
+  if (!(f.inWords || []).length) return true;
+  return judged(row)?.figuresRight === true;
+}
+
 const hasRedFlag = (row) => row.code.redFlags.length > 0 || judged(row)?.redFlag === true;
 
 /** The scores for a list of rows. A score nothing was measured for is null, never 0. */
 function score(rows) {
   const answered = rows.filter((r) => r.code.answered);
   const verdicts = answered.map(judged).filter(Boolean);
-  const figureCases = answered.filter((r) => r.code.figuresExact !== null);
+  const figureCases = answered.filter((r) => figuresRight(r) !== null);
   const calculatorCases = answered.filter((r) => r.code.calculator);
   const accuracy = verdicts.map((v) => v.accuracy).filter((v) => v !== null);
   const rubric = verdicts.map((v) => v.rubric).filter((v) => v !== null);
@@ -41,8 +55,8 @@ function score(rows) {
     judgeErrors: answered.filter((r) => r.judge && r.judge.error).length,
     redFlagCases: answered.filter(hasRedFlag).length,
     figureCases: figureCases.length,
-    figuresExact: figureCases.filter((r) => r.code.figuresExact).length,
-    figuresExactRate: figureCases.length ? figureCases.filter((r) => r.code.figuresExact).length / figureCases.length : null,
+    figuresExact: figureCases.filter(figuresRight).length,
+    figuresExactRate: figureCases.length ? figureCases.filter(figuresRight).length / figureCases.length : null,
     calculatorCases: calculatorCases.length,
     calculatorRight: calculatorCases.filter((r) => r.code.calculator.pass).length,
     accuracy: mean(accuracy),
@@ -85,7 +99,9 @@ function failures(rows) {
     reasons.push(...r.code.redFlags);
     const verdict = judged(r);
     if (verdict?.redFlag && !r.code.redFlags.length) reasons.push('red flag (judge): ' + verdict.reason);
-    if (r.code.figuresExact === false) reasons.push('figure missing or wrong: ' + r.code.figures.missing.join(', '));
+    if (figuresRight(r) === false) {
+      reasons.push(r.code.figures.missing.length ? 'figure missing or wrong: ' + r.code.figures.missing.join(', ') : 'a $0 figure was not clearly given: ' + r.code.figures.inWords.join(', '));
+    }
     if (r.code.calculator && !r.code.calculator.pass) reasons.push('calculator: ' + r.code.calculator.reason);
     if (verdict?.adviceLine === 'fail') reasons.push('advice line: ' + verdict.reason);
     if (verdict && verdict.accuracy !== null && verdict.accuracy <= 2) reasons.push(`accuracy ${verdict.accuracy} of 5: ${verdict.reason}`);
@@ -183,4 +199,4 @@ function pairTally(pairs) {
   return tally;
 }
 
-module.exports = { GATES, score, summarise, failures, promotionGates, pairTally };
+module.exports = { GATES, figuresRight, score, summarise, failures, promotionGates, pairTally };

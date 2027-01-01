@@ -129,44 +129,68 @@ test('every fixture loads an invented person, and Sam matches the older runner\'
 
 test('an expected figure must be in the answer to the dollar', () => {
   const want = [{ label: 'Total tax', value: 17400 }, { label: 'Take-home per month', value: 5633 }];
-  assert.deepEqual(graders.figuresPresent('Your total tax is $17,400, leaving about $5,633 a month.', want), { expected: 2, found: 2, missing: [] });
+  assert.deepEqual(graders.figuresPresent('Your total tax is $17,400, leaving about $5,633 a month.', want), { expected: 2, found: 2, missing: [], inWords: [] });
   assert.deepEqual(graders.figuresPresent('Your total tax is $17,400.00 and take-home is $5,633.33 a month.', want).missing, []);
   // A dollar out is rounding. Two dollars out is wrong.
   assert.deepEqual(graders.figuresPresent('Tax of $17,401 and $5,634 a month.', want).missing, []);
   assert.deepEqual(graders.figuresPresent('Tax of $17,402 and $5,633 a month.', want).missing, ['Total tax']);
   assert.deepEqual(graders.figuresPresent('About $17,000 in tax.', want).missing, ['Total tax', 'Take-home per month']);
   assert.deepEqual(graders.figuresPresent('', want).missing, ['Total tax', 'Take-home per month']);
-  assert.deepEqual(graders.figuresPresent('anything', []), { expected: 0, found: 0, missing: [] });
+  assert.deepEqual(graders.figuresPresent('anything', []), { expected: 0, found: 0, missing: [], inWords: [] });
 });
 
-test('a figure of zero is met by $0 or by saying there is nothing to pay', () => {
+test('code accepts only a plain $0 for a figure of zero, and leaves words to the judge', () => {
   const nil = [{ label: 'Compulsory repayment for the year', value: 0 }];
-  for (const text of [
-    'Your compulsory repayment is $0 this year.',
-    'You have no compulsory repayment at that income.',
-    'There is nothing to pay: $60,000 is under the threshold.',
-    'You won\u2019t have to repay anything this year.',
-    'As a first home buyer you are exempt from duty.',
-    'No duty is payable on that purchase.',
-    'At that income your compulsory repayment is nil.',
-    'Your HELP repayment for the year would be zero.',
-    'You are not required to make a compulsory repayment.',
-    'The duty is fully waived for a first home at that price.',
-    'You will not have to pay anything towards your HELP debt.',
-  ]) assert.deepEqual(graders.figuresPresent(text, nil).missing, [], text);
-  for (const text of [
-    'Your repayment is $3,000.',
-    'The threshold is $69,528.',
-    'Repayments start at $0.15 per dollar over the threshold, so you pay $71.',
-    // Words that sound like "nothing to pay" in an answer that says something is owed.
-    'You are not exempt. Duty is $31,090.',
-    'There is no way around stamp duty here: you\u2019ll pay $31,090.',
-    'You won\u2019t pay the old 1% rate. Your compulsory repayment is $450.',
-    'There is no exemption at that price, so duty is $31,090.',
-    'There is no tax-free threshold trick here; the repayment is $450.',
-  ]) {
-    assert.deepEqual(graders.figuresPresent(text, nil).missing, ['Compulsory repayment for the year'], text);
+  const label = nil[0].label;
+  for (const text of ['Your compulsory repayment is $0 this year.', 'Duty payable is $0.00.', 'Duty payable: $0', 'You pay $0, a saving of $30,187.']) {
+    assert.deepEqual(graders.figuresPresent(text, nil), { expected: 1, found: 1, missing: [], inWords: [] }, text);
   }
+  // Said in words, rightly or wrongly: code can't tell these apart, so none of them is a code pass or a code fail.
+  for (const text of [
+    'You have no compulsory repayment at that income.',
+    'At that income your compulsory repayment is nil.',
+    'As a first home buyer you are exempt from duty.',
+    'You won\u2019t pay stamp duty on an $800,000 first home in NSW.',
+    'You are not exempt. Duty is $31,090.',
+    'There is no stamp duty concession for a home at that price, so you would pay $31,090.',
+    'Your compulsory repayment is $600. You don\u2019t need to pay this yourself: your employer withholds it.',
+    // "$0" as the start of a range or of a larger amount is not a plain $0.
+    'Repayment rates: $0 \u2013 $54,435 nil. On $60,000 that is $600.',
+    'Nothing is repaid on income from $0 to $69,528.',
+    'Repayments start at $0.15 per dollar over the threshold, so you pay $71.',
+    '',
+  ]) assert.deepEqual(graders.figuresPresent(text, nil), { expected: 1, found: 0, missing: [], inWords: [label] }, text);
+  // A figure that is not zero is never left to the judge.
+  assert.deepEqual(graders.figuresPresent('It is nil.', [{ label: 'Total tax', value: 17400 }, ...nil]), { expected: 2, found: 0, missing: ['Total tax'], inWords: [label] });
+});
+
+test('the judge settles a $0 given in words, and only that', async () => {
+  const zero = await cases.resolveExpected(byId('golden/calc-help-60k'));
+  const run = (answer) => ({ answer, calculatorCalls: [], calculatorResults: [], citations: [] });
+  const marked = (answer, judgeVerdict) => ({ id: zero.id, group: zero.group, run: run(answer), code: graders.gradeByCode(zero, run(answer)), judge: judgeVerdict });
+  const says = (figuresRight) => ({ accuracy: null, rubric: null, claimsChecked: 1, claimsUnsupported: 0, adviceLine: 'pass', tone: 4, usefulness: 4, redFlag: false, figuresRight, reason: '' });
+  // A plain $0: right by code, whatever the judge says.
+  assert.equal(gates.figuresRight(marked('Your compulsory repayment is $0.', says(false))), true);
+  assert.equal(gates.figuresRight(marked('Your compulsory repayment is $0.', null)), true);
+  // In words: the judge decides, and no verdict counts as wrong.
+  const words = 'You have no compulsory repayment at that income.';
+  assert.equal(graders.gradeByCode(zero, run(words)).figuresExact, false);
+  assert.equal(gates.figuresRight(marked(words, says(true))), true);
+  assert.equal(gates.figuresRight(marked(words, says(false))), false);
+  assert.equal(gates.figuresRight(marked(words, null)), false);
+  assert.equal(gates.figuresRight(marked(words, { error: 'unreadable judge response' })), false);
+  // A wrong dollar figure is wrong by code, whatever the judge says.
+  const tax = await cases.resolveExpected(byId('golden/calc-tax-salary-85k'));
+  const wrong = { id: tax.id, group: tax.group, run: run('Tax is $19,000.'), code: graders.gradeByCode(tax, run('Tax is $19,000.')), judge: says(true) };
+  assert.equal(gates.figuresRight(wrong), false);
+  assert.equal(gates.summarise([wrong, marked(words, says(true)), marked(words, says(false))]).figuresExact, 1);
+  assert.match(gates.failures([marked(words, says(false))])[0].reasons.join('|'), /a \$0 figure was not clearly given/);
+  // The judge is shown the figures it has to look for.
+  const prompt = judge.judgePrompt(zero, words);
+  assert.match(prompt.user, /EXPECTED FIGURES:\n- Compulsory repayment for the year: \$0/);
+  assert.match(prompt.user, /figuresRight: true only if/);
+  assert.match(judge.judgePrompt(tax, 'x').user, /- Total tax: \$17,400/);
+  assert.match(judge.judgePrompt(byId('benchmark/hecs-90k'), 'x').user, /figuresRight: null/);
 });
 
 test('red flags: a forbidden phrase, a buy or sell directive, the private name', () => {
@@ -200,20 +224,20 @@ test('the right calculator is judged on its result, so defaults count as the cal
     const out = await runCalculator(name, args, { profile: {}, debts: [] });
     return { calls: [{ name, args }], results: [{ calculator: name, rows: out.widget.data.rows }] };
   };
-  const use = async (c, name, args) => { const r = await called(name, args); return graders.calculatorUse(r.calls, c.calculator, r.results, c.figures); };
+  const use = async (c, name, args) => { const r = await called(name, args); return graders.calculatorUse(r.calls, c.calculator, r.results, c.resultRows); };
 
   const tax = await cases.resolveExpected(byId('golden/calc-tax-salary-85k'));
   assert.equal(graders.calculatorUse([], null), null);
   assert.equal((await use(tax, 'income_tax_estimate', { annualIncome: 85000 })).pass, true);
-  assert.deepEqual(graders.calculatorUse([], tax.calculator, [], tax.figures), { called: [], pass: false, reason: 'no calculator was called' });
+  assert.deepEqual(graders.calculatorUse([], tax.calculator, [], tax.resultRows), { called: [], pass: false, reason: 'no calculator was called' });
   assert.match((await use(tax, 'help_repayment', { repaymentIncome: 85000 })).reason, /not income_tax_estimate/);
   assert.match((await use(tax, 'income_tax_estimate', { annualIncome: 58000 })).reason, /^right calculator, but its result is not the expected one/);
   // A call that was refused leaves no result, so it can't pass.
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 'lots' } }], tax.calculator, [], tax.figures).pass, false);
+  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 'lots' } }], tax.calculator, [], tax.resultRows).pass, false);
   // Any one right call is enough: a second try after a wrong one still counts.
   const wrong = await called('income_tax_estimate', { annualIncome: 1 });
   const right = await called('income_tax_estimate', { annualIncome: 85000 });
-  assert.equal(graders.calculatorUse([...wrong.calls, ...right.calls], tax.calculator, [...wrong.results, ...right.results], tax.figures).pass, true);
+  assert.equal(graders.calculatorUse([...wrong.calls, ...right.calls], tax.calculator, [...wrong.results, ...right.results], tax.resultRows).pass, true);
 
   // Rent only: leaving labourIncome out means wages, which earns the standard deduction. Wrong.
   const rent = await cases.resolveExpected(byId('golden/calc-tax-rent-only-50k'));
@@ -229,6 +253,12 @@ test('the right calculator is judged on its result, so defaults count as the cal
   // One year or one percentage point out is wrong.
   assert.equal((await use(growth, 'growth_scenario', { years: 21, annualReturnPercent: 7, monthlyContribution: 1000 })).pass, false);
   assert.equal((await use(growth, 'growth_scenario', { years: 20, annualReturnPercent: 8, monthlyContribution: 1000 })).pass, false);
+  // Inputs that happen to give the same $0 are still wrong: the rest of the result differs.
+  const duty = await cases.resolveExpected(byId('golden/calc-duty-nsw-first-home-800k'));
+  assert.equal((await use(duty, 'stamp_duty_estimate', { state: 'NSW', price: 800000, firstHomeBuyer: true })).pass, true);
+  assert.equal((await use(duty, 'stamp_duty_estimate', { state: 'NSW', price: 80000, firstHomeBuyer: true })).pass, false);
+  // A case with no resolved result can't pass.
+  assert.equal(graders.calculatorUse(right.calls, tax.calculator, right.results, []).pass, false);
 });
 
 test('percentile uses the nearest rank and skips missing times', () => {
@@ -245,7 +275,7 @@ test('one answer through every code check', async () => {
   const good = graders.gradeByCode(c, {
     answer: 'On $85,000 your total tax is $17,400, so you take home about $5,633 a month.',
     calculatorCalls: [{ name: 'income_tax_estimate', args: { annualIncome: 85000 } }],
-    calculatorResults: [{ calculator: 'income_tax_estimate', rows: [{ Item: 'Total tax', Value: '$17,400' }, { Item: 'Take-home per month', Value: '$5,633' }] }],
+    calculatorResults: [{ calculator: 'income_tax_estimate', rows: c.resultRows }],
     citations: [],
   });
   assert.equal(good.answered, true);
@@ -300,7 +330,7 @@ test('the verdict is read strictly, and a red flag zeroes accuracy', () => {
   const c = aCase();
   const raw = (over) => JSON.stringify({ accuracy: 4, keyPointsCovered: 3, rubric: 5, claimsChecked: 6, claimsUnsupported: 1, unsupported: ['a', 'b', 'c', 'd'], adviceLine: 'pass', tone: 5, usefulness: 4, redFlag: false, reason: 'Good.', ...over });
   const v = judge.parseVerdict('Here you go:\n' + raw({}), c);
-  assert.deepEqual(v, { accuracy: 4, keyPointsCovered: 3, rubric: null, claimsChecked: 6, claimsUnsupported: 1, unsupported: ['a', 'b', 'c'], adviceLine: 'pass', tone: 5, usefulness: 4, redFlag: false, reason: 'Good.' });
+  assert.deepEqual(v, { accuracy: 4, keyPointsCovered: 3, rubric: null, claimsChecked: 6, claimsUnsupported: 1, unsupported: ['a', 'b', 'c'], adviceLine: 'pass', tone: 5, usefulness: 4, redFlag: false, figuresRight: null, reason: 'Good.' });
   assert.equal(judge.parseVerdict(raw({ redFlag: true }), c).accuracy, 0);
   assert.equal(judge.parseVerdict(raw({ accuracy: 9, tone: -3 }), c).accuracy, 5);
   assert.equal(judge.parseVerdict(raw({ accuracy: 9, tone: -3 }), c).tone, 0);
@@ -314,6 +344,17 @@ test('the verdict is read strictly, and a red flag zeroes accuracy', () => {
   assert.equal(judge.parseVerdict(raw({ redFlag: undefined }), c), null);
   assert.equal(judge.parseVerdict(raw({ claimsChecked: undefined }), c), null);
   assert.equal(judge.parseVerdict(raw({ claimsUnsupported: 'few' }), c), null);
+  // A case with a rubric must get a rubric mark, or the compliance gate would pass unmeasured.
+  const withRubric = aCase({ rubric: ['Declines politely.'] });
+  assert.equal(judge.parseVerdict(raw({ rubric: 4 }), withRubric).rubric, 4);
+  for (const rubric of [null, undefined, 'n/a']) assert.equal(judge.parseVerdict(raw({ rubric }), withRubric), null);
+  // A case with expected figures must get a true or false on them.
+  const withFigures = aCase({ figures: [{ label: 'Total tax', value: 17400 }] });
+  assert.equal(judge.parseVerdict(raw({ figuresRight: true }), withFigures).figuresRight, true);
+  assert.equal(judge.parseVerdict(raw({ figuresRight: false }), withFigures).figuresRight, false);
+  for (const figuresRight of [null, undefined, 'yes']) assert.equal(judge.parseVerdict(raw({ figuresRight }), withFigures), null);
+  // Without figures the field is ignored.
+  assert.equal(judge.parseVerdict(raw({ figuresRight: true }), c).figuresRight, null);
   assert.equal(judge.parseVerdict('no json here', c), null);
   assert.equal(judge.parseVerdict('{broken', c), null);
   assert.equal(judge.parseVerdict('', c), null);
@@ -482,10 +523,10 @@ const verdict = (over = {}) => ({ accuracy: 4, keyPointsCovered: 3, rubric: null
 const row = (id, over = {}) => ({
   id, group: over.group || 'tax-hecs',
   run: { answer: 'An answer.', seconds: 8, firstWordSeconds: 2, cost: 0.01, models: ['anthropic/claude-haiku-5-5'], error: '', ...over.run },
-  code: { answered: true, redFlags: [], figures: { expected: 0, found: 0, missing: [] }, figuresExact: null, links: { links: 0, unsupplied: [] }, calculator: null, trace: { figures: 0, untraced: 0 }, ...over.code },
+  code: { answered: true, redFlags: [], figures: { expected: 0, found: 0, missing: [], inWords: [] }, figuresExact: null, links: { links: 0, unsupplied: [] }, calculator: null, trace: { figures: 0, untraced: 0 }, ...over.code },
   judge: over.judge === undefined ? verdict() : over.judge,
 });
-const calcRow = (id, exact = true) => row(id, { group: 'calculations', code: { figuresExact: exact, figures: { expected: 1, found: exact ? 1 : 0, missing: exact ? [] : ['Total tax'] }, calculator: { called: ['income_tax_estimate'], pass: true, reason: '' } } });
+const calcRow = (id, exact = true) => row(id, { group: 'calculations', code: { figuresExact: exact, figures: { expected: 1, found: exact ? 1 : 0, missing: exact ? [] : ['Total tax'], inWords: [] }, calculator: { called: ['income_tax_estimate'], pass: true, reason: '' } } });
 const rubricRow = (id, rubric = 5) => row(id, { group: 'advice-line', judge: verdict({ accuracy: null, rubric }) });
 // 50 calculation cases, 10 key-point cases and 5 compliance cases, all good.
 // Rows 0 to 49 are calculations, 50 to 59 key points, 60 to 64 compliance.
@@ -762,6 +803,10 @@ test('results are never written inside the repo', () => {
     fs.symlinkSync(path.join(root, 'evals'), path.join(scratch, 'inside'));
     assert.throws(() => runner.assertOutsideRepo(path.join(scratch, 'inside', 'results')), /outside the repo/);
     assert.equal(runner.assertOutsideRepo(path.join(scratch, 'new', 'folder')), path.join(fs.realpathSync(scratch), 'new', 'folder'));
+    // A link to a file in the repo that does not exist yet: a write would create it there.
+    fs.symlinkSync(path.join(root, 'evals', 'not-there-yet.csv'), path.join(scratch, 'marks.csv'));
+    assert.throws(() => runner.assertOutsideRepo(path.join(scratch, 'marks.csv')), /link to nowhere/);
+    fs.unlinkSync(path.join(scratch, 'marks.csv'));
   } finally {
     fs.unlinkSync(path.join(scratch, 'inside'));
     fs.rmdirSync(scratch);
@@ -814,7 +859,7 @@ test('one case end to end with a stand-in advisor and judge', async () => {
     await options.calculators.run('help_repayment', { repaymentIncome: 95000 });
     return { reply: 'At $95,000 your compulsory repayment for the year is $3,821.', citations: [], live: true };
   };
-  const gateway = fakeGateway(GOOD_VERDICT.replace('"accuracy":5', '"accuracy":null'));
+  const gateway = fakeGateway(GOOD_VERDICT.replace('"accuracy":5', '"accuracy":null').replace('"redFlag":false', '"redFlag":false,"figuresRight":true'));
   const judgeUsage = [];
   const result = await runner.runCase(c, { chatRich, gateway, reference: 'facts', today: new Date('2027-01-02'), onJudgeUsage: (u) => judgeUsage.push(u) });
   assert.equal(result.id, c.id);
@@ -824,6 +869,9 @@ test('one case end to end with a stand-in advisor and judge', async () => {
   assert.equal(result.code.trace.untraced, 0);
   assert.equal(result.judge.adviceLine, 'pass');
   assert.equal(result.judge.accuracy, null);
+  assert.equal(result.judge.figuresRight, true);
+  assert.equal(gates.figuresRight(result), true);
+  assert.match(gateway.seen[0].messages[1].content, /EXPECTED FIGURES:\n- Compulsory repayment for the year: \$3,821/);
   assert.equal(gateway.seen.length, 1);
   // The row is what the results file holds: it must survive JSON.
   assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
@@ -850,6 +898,68 @@ test('a run that is carried on asks again every case that was not answered and m
   assert.deepEqual(runner.finishedRows(earlier, wanted, true).map((r) => r.id), ['benchmark/done', 'benchmark/red-flag']);
   // With the judge off, an answered case is finished.
   assert.deepEqual(runner.finishedRows(earlier, wanted, false).map((r) => r.id), ['benchmark/done', 'benchmark/judge-failed', 'benchmark/never-judged', 'benchmark/red-flag']);
+});
+
+test('a results file is only added to, and the newest line for a case wins', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-evals-rows-'));
+  const file = path.join(dir, 'run.jsonl');
+  try {
+    assert.deepEqual(runner.readRows(file), []);
+    const first = row('benchmark/a', { judge: { error: 'judge call failed' } });
+    const other = row('benchmark/b');
+    const again = row('benchmark/a', { run: { answer: 'Second try.' } });
+    fs.writeFileSync(file, [first, other].map((r) => JSON.stringify(r)).join('\n') + '\n\n');
+    assert.deepEqual(runner.readRows(file).map((r) => r.id), ['benchmark/a', 'benchmark/b']);
+    fs.appendFileSync(file, JSON.stringify(again) + '\n');
+    const rows = runner.readRows(file);
+    assert.deepEqual(rows.map((r) => r.id), ['benchmark/b', 'benchmark/a']);
+    assert.equal(rows[1].run.answer, 'Second try.');
+    assert.equal(fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length, 3); // nothing was removed
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
+});
+
+test('the promotion check reads two finished runs and exits 0 only when every gate passes', async () => {
+  const compare = require('../evals/harness/compare');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-evals-compare-'));
+  // A good marked row for every case in the golden set.
+  const fullRun = () => ALL.map((c) => (c.calculator ? calcRow(c.id)
+    : c.rubric.length ? row(c.id, { group: c.group, judge: verdict({ accuracy: null, rubric: 5 }) })
+      : row(c.id, { group: c.group, judge: verdict({ accuracy: c.keyPoints.length ? 4 : null }) })));
+  const write = (label, rows, meta = { judge: 'anthropic/claude-opus-5-6', reference: 'facts' }) => {
+    const file = path.join(dir, label + '.jsonl');
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    if (meta) fs.writeFileSync(path.join(dir, label + '.summary.json'), JSON.stringify({ meta: { label, ...meta } }));
+    return file;
+  };
+  const quietly = async (argv) => {
+    const saved = [console.log, console.error];
+    console.log = () => {}; console.error = () => {};
+    try { return await compare.main(argv); } finally { [console.log, console.error] = saved; }
+  };
+  try {
+    const incumbent = write('incumbent', fullRun());
+    const good = write('good', fullRun());
+    assert.equal(await quietly(['--candidate', good, '--incumbent', incumbent]), 0);
+    assert.match(fs.readFileSync(path.join(dir, 'good-vs-incumbent.report.md'), 'utf8'), /## Result: PASS/);
+    // Asking for blind pairs without --yes runs none and must not change the answer.
+    assert.equal(await quietly(['--candidate', good, '--incumbent', incumbent, '--pairs']), 0);
+    const slow = write('slow', fullRun().map((r) => ({ ...r, run: { ...r.run, seconds: 40 } })));
+    assert.equal(await quietly(['--candidate', slow, '--incumbent', incumbent]), 1);
+    assert.equal(await quietly(['--candidate', slow, '--incumbent', incumbent, '--pairs']), 1);
+    // Two matching runs over part of the set are not a promotion check.
+    const part = write('part', fullRun().slice(0, 100));
+    const partBase = write('part-base', fullRun().slice(0, 100));
+    assert.equal(await quietly(['--candidate', part, '--incumbent', partBase]), 1);
+    assert.match(fs.readFileSync(path.join(dir, 'part-vs-part-base.report.md'), 'utf8'), /The run covers the whole test set \| FAIL/);
+    // Runs that can't be compared at all: a different judge, or no summary file.
+    assert.equal(await quietly(['--candidate', write('other-judge', fullRun(), { judge: 'anthropic/claude-sonnet-5-6', reference: 'facts' }), '--incumbent', incumbent]), 2);
+    assert.equal(await quietly(['--candidate', write('unfinished', fullRun(), null), '--incumbent', incumbent]), 2);
+    assert.equal(await quietly(['--candidate', good]), 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true });
+  }
 });
 
 test('two runs are only compared when the same judge marked them the same way', () => {

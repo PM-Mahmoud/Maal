@@ -50,11 +50,15 @@ const expandHome = (p) => (p === '~' || p.startsWith('~/') ? path.join(os.homedi
 function realTarget(target) {
   let existing = path.resolve(expandHome(target));
   const rest = [];
-  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
+  // lstat, not exists: a link whose target is missing is still there, and a write would follow it.
+  const there = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+  while (!there(existing) && path.dirname(existing) !== existing) {
     rest.unshift(path.basename(existing));
     existing = path.dirname(existing);
   }
-  return path.join(fs.realpathSync(existing), ...rest);
+  let real;
+  try { real = fs.realpathSync(existing); } catch { throw new Error(`eval harness: ${existing} is a link to nowhere; choose another place for results`); }
+  return path.join(real, ...rest);
 }
 
 /**
@@ -137,15 +141,29 @@ async function runCase(c, deps) {
 }
 
 /**
- * The rows of an earlier, stopped run that need not be asked again. A case that
- * got no answer, or that the judge could not mark, is asked again, so a run can
- * never finish part-marked just because it was carried on.
+ * The rows of an earlier run under the same label that need not be asked
+ * again. A case that got no answer, or that the judge could not mark, is asked
+ * again, so a run can never finish part-marked just because it was carried on.
  */
 function finishedRows(earlier, wanted, judgeWanted) {
   return earlier.filter((r) => wanted.has(r.id) && r.code.answered && !(judgeWanted && (!r.judge || r.judge.error)));
 }
 
-const readRows = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
+/**
+ * A results file as rows, one for each case: the newest line wins, so a case
+ * that was asked again replaces its earlier try. A missing file is no rows.
+ */
+function readRows(file) {
+  if (!fs.existsSync(file)) return [];
+  const latest = new Map();
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    const row = JSON.parse(line);
+    latest.delete(row.id); // so the newest try also takes the newest place
+    latest.set(row.id, row);
+  }
+  return [...latest.values()];
+}
 
 async function main(argv = process.argv.slice(2)) {
   const options = parseArgs(argv);
@@ -171,13 +189,11 @@ async function main(argv = process.argv.slice(2)) {
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, options.label + '.jsonl');
   const wanted = new Set(cases.map((c) => c.id));
-  const earlier = readRows(file);
-  const rows = finishedRows(earlier, wanted, options.judge);
+  // The file is only ever added to. A case that is asked again gets a newer
+  // line, and readRows keeps the newest line for each case.
+  const rows = finishedRows(readRows(file), wanted, options.judge);
   const done = new Set(rows.map((r) => r.id));
-  if (earlier.length) {
-    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r) + '\n').join(''));
-    console.log(`\nCarrying on: ${done.size} of ${cases.length} cases are already done in ${file}`);
-  }
+  if (done.size) console.log(`\nCarrying on: ${done.size} of ${cases.length} cases are already done in ${file}`);
   const judgeUsage = [];
   const deps = { chatRich: advisor.chatRich, gateway: options.judge ? gateway : null, reference: options.reference, today, onJudgeUsage: (u) => judgeUsage.push(u) };
   await pool(cases.filter((c) => !done.has(c.id)), options.concurrency, async (c) => {

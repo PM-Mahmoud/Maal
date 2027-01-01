@@ -139,8 +139,6 @@ function agreementText(a) {
   return lines.filter(Boolean).join('\n');
 }
 
-const readRows = (file) => fs.readFileSync(file, 'utf8').split('\n').filter((line) => line.trim()).map((line) => JSON.parse(line));
-
 function arg(name) {
   const i = process.argv.indexOf('--' + name);
   return i > -1 ? process.argv[i + 1] : undefined;
@@ -151,7 +149,7 @@ function main() {
   const run = arg('run');
   if (command === 'sheet' && run && arg('out')) {
     const { loadCases } = require('./cases');
-    const { assertOutsideRepo } = require('./run');
+    const { assertOutsideRepo, readRows } = require('./run');
     const sheetFile = assertOutsideRepo(arg('out'));
     const caseById = new Map(loadCases().map((c) => [c.id, c]));
     const picked = sample(readRows(run).filter((r) => caseById.has(r.id)));
@@ -161,7 +159,7 @@ function main() {
     return 0;
   }
   if (command === 'check' && run && arg('marks')) {
-    const result = agreement(readMarks(fs.readFileSync(arg('marks'), 'utf8')), readRows(run));
+    const result = agreement(readMarks(fs.readFileSync(arg('marks'), 'utf8')), require('./run').readRows(run));
     console.log(agreementText(result));
     return result.pass ? 0 : 1;
   }
@@ -171,4 +169,4 @@ function main() {
 
 if (require.main === module) process.exitCode = main();
 
-module.exports = { CALIBRATION, sample, scoresheet, parseCsv, readMarks, agreement, agreementText, readRows };
+module.exports = { CALIBRATION, sample, scoresheet, parseCsv, readMarks, agreement, agreementText };
