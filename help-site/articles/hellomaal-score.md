@@ -23,7 +23,7 @@ Each part is scored from 0 to 100, then combined by weight.
 
 ## If a detail is missing
 
-We don’t guess. A part with missing details is left out, the other parts count for more, and your score says how many parts it’s based on. You need Cash buffer, Debts vs income and at least one other part to see a score. HelloMaal lists what to add.
+We don’t guess. A part with missing details is left out, and the other parts count for more. It shows “Add details” until you fill it in. You need Cash buffer, Debts vs income and at least one other part to see a score. HelloMaal lists what to add.
 
 ## The two-week limit
 

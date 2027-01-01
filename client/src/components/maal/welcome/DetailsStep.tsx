@@ -1,5 +1,5 @@
 // The /welcome questions about the member and their money. They are the same
-// questions, checks and storage as the Financial profile in Financial health,
+// questions, checks and storage as Financial health,
 // so nothing answered here is asked again there. Which ones: WELCOME_STEPS in
 // shared/profile-fields.mjs.
 import { useEffect, useRef, useState } from "react";

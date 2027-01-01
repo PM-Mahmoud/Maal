@@ -183,11 +183,11 @@ export function VaultPage({ view, docKey, onView, onDoc }: {
     const patch: Record<string, number> = {};
     for (const f of chosen) patch[f.field] = f.amount;
     const saved = await saveProfile(patch);
-    if (!saved) throw new Error("We couldn’t update your Financial profile. Try again.");
+    if (!saved) throw new Error("We couldn’t update Financial health. Try again.");
     try { await updateFile(file.id, { figuresApplied: true }); } catch { /* the profile is updated; the chip is cosmetic */ }
     setFigures(null);
-    say(`${chosen.length} figure${chosen.length === 1 ? "" : "s"} applied to your profile`, <CircleCheck aria-hidden />, {
-      action: { label: "View profile", onClick: () => navigate({ to: "/app/financial-health", search: { view: "profile" } }) },
+    say(`${chosen.length} figure${chosen.length === 1 ? "" : "s"} added to Financial health`, <CircleCheck aria-hidden />, {
+      action: { label: "View", onClick: () => navigate({ to: "/app/financial-health", search: {} }) },
     });
   }
 
