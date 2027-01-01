@@ -286,6 +286,8 @@ async function gateAiUse(req, res, deps = {}) {
   const p = planLimits.normalizePlan(plan);
   const deny = () => { res.status(402).json({ error: planLimits.upgradeMessage(plan, feature, { trial: planLimits.isTrialAccess(acc) }), code: 'usage_limit', trialEnded: p === 'free', upgrade: true, upgradeUrl: '/app/settings/membership', feature, plan: p }); return false; };
   if (limit <= 0) return deny();
+  // At the daily spend cap this throws before the message is taken (HEL-414).
+  await require('./ai-usage').assertUnderCap('will_wording');
   try {
     if ((await usageDb.incrementIfUnder(acc.usageUserId || req.session.userId, feature, limit)) === null) return deny();
   } catch (e) {

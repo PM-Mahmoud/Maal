@@ -15,6 +15,7 @@
 
 const express = require('express');
 const { safeError } = require('../lib/safe-log');
+const { CAP_REACHED } = require('../lib/ai-usage');
 const { sydneyDate } = require('../lib/market-brief');
 const { project } = require('../lib/forecast-engine');
 const scenario = require('../lib/forecast-scenario');
@@ -31,7 +32,8 @@ function defaultDeps() {
 }
 
 // Same metering as routes/api.js gateMonthlyAiUsage: one AI summary counts as
-// one Ask Maal message. Sends the 402 itself and returns false when over.
+// one Ask Maal message. Sends the 402 itself and returns false when over. At the
+// daily spend cap it throws CAP_REACHED before the message is taken (HEL-414).
 async function gateAdvisorUsage(req, res) {
   const planLimits = require('../lib/plan-limits');
   const usageDb = require('../db/usage');
@@ -48,6 +50,7 @@ async function gateAdvisorUsage(req, res) {
     upgradeUrl: '/app/settings/membership', feature, plan: p, limit: p === 'member' ? null : limit, used: p === 'member' ? null : used,
   });
   if (limit <= 0) { deny(0); return false; }
+  await require('../services/ai-usage').assertUnderCap('forecast_summary');
   try {
     if ((await usageDb.incrementIfUnder(access.usageOwner(acc, req.session.userId), feature, limit)) === null) { deny(limit); return false; }
   } catch (e) {
@@ -197,7 +200,12 @@ function createForecastRouter(overrides = {}) {
       const projection = project_(records, p.settings, p.events, asOf);
       const fallback = engineSummary(projection);
       if (!deps.hasAdvisor()) return res.json({ text: fallback, source: 'engine' });
-      if (!(await deps.gateAi(req, res))) return undefined;
+      try {
+        if (!(await deps.gateAi(req, res))) return undefined;
+      } catch (e) {
+        if (e?.code !== CAP_REACHED) throw e;
+        return res.json({ text: fallback, source: 'engine' });
+      }
       let text = null;
       try {
         text = await deps.complete(summaryPrompt(projection), { feature: 'forecast_summary', role: 'cheap', maxTokens: 220 });
