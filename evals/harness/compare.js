@@ -9,6 +9,8 @@
 //   --pairs --yes   also ask the judge to compare each pair of answers blind, in
 //                   both orders (two judge calls a case; needs the judge's key)
 //
+// A pass needs both runs to cover the whole golden set: a --subset or --group
+// run is a quick look, not a promotion check.
 // The report goes next to the candidate's file. Both runs must have been marked
 // by the same judge with the same reference mode, or the scores can't be compared.
 
@@ -65,10 +67,11 @@ async function main(argv = process.argv.slice(2)) {
 
   const candidate = summarise(candidateRows);
   const incumbent = summarise(incumbentRows);
-  const verdict = promotionGates(candidate, incumbent);
+  const verdict = promotionGates(candidate, incumbent, { requiredIds: loadCases().map((c) => c.id) });
   let tally = null;
-  if (argv.includes('--pairs')) {
-    if (!argv.includes('--yes')) { console.log(`Blind pairs would make up to ${candidateRows.length * 2} judge calls. Add --yes to run them.`); return 0; }
+  if (argv.includes('--pairs') && !argv.includes('--yes')) {
+    console.log(`Blind pairs were not run: they would make up to ${candidateRows.length * 2} judge calls. Add --yes to run them.\n`);
+  } else if (argv.includes('--pairs')) {
     const gateway = require('../../services/gateway');
     if (!gateway.hasRole('judge')) { console.error('No judge is configured: set ANTHROPIC_EVAL_API_KEY (or ANTHROPIC_API_KEY).'); return 2; }
     const pairs = await judgePairs(gateway, candidateRows, incumbentRows, { reference: candidateMeta.reference || 'facts' });

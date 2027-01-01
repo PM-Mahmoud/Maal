@@ -27,7 +27,7 @@ const order = (id) => crypto.createHash('sha256').update(id).digest('hex');
 /**
  * Which answers a person should mark: `size` of them, spread evenly across the
  * groups. Only answers the judge gave an accuracy mark can be compared.
- * `rows` are a run's rows, `cases` the loaded cases (for the group).
+ * `rows` are a run's rows.
  */
 function sample(rows, size = CALIBRATION.answers) {
   const usable = rows.filter((r) => r.run.answer && r.judge && !r.judge.error && r.judge.accuracy !== null);
@@ -152,11 +152,11 @@ function main() {
   if (command === 'sheet' && run && arg('out')) {
     const { loadCases } = require('./cases');
     const { assertOutsideRepo } = require('./run');
-    assertOutsideRepo(arg('out'));
+    const sheetFile = assertOutsideRepo(arg('out'));
     const caseById = new Map(loadCases().map((c) => [c.id, c]));
     const picked = sample(readRows(run).filter((r) => caseById.has(r.id)));
-    fs.writeFileSync(arg('out'), scoresheet(picked, caseById));
-    console.log(`Wrote ${picked.length} answers to ${arg('out')}. Fill in the "your score" column and save as CSV.`);
+    fs.writeFileSync(sheetFile, scoresheet(picked, caseById));
+    console.log(`Wrote ${picked.length} answers to ${sheetFile}. Fill in the "your score" column and save as CSV.`);
     if (picked.length < CALIBRATION.answers) console.log(`Only ${picked.length} answers have a judge accuracy mark; the check needs ${CALIBRATION.answers}.`);
     return 0;
   }

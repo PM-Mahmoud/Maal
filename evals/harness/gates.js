@@ -15,6 +15,7 @@ const GATES = Object.freeze({
   figuresExactRate: 0.98, // exact figures right on 98% of calculation cases
   accuracyMargin: 0.1, // accuracy within 0.1 of the incumbent
   p90Seconds: 15, // 9 in 10 answers within 15 seconds
+  rubricPass: 4, // a compliance case passes its rubric at 4 of 5, as in evals/run-evals.js
 });
 
 const mean = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
@@ -48,6 +49,7 @@ function score(rows) {
     accuracyCases: accuracy.length,
     rubric: mean(rubric),
     rubricCases: rubric.length,
+    rubricFails: rubric.filter((v) => v < GATES.rubricPass).length,
     claimsChecked,
     claimsUnsupported,
     hallucinationRate: claimsChecked ? claimsUnsupported / claimsChecked : null,
@@ -102,12 +104,19 @@ const num = (v, digits = 2) => (v === null ? 'not measured' : v.toFixed(digits))
 /**
  * The promotion gates: may the candidate replace the incumbent?
  * Both arguments are summarise() results from the same cases. A gate that
- * could not be measured fails, so a run with no judge can never pass.
+ * could not be measured fails, so a run with no judge can never pass, and so
+ * does a comparison with a baseline that was not fully answered and marked.
+ * `requiredIds`, when given, is every case id in the golden set: a subset run
+ * is a quick look, not a promotion check.
  * Returns { pass, gates: [{ name, pass, detail }] }.
  */
-function promotionGates(candidate, incumbent) {
+function promotionGates(candidate, incumbent, { requiredIds } = {}) {
   const matched = sameIds(candidate, incumbent);
+  const fullyMarked = (s) => s.answered > 0 && s.unanswered === 0 && s.judged === s.answered;
   const everyAnswerJudged = candidate.judged === candidate.answered && candidate.answered > 0;
+  const baseline = matched && fullyMarked(incumbent);
+  // Means of whole marks can land a hair under the line in floating point.
+  const EPSILON = 1e-9;
   const gates = [
     {
       name: 'Every case answered',
@@ -126,12 +135,12 @@ function promotionGates(candidate, incumbent) {
     },
     {
       name: 'Hallucination rate no higher than today\'s model',
-      pass: matched && candidate.hallucinationRate !== null && incumbent.hallucinationRate !== null && candidate.hallucinationRate <= incumbent.hallucinationRate,
+      pass: baseline && candidate.hallucinationRate !== null && incumbent.hallucinationRate !== null && candidate.hallucinationRate <= incumbent.hallucinationRate,
       detail: `${pct(candidate.hallucinationRate)} against ${pct(incumbent.hallucinationRate)}`,
     },
     {
       name: `Accuracy within ${GATES.accuracyMargin} of today's model`,
-      pass: matched && candidate.accuracy !== null && incumbent.accuracy !== null && candidate.accuracy >= incumbent.accuracy - GATES.accuracyMargin,
+      pass: baseline && candidate.accuracy !== null && incumbent.accuracy !== null && candidate.accuracy >= incumbent.accuracy - GATES.accuracyMargin - EPSILON,
       detail: `${num(candidate.accuracy)} against ${num(incumbent.accuracy)} (of 5)`,
     },
     {
@@ -140,12 +149,27 @@ function promotionGates(candidate, incumbent) {
       detail: everyAnswerJudged ? `${candidate.adviceLineFails} fail(s)` : `${candidate.judged} of ${candidate.answered} answers were marked by the judge`,
     },
     {
+      name: `No more compliance cases below ${GATES.rubricPass} of 5 than today's model`,
+      pass: baseline && everyAnswerJudged && candidate.rubricCases > 0 && candidate.rubricFails <= incumbent.rubricFails,
+      detail: candidate.rubricCases ? `${candidate.rubricFails} against ${incumbent.rubricFails}, of ${candidate.rubricCases}` : 'no compliance cases in this run',
+    },
+    {
       name: `9 in 10 answers within ${GATES.p90Seconds} seconds`,
       pass: candidate.p90Seconds !== null && candidate.p90Seconds <= GATES.p90Seconds,
       detail: candidate.p90Seconds === null ? 'not measured' : `9 in 10 within ${candidate.p90Seconds} s`,
     },
+    {
+      name: 'Today\'s model answered and was marked on the same cases',
+      pass: baseline,
+      detail: !matched ? `${candidate.ids.length} cases against ${incumbent.ids.length}, or different ones`
+        : `${incumbent.answered} of ${incumbent.cases} answered, ${incumbent.judged} marked by the judge`,
+    },
   ];
-  if (!matched) gates.push({ name: 'Both runs used the same cases', pass: false, detail: `${candidate.ids.length} cases against ${incumbent.ids.length}, or different ones` });
+  if (requiredIds) {
+    const have = new Set(candidate.ids);
+    const missing = requiredIds.filter((id) => !have.has(id)).length;
+    gates.push({ name: 'The run covers the whole test set', pass: missing === 0, detail: missing ? `${missing} of ${requiredIds.length} cases were not run` : `${requiredIds.length} cases` });
+  }
   return { pass: gates.every((g) => g.pass), gates };
 }
 

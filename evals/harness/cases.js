@@ -179,4 +179,4 @@ function selectCases(cases, { group, only, subset, limit } = {}) {
   return out;
 }
 
-module.exports = { GROUPS, GOLDEN_DIR, loadCases, resolveExpected, prSubset, selectCases, validate, fromGolden };
+module.exports = { GROUPS, GOLDEN_DIR, dollars, loadCases, resolveExpected, prSubset, selectCases, validate, fromGolden };

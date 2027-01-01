@@ -22,7 +22,9 @@
 //
 // Needs the advisor's AI keys in the environment (dev keys, never production:
 // CLAUDE.md) and, for the judge, ANTHROPIC_EVAL_API_KEY or ANTHROPIC_API_KEY.
-// Every case uses an invented person. No database is read.
+// Every case uses an invented person and no member's data is read. Run it
+// without DATABASE_URL, so the advisor's library lookup and the usage totals
+// stay out of a real database.
 
 const fs = require('fs');
 const os = require('os');
@@ -44,10 +46,27 @@ const LIKELY_ANSWER_USD = 0.012;
 
 const expandHome = (p) => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
 
-/** Answers and marks never go in the repo. Throws when `target` is inside it. */
+// The real path of `target`, following links in whatever part of it exists yet.
+function realTarget(target) {
+  let existing = path.resolve(expandHome(target));
+  const rest = [];
+  while (!fs.existsSync(existing) && path.dirname(existing) !== existing) {
+    rest.unshift(path.basename(existing));
+    existing = path.dirname(existing);
+  }
+  return path.join(fs.realpathSync(existing), ...rest);
+}
+
+/**
+ * Answers and marks never go in the repo. Throws when `target` is inside it,
+ * reached through a link or spelled in another letter case (a Mac's disk
+ * ignores case). Returns the path to write to.
+ */
 function assertOutsideRepo(target) {
-  const full = path.resolve(expandHome(target));
-  if (full === REPO_ROOT || full.startsWith(REPO_ROOT + path.sep)) {
+  const full = realTarget(target);
+  const fold = (p) => p.toLowerCase();
+  const root = fold(fs.realpathSync(REPO_ROOT));
+  if (fold(full) === root || fold(full).startsWith(root + path.sep)) {
     throw new Error('eval harness: write results outside the repo, for example --out ~/hellomaal-evals');
   }
   return full;
@@ -117,6 +136,15 @@ async function runCase(c, deps) {
   return { id: resolved.id, group: resolved.group, run, code, judge };
 }
 
+/**
+ * The rows of an earlier, stopped run that need not be asked again. A case that
+ * got no answer, or that the judge could not mark, is asked again, so a run can
+ * never finish part-marked just because it was carried on.
+ */
+function finishedRows(earlier, wanted, judgeWanted) {
+  return earlier.filter((r) => wanted.has(r.id) && r.code.answered && !(judgeWanted && (!r.judge || r.judge.error)));
+}
+
 const readRows = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)) : []);
 
 async function main(argv = process.argv.slice(2)) {
@@ -143,9 +171,13 @@ async function main(argv = process.argv.slice(2)) {
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, options.label + '.jsonl');
   const wanted = new Set(cases.map((c) => c.id));
-  const rows = readRows(file).filter((r) => wanted.has(r.id));
+  const earlier = readRows(file);
+  const rows = finishedRows(earlier, wanted, options.judge);
   const done = new Set(rows.map((r) => r.id));
-  if (done.size) console.log(`\nCarrying on: ${done.size} of ${cases.length} cases are already in ${file}`);
+  if (earlier.length) {
+    fs.writeFileSync(file, rows.map((r) => JSON.stringify(r) + '\n').join(''));
+    console.log(`\nCarrying on: ${done.size} of ${cases.length} cases are already done in ${file}`);
+  }
   const judgeUsage = [];
   const deps = { chatRich: advisor.chatRich, gateway: options.judge ? gateway : null, reference: options.reference, today, onJudgeUsage: (u) => judgeUsage.push(u) };
   await pool(cases.filter((c) => !done.has(c.id)), options.concurrency, async (c) => {
@@ -175,4 +207,4 @@ if (require.main === module) {
   main().then((code) => { process.exitCode = code; }).catch((e) => { console.error((e && e.message) || e); process.exitCode = 1; });
 }
 
-module.exports = { assertOutsideRepo, parseArgs, planText, pool, runCase, readRows, main, LIKELY_ANSWER_USD };
+module.exports = { assertOutsideRepo, parseArgs, planText, pool, runCase, readRows, finishedRows, main, LIKELY_ANSWER_USD };

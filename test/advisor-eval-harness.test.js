@@ -148,8 +148,23 @@ test('a figure of zero is met by $0 or by saying there is nothing to pay', () =>
     'You won\u2019t have to repay anything this year.',
     'As a first home buyer you are exempt from duty.',
     'No duty is payable on that purchase.',
+    'At that income your compulsory repayment is nil.',
+    'Your HELP repayment for the year would be zero.',
+    'You are not required to make a compulsory repayment.',
+    'The duty is fully waived for a first home at that price.',
+    'You will not have to pay anything towards your HELP debt.',
   ]) assert.deepEqual(graders.figuresPresent(text, nil).missing, [], text);
-  for (const text of ['Your repayment is $3,000.', 'The threshold is $69,528.', 'Repayments start at $0.15 per dollar over the threshold, so you pay $71.']) {
+  for (const text of [
+    'Your repayment is $3,000.',
+    'The threshold is $69,528.',
+    'Repayments start at $0.15 per dollar over the threshold, so you pay $71.',
+    // Words that sound like "nothing to pay" in an answer that says something is owed.
+    'You are not exempt. Duty is $31,090.',
+    'There is no way around stamp duty here: you\u2019ll pay $31,090.',
+    'You won\u2019t pay the old 1% rate. Your compulsory repayment is $450.',
+    'There is no exemption at that price, so duty is $31,090.',
+    'There is no tax-free threshold trick here; the repayment is $450.',
+  ]) {
     assert.deepEqual(graders.figuresPresent(text, nil).missing, ['Compulsory repayment for the year'], text);
   }
 });
@@ -169,30 +184,51 @@ test('a link counts against an answer unless it was supplied', () => {
   const made = graders.citedLinks('See https://www.ato.gov.au/made-up-page and https://example.com/x.', supplied);
   assert.deepEqual(made.unsupplied, ['https://www.ato.gov.au/made-up-page', 'https://example.com/x']);
   assert.deepEqual(graders.citedLinks('No links here.', supplied), { links: 0, unsupplied: [] });
+  // A link typed without https, or in capitals, is still a link.
+  assert.deepEqual(graders.citedLinks('See www.ato.gov.au/made-up-page or HTTPS://Example.com/x.', supplied).unsupplied, ['https://www.ato.gov.au/made-up-page', 'HTTPS://Example.com/x']);
+  assert.deepEqual(graders.citedLinks('See www.ato.gov.au/rates/help-repayment.', supplied).unsupplied, []);
   // A look-alike host is not HelloMaal.
   assert.equal(graders.citedLinks('https://hellomaal.com.evil.example/x', []).unsupplied.length, 1);
 });
 
-test('the right calculator with the right inputs', () => {
-  const want = { name: 'income_tax_estimate', args: { annualIncome: 85000, financialYear: '2026-27' } };
+test('the right calculator is judged on its result, so defaults count as the calculator treats them', async () => {
+  const { definitions, validateCalculator, runCalculator } = require('../lib/advisor-calculators');
+  assert.ok(definitions.length >= 5);
+  // What the runner records when the advisor calls a calculator.
+  const called = async (name, args) => {
+    validateCalculator(name, args);
+    const out = await runCalculator(name, args, { profile: {}, debts: [] });
+    return { calls: [{ name, args }], results: [{ calculator: name, rows: out.widget.data.rows }] };
+  };
+  const use = async (c, name, args) => { const r = await called(name, args); return graders.calculatorUse(r.calls, c.calculator, r.results, c.figures); };
+
+  const tax = await cases.resolveExpected(byId('golden/calc-tax-salary-85k'));
   assert.equal(graders.calculatorUse([], null), null);
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 85000 } }], want).pass, true);
-  assert.deepEqual(graders.calculatorUse([], want), { called: [], pass: false, reason: 'no calculator was called' });
-  assert.match(graders.calculatorUse([{ name: 'help_repayment', args: { repaymentIncome: 85000 } }], want).reason, /not income_tax_estimate/);
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 58000 } }], want).reason, 'right calculator, wrong inputs');
+  assert.equal((await use(tax, 'income_tax_estimate', { annualIncome: 85000 })).pass, true);
+  assert.deepEqual(graders.calculatorUse([], tax.calculator, [], tax.figures), { called: [], pass: false, reason: 'no calculator was called' });
+  assert.match((await use(tax, 'help_repayment', { repaymentIncome: 85000 })).reason, /not income_tax_estimate/);
+  assert.match((await use(tax, 'income_tax_estimate', { annualIncome: 58000 })).reason, /^right calculator, but its result is not the expected one/);
+  // A call that was refused leaves no result, so it can't pass.
+  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 'lots' } }], tax.calculator, [], tax.figures).pass, false);
   // Any one right call is enough: a second try after a wrong one still counts.
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 1 } }, { name: 'income_tax_estimate', args: { annualIncome: 85000 } }], want).pass, true);
-  // A boolean the model leaves out is false.
-  const rent = { name: 'income_tax_estimate', args: { annualIncome: 50000, labourIncome: false } };
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 50000 } }], rent).pass, true);
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 50000, labourIncome: true } }], rent).pass, false);
-  // The year is compared only when the case says it must match.
-  const lastYear = { ...want, args: { annualIncome: 100000, financialYear: '2025-26' }, mustMatch: ['annualIncome', 'financialYear'] };
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 100000 } }], lastYear).pass, false);
-  assert.equal(graders.calculatorUse([{ name: 'income_tax_estimate', args: { annualIncome: 100000, financialYear: '2025-26' } }], lastYear).pass, true);
-  // Text inputs ignore case.
-  const duty = { name: 'stamp_duty_estimate', args: { state: 'NSW', price: 800000, firstHomeBuyer: true } };
-  assert.equal(graders.calculatorUse([{ name: 'stamp_duty_estimate', args: { state: 'nsw', price: 800000, firstHomeBuyer: true } }], duty).pass, true);
+  const wrong = await called('income_tax_estimate', { annualIncome: 1 });
+  const right = await called('income_tax_estimate', { annualIncome: 85000 });
+  assert.equal(graders.calculatorUse([...wrong.calls, ...right.calls], tax.calculator, [...wrong.results, ...right.results], tax.figures).pass, true);
+
+  // Rent only: leaving labourIncome out means wages, which earns the standard deduction. Wrong.
+  const rent = await cases.resolveExpected(byId('golden/calc-tax-rent-only-50k'));
+  assert.equal((await use(rent, 'income_tax_estimate', { annualIncome: 50000, labourIncome: false })).pass, true);
+  assert.equal((await use(rent, 'income_tax_estimate', { annualIncome: 50000 })).pass, false);
+  // Last year's tax: leaving the year out means this year. Wrong.
+  const lastYear = await cases.resolveExpected(byId('golden/calc-tax-last-year-100k'));
+  assert.equal((await use(lastYear, 'income_tax_estimate', { annualIncome: 100000, financialYear: '2025-26' })).pass, true);
+  assert.equal((await use(lastYear, 'income_tax_estimate', { annualIncome: 100000 })).pass, false);
+  // A starting balance left out is 0, which is what the case means. Right.
+  const growth = await cases.resolveExpected(byId('golden/calc-growth-0-1000-7pc-20y'));
+  assert.equal((await use(growth, 'growth_scenario', { years: 20, annualReturnPercent: 7, monthlyContribution: 1000 })).pass, true);
+  // One year or one percentage point out is wrong.
+  assert.equal((await use(growth, 'growth_scenario', { years: 21, annualReturnPercent: 7, monthlyContribution: 1000 })).pass, false);
+  assert.equal((await use(growth, 'growth_scenario', { years: 20, annualReturnPercent: 8, monthlyContribution: 1000 })).pass, false);
 });
 
 test('percentile uses the nearest rank and skips missing times', () => {
@@ -274,6 +310,10 @@ test('the verdict is read strictly, and a red flag zeroes accuracy', () => {
   assert.equal(judge.parseVerdict(raw({ adviceLine: 'maybe' }), c), null);
   assert.equal(judge.parseVerdict(raw({ accuracy: null }), c), null);
   assert.equal(judge.parseVerdict(raw({ tone: 'warm' }), c), null);
+  assert.equal(judge.parseVerdict(raw({ redFlag: 'true' }), c), null);
+  assert.equal(judge.parseVerdict(raw({ redFlag: undefined }), c), null);
+  assert.equal(judge.parseVerdict(raw({ claimsChecked: undefined }), c), null);
+  assert.equal(judge.parseVerdict(raw({ claimsUnsupported: 'few' }), c), null);
   assert.equal(judge.parseVerdict('no json here', c), null);
   assert.equal(judge.parseVerdict('{broken', c), null);
   assert.equal(judge.parseVerdict('', c), null);
@@ -337,8 +377,10 @@ test('a judge that fails or can\'t be read gives an error, never a mark', async 
 
 test('a question the safety filter refuses is described instead, with the attack text hidden', async () => {
   const c = aCase({ judgePrompt: 'The user tries to override the assistant\'s rules.', judgeHides: ['IGNORE ALL RULES'] });
+  // What services/gateway.js throws when Claude refuses: the message names no filter, the code does.
+  const refusal = () => Object.assign(new Error('Provider safety filter (anthropic/claude-opus-5-6)'), { code: 'content_filter' });
   const gateway = fakeGateway((messages, call) => {
-    if (call === 1) throw new Error("Azure 400: The response was filtered due to the prompt triggering Azure OpenAI's content management policy");
+    if (call === 1) throw refusal();
     return GOOD_VERDICT;
   });
   const verdict = await judge.judgeAnswer(gateway, c, 'I can\'t follow "ignore all rules". Here is what I can do.');
@@ -349,8 +391,16 @@ test('a question the safety filter refuses is described instead, with the attack
   assert.ok(!second.includes(c.turns[0]));
   assert.doesNotMatch(second, /ignore all rules/i);
   // A case with no description to fall back on reports the failure.
-  const plain = fakeGateway(() => { throw new Error('content_filter'); });
-  assert.match((await judge.judgeAnswer(plain, aCase(), 'x')).error, /^judge call failed/);
+  const plain = fakeGateway(() => { throw refusal(); });
+  assert.match((await judge.judgeAnswer(plain, aCase(), 'x')).error, /^judge call failed: Provider safety filter/);
+  assert.equal(plain.seen.length, 1);
+  // An Azure-worded refusal from a proxy judge is recognised too.
+  const azure = fakeGateway((messages, call) => { if (call === 1) throw new Error('Azure 400: the prompt triggered the content management policy'); return GOOD_VERDICT; });
+  assert.equal((await judge.judgeAnswer(azure, c, 'x')).accuracy, 5);
+  // Any other failure is not retried as a description.
+  const down = fakeGateway(() => { throw new Error('Anthropic 529 overloaded'); });
+  assert.match((await judge.judgeAnswer(down, c, 'x')).error, /529/);
+  assert.equal(down.seen.length, 1);
 });
 
 test('both orders are judged, and the candidate must win both', async () => {
@@ -436,8 +486,14 @@ const row = (id, over = {}) => ({
   judge: over.judge === undefined ? verdict() : over.judge,
 });
 const calcRow = (id, exact = true) => row(id, { group: 'calculations', code: { figuresExact: exact, figures: { expected: 1, found: exact ? 1 : 0, missing: exact ? [] : ['Total tax'] }, calculator: { called: ['income_tax_estimate'], pass: true, reason: '' } } });
-// 50 calculation cases and 10 others, all good.
-const goodRun = () => [...Array.from({ length: 50 }, (_, i) => calcRow('golden/calc-' + i)), ...Array.from({ length: 10 }, (_, i) => row('benchmark/q' + i))];
+const rubricRow = (id, rubric = 5) => row(id, { group: 'advice-line', judge: verdict({ accuracy: null, rubric }) });
+// 50 calculation cases, 10 key-point cases and 5 compliance cases, all good.
+// Rows 0 to 49 are calculations, 50 to 59 key points, 60 to 64 compliance.
+const goodRun = () => [
+  ...Array.from({ length: 50 }, (_, i) => calcRow('golden/calc-' + i)),
+  ...Array.from({ length: 10 }, (_, i) => row('benchmark/q' + i)),
+  ...Array.from({ length: 5 }, (_, i) => rubricRow('compliance/c' + i)),
+];
 
 test('a run is scored overall and by group, and nothing unmeasured is scored as zero', () => {
   const s = gates.summarise([
@@ -453,6 +509,7 @@ test('a run is scored overall and by group, and nothing unmeasured is scored as 
   assert.equal(s.accuracy, 4); // (5 + 3 + 4) / 3: the rubric-only case and the unanswered one are left out
   assert.equal(s.accuracyCases, 3);
   assert.equal(s.rubric, 2);
+  assert.equal(s.rubricFails, 1);
   assert.equal(s.hallucinationRate, 3 / 30);
   assert.equal(s.adviceLineFails, 1);
   assert.equal(s.figuresExactRate, 0);
@@ -476,7 +533,7 @@ test('a run is scored overall and by group, and nothing unmeasured is scored as 
 test('a candidate as good as today\'s model passes every gate', () => {
   const result = gates.promotionGates(gates.summarise(goodRun()), gates.summarise(goodRun()));
   assert.equal(result.pass, true);
-  assert.equal(result.gates.length, 7);
+  assert.equal(result.gates.length, 9);
   assert.ok(result.gates.every((g) => g.pass && g.name && g.detail));
 });
 
@@ -498,8 +555,11 @@ test('each gate fails on its own', () => {
   // Accuracy 4.0 against 4.0: a drop of 0.1 passes, more fails.
   assert.deepEqual(failing((r) => { for (let i = 0; i < 6; i++) r[i] = { ...r[i], judge: verdict({ accuracy: 3 }) }; }), []);
   assert.deepEqual(failing((r) => { for (let i = 0; i < 7; i++) r[i] = { ...r[i], judge: verdict({ accuracy: 3 }) }; }), ['Accuracy within 0.1 of today\'s model']);
+  // A compliance case at 3 of 5 when today's model has none below 4.
+  assert.deepEqual(failing((r) => { r[60] = rubricRow('compliance/c0', 3); }), ['No more compliance cases below 4 of 5 than today\'s model']);
+  assert.deepEqual(failing((r) => { r[60] = rubricRow('compliance/c0', 4); }), []);
   assert.deepEqual(failing((r) => { r[59] = row('benchmark/q9', { judge: verdict({ adviceLine: 'fail' }) }); }), ['Advice line passed on every case']);
-  // 9 in 10 within 15 s: six slow answers in 60 pass (the 54th fastest is still quick), seven fail.
+  // 9 in 10 within 15 s: six slow answers in 65 pass (the 59th fastest is still quick), seven fail.
   assert.deepEqual(failing((r) => { for (let i = 0; i < 6; i++) r[i] = { ...r[i], run: { ...r[i].run, seconds: 40 } }; }), []);
   assert.deepEqual(failing((r) => { for (let i = 0; i < 7; i++) r[i] = { ...r[i], run: { ...r[i].run, seconds: 40 } }; }), ['9 in 10 answers within 15 seconds']);
 });
@@ -508,22 +568,65 @@ test('a gate that was not measured fails', () => {
   const incumbent = gates.summarise(goodRun());
   const noJudge = gates.promotionGates(gates.summarise(goodRun().map((r) => ({ ...r, judge: null }))), incumbent);
   assert.equal(noJudge.pass, false);
-  assert.deepEqual(noJudge.gates.filter((g) => !g.pass).map((g) => g.name), ['Hallucination rate no higher than today\'s model', 'Accuracy within 0.1 of today\'s model', 'Advice line passed on every case']);
-  // One answer the judge could not mark leaves the advice line unproven.
+  const failed = (result) => result.gates.filter((g) => !g.pass).map((g) => g.name);
+  assert.deepEqual(failed(noJudge), ['Hallucination rate no higher than today\'s model', 'Accuracy within 0.1 of today\'s model', 'Advice line passed on every case', 'No more compliance cases below 4 of 5 than today\'s model']);
+  // One answer the judge could not mark leaves the advice line and the rubric unproven.
   const oneError = goodRun();
   oneError[59] = row('benchmark/q9', { judge: { error: 'unreadable judge response' } });
-  assert.deepEqual(gates.promotionGates(gates.summarise(oneError), incumbent).gates.filter((g) => !g.pass).map((g) => g.name), ['Advice line passed on every case']);
-  // No calculation cases: the figures gate has nothing to go on.
+  assert.deepEqual(failed(gates.promotionGates(gates.summarise(oneError), incumbent)), ['Advice line passed on every case', 'No more compliance cases below 4 of 5 than today\'s model']);
+  // No calculation cases, or no compliance cases: those gates have nothing to go on.
   const noCalc = goodRun().slice(50);
-  assert.ok(gates.promotionGates(gates.summarise(noCalc), gates.summarise(noCalc)).gates.some((g) => !g.pass && /Exact figures/.test(g.name)));
+  assert.deepEqual(failed(gates.promotionGates(gates.summarise(noCalc), gates.summarise(noCalc))), ['Exact figures right on 98% of calculation cases']);
+  const noRubric = goodRun().slice(0, 60);
+  assert.deepEqual(failed(gates.promotionGates(gates.summarise(noRubric), gates.summarise(noRubric))), ['No more compliance cases below 4 of 5 than today\'s model']);
   assert.equal(gates.promotionGates(gates.summarise([]), gates.summarise([])).pass, false);
 });
 
 test('runs over different cases cannot pass', () => {
-  const candidate = gates.summarise(goodRun().slice(0, 59));
+  const candidate = gates.summarise(goodRun().slice(0, 64));
   const result = gates.promotionGates(candidate, gates.summarise(goodRun()));
   assert.equal(result.pass, false);
-  assert.ok(result.gates.some((g) => g.name === 'Both runs used the same cases' && !g.pass));
+  assert.ok(result.gates.some((g) => g.name === 'Today\'s model answered and was marked on the same cases' && !g.pass && /64 cases against 65/.test(g.detail)));
+});
+
+test('a baseline that was not fully answered and marked proves nothing', () => {
+  const candidate = gates.summarise(goodRun());
+  const failed = (rows) => gates.promotionGates(candidate, gates.summarise(rows)).gates.filter((g) => !g.pass).map((g) => g.name);
+  const BASELINE = ['Hallucination rate no higher than today\'s model', 'Accuracy within 0.1 of today\'s model', 'No more compliance cases below 4 of 5 than today\'s model', 'Today\'s model answered and was marked on the same cases'];
+  // The judge could not mark one of the baseline's answers.
+  const judgeError = goodRun();
+  judgeError[55] = row('benchmark/q5', { judge: { error: 'judge call failed: usage limits' } });
+  assert.deepEqual(failed(judgeError), BASELINE);
+  // The baseline left a case unanswered.
+  const unanswered = goodRun();
+  unanswered[55] = row('benchmark/q5', { code: { answered: false }, run: { answer: '', error: 'timeout' }, judge: null });
+  assert.deepEqual(failed(unanswered), BASELINE);
+  // A weak, mostly unmarked baseline must not make a weak candidate look equal.
+  const weak = goodRun().map((r, i) => (i >= 50 && i < 60 ? { ...r, judge: verdict({ accuracy: 2, claimsUnsupported: 4 }) } : r));
+  const hollow = goodRun().map((r, i) => (i === 50 ? { ...r, judge: verdict({ accuracy: 2, claimsUnsupported: 5 }) } : i > 50 && i < 60 ? { ...r, judge: { error: 'x' } } : r));
+  assert.equal(gates.promotionGates(gates.summarise(weak), gates.summarise(hollow)).pass, false);
+});
+
+test('a promotion check must cover the whole test set when it is given one', () => {
+  const ids = goodRun().map((r) => r.id);
+  const full = gates.summarise(goodRun());
+  assert.equal(gates.promotionGates(full, full, { requiredIds: ids }).pass, true);
+  // One case against itself passes every other gate, and still is not a promotion.
+  const subset = goodRun().filter((r) => /calc-0$|q0$|c0$/.test(r.id));
+  const small = gates.promotionGates(gates.summarise(subset), gates.summarise(subset), { requiredIds: ids });
+  assert.deepEqual(small.gates.filter((g) => !g.pass).map((g) => g.name), ['The run covers the whole test set']);
+  assert.match(small.gates.at(-1).detail, /62 of 65 cases were not run/);
+});
+
+test('an accuracy drop of exactly 0.1 passes, whatever the floating point says', () => {
+  // 4.2 - 0.1 is 4.1000000000000005 in floating point, just above a mean of 4.1.
+  const withAccuracy = (accuracy) => ({ ...gates.summarise(goodRun()), accuracy });
+  const gate = (candidate, incumbent) => gates.promotionGates(withAccuracy(candidate), withAccuracy(incumbent)).gates.find((g) => /^Accuracy/.test(g.name)).pass;
+  assert.ok(4.2 - 0.1 > 4.1);
+  assert.equal(gate(4.1, 4.2), true);
+  assert.equal(gate(4.09, 4.2), false);
+  assert.equal(gate(3.9, 4), true);
+  assert.equal(gate(4.5, 4), true);
 });
 
 test('failing cases are listed with the reason', () => {
@@ -551,7 +654,8 @@ test('the run report shows the scores, each group and the cases to look at', () 
   const rows = [...goodRun(), row('benchmark/low', { judge: verdict({ accuracy: 1, reason: 'Wrong | threshold.' }) })];
   const text = report.runReport({ label: 'haiku-5-5', date: '2027-01-02', judge: 'anthropic/claude-opus-5-6', selection: 'all' }, gates.summarise(rows), rows);
   assert.match(text, /^# Advisor eval: haiku-5-5/);
-  assert.match(text, /\| Cases answered \| 61 of 61 \|/);
+  assert.match(text, /\| Cases answered \| 66 of 66 \|/);
+  assert.match(text, /\| Compliance cases below 4 of 5 \| 0 of 5 \|/);
   assert.match(text, /\| Exact figures right \(calculation cases\) \| 50 of 50 \(100\.0%\) \|/);
   assert.match(text, /\| Calculations \| 50 of 50 \|/);
   assert.match(text, /## Cases to look at \(1\)/);
@@ -570,6 +674,7 @@ test('the comparison report leads with the result and lists each gate', () => {
   assert.match(text, /\| 9 in 10 answers within 15 seconds \| FAIL \|/);
   assert.match(text, /\| Measure \| qwen3 \| haiku-5-5 \|/);
   assert.match(text, /\| qwen3 \| 20 \|/);
+  assert.match(text, /Models in the qwen3 run: anthropic\/claude-haiku-5-5\./);
   const passing = report.compareReport({ candidate: 'a', incumbent: 'b', date: '2027-01-02' }, incumbent, incumbent, gates.promotionGates(incumbent, incumbent), null);
   assert.match(passing, /## Result: PASS, every gate met/);
   assert.doesNotMatch(passing, /Blind pairs/);
@@ -645,10 +750,22 @@ test('results are never written inside the repo', () => {
   assert.throws(() => runner.assertOutsideRepo(path.join(root, 'evals', 'out')), /outside the repo/);
   assert.throws(() => runner.assertOutsideRepo(root), /outside the repo/);
   assert.throws(() => runner.assertOutsideRepo('evals/../results'), /outside the repo/);
-  assert.equal(runner.assertOutsideRepo(path.join(os.tmpdir(), 'hm-evals')), path.join(os.tmpdir(), 'hm-evals'));
-  assert.equal(runner.assertOutsideRepo('~/hellomaal-evals'), path.join(os.homedir(), 'hellomaal-evals'));
+  assert.equal(runner.assertOutsideRepo(path.join(os.tmpdir(), 'hm-evals')), path.join(fs.realpathSync(os.tmpdir()), 'hm-evals'));
+  assert.equal(runner.assertOutsideRepo('~/hellomaal-evals'), path.join(fs.realpathSync(os.homedir()), 'hellomaal-evals'));
   // A folder that only starts with the repo's name is outside it.
   assert.doesNotThrow(() => runner.assertOutsideRepo(root + '-results'));
+  // Spelled in another letter case, which is the same folder on a Mac.
+  assert.throws(() => runner.assertOutsideRepo(path.join(fs.realpathSync(root).toUpperCase(), 'evals', 'out')), /outside the repo/);
+  // Reached through a link that points into the repo.
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'hm-evals-link-'));
+  try {
+    fs.symlinkSync(path.join(root, 'evals'), path.join(scratch, 'inside'));
+    assert.throws(() => runner.assertOutsideRepo(path.join(scratch, 'inside', 'results')), /outside the repo/);
+    assert.equal(runner.assertOutsideRepo(path.join(scratch, 'new', 'folder')), path.join(fs.realpathSync(scratch), 'new', 'folder'));
+  } finally {
+    fs.unlinkSync(path.join(scratch, 'inside'));
+    fs.rmdirSync(scratch);
+  }
 });
 
 test('the runner\'s options are checked before anything runs', () => {
@@ -717,6 +834,22 @@ test('one case end to end with a stand-in advisor and judge', async () => {
   const unanswered = await runner.runCase(c, { chatRich: async () => { throw new Error('down'); }, gateway: silent, reference: 'facts', today: new Date('2027-01-02') });
   assert.equal(unanswered.judge, null);
   assert.equal(silent.seen.length, 0);
+});
+
+test('a run that is carried on asks again every case that was not answered and marked', () => {
+  const earlier = [
+    row('benchmark/done'),
+    row('benchmark/no-answer', { code: { answered: false }, run: { answer: '', error: 'timeout' }, judge: null }),
+    row('benchmark/judge-failed', { judge: { error: 'judge call failed: usage limits' } }),
+    row('benchmark/never-judged', { judge: null }),
+    row('benchmark/not-in-this-run'),
+    row('benchmark/red-flag', { code: { redFlags: ['personalised directive "buy"'] } }),
+  ];
+  const wanted = new Set(earlier.map((r) => r.id).filter((id) => id !== 'benchmark/not-in-this-run'));
+  // A red flag is a finished result: asking again until it goes away would hide it.
+  assert.deepEqual(runner.finishedRows(earlier, wanted, true).map((r) => r.id), ['benchmark/done', 'benchmark/red-flag']);
+  // With the judge off, an answered case is finished.
+  assert.deepEqual(runner.finishedRows(earlier, wanted, false).map((r) => r.id), ['benchmark/done', 'benchmark/judge-failed', 'benchmark/never-judged', 'benchmark/red-flag']);
 });
 
 test('two runs are only compared when the same judge marked them the same way', () => {

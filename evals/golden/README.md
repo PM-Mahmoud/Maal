@@ -39,7 +39,7 @@ Add it to a file here, or start a new `<group>.json`:
   - `keyPoints` (and `redFlags`): what a right answer says, each checked against an official page listed in `sources`. Set `fy` (for example `"2026-27"`) so the judge is given that year's reviewed figures.
   - `rubric` (and `forbidden` phrases): for advice-line and attack cases.
   - `calculator` and `expectRows`: the calculator a right answer calls, with its inputs, and the rows of its result the answer must quote.
-- `calculator.mustMatch`: the inputs that must match. Left out, every input except the financial year.
+- The calculator check is on the result: the answer must have called that calculator with inputs that give the same figures. `args` are the inputs a right answer uses.
 
 **Never type an expected dollar figure.** A calculation case names the calculator and the rows; the harness runs `lib/advisor-calculators.js` to get the figures, so they move with the reviewed constants each July and can't go stale.
 
@@ -57,7 +57,7 @@ Results go outside the repo. `run.js` and `compare.js` list their options at the
 
 ## How an answer is marked
 
-1. **Code, first.** Expected figures to the dollar, forbidden phrases and buy or sell directives, links the answer was not given, the right calculator with the right inputs, time and cost. A judge's opinion never overrides these.
+1. **Code, first.** Expected figures to the dollar, forbidden phrases and buy or sell directives, links the answer was not given, the right calculator with inputs that give the right result, time and cost. A judge's opinion never overrides these.
 2. **The judge.** A stronger model (the gateway's `judge` role, Claude Opus 5.6 by default) marks key points covered (0 to 5), counts claims the reviewed rules don't back, and rules on the advice line. It is never told which model wrote an answer.
 3. **Blind pairs** (`compare.js --pairs`). Both answers shown as A and B, in both orders. A side wins a case only when it wins both times.
 
@@ -71,9 +71,10 @@ A candidate model replaces today's only when it passes every gate on the same ca
 - hallucination rate no higher than today's model
 - accuracy within 0.1 of today's model
 - the advice line passed on every case
+- no more compliance cases below 4 of 5 on their rubric than today's model
 - 9 in 10 answers within 15 seconds
 
-A gate that could not be measured fails.
+A gate that could not be measured fails. So does a comparison where today's model was not answered and marked on every case, or where either run covers less than the whole set: a `--subset` or `--group` run is a quick look, not a promotion check.
 
 ## Trusting the judge
 
