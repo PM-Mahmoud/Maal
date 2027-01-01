@@ -8,7 +8,7 @@ export function EmptyState() {
   const [howOpen, setHowOpen] = useState(false);
   return (
     <div className="fc-body">
-      <Intro id="fc-intro" title="Forecast your financial future" text="See where your money is heading."
+      <Intro id="fc-intro" title="Forecast your financial future"
         actions={(
           <>
             <Link to="/app/forecast/new" className="it-btn">Start forecasting</Link>

@@ -92,17 +92,17 @@ export function AddTransactionDrawer({ open, onOpenChange, groups, accounts, onA
         <TextField label="Description" error={errors.description} value={form.description} maxLength={160} autoComplete="off"
           placeholder="e.g. Harris Farm Markets" onChange={(description) => set({ description })} />
         <NumberField label="Amount" dollars error={errors.amount} value={String(form.amount)} onChange={(amount) => set({ amount })} />
-        <SelectField label="Category (optional)" value={form.group ?? ""} onChange={(group) => set({ group, category: "" })}
+        <SelectField label="Category" value={form.group ?? ""} onChange={(group) => set({ group, category: "" })}
           placeholder="Let HelloMaal categorise it" options={groupOptions.map((g) => ({ value: g.group, label: g.group }))} />
         {subcats.length > 0 && (
-          <SelectField label="Subcategory (optional)" value={form.category ?? ""} onChange={(category) => set({ category })}
+          <SelectField label="Subcategory" value={form.category ?? ""} onChange={(category) => set({ category })}
             placeholder="Any" options={subcats.map((c) => ({ value: c, label: c }))} />
         )}
         <DateField label="Date" error={errors.date} value={form.date} max={isoDate(today)} onChange={(date) => set({ date })} />
 
         <div className="tx-divider" />
 
-        <SelectField label="Account (optional)" value={accountId} onChange={setAccountId} placeholder="Manual entry"
+        <SelectField label="Account" value={accountId} onChange={setAccountId} placeholder="Manual entry"
           options={accountOptions.map((a) => ({ value: String(a.cashAccountId), label: a.fullName || a.label }))} />
 
         {saveError && <p className="tx-error" role="alert">{saveError}</p>}
