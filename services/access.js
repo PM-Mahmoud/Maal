@@ -37,15 +37,12 @@ async function planAccess(user, now) {
   try {
     if (!trial) trial = await trialsDb.getOrStartTrial(user.id);
     const payers = user.payers !== undefined ? user.payers : await householdShares.listPayers(user.id);
-    family = membership.familyAccess(payers, process.env.PAYWALL_EXEMPT_EMAILS, now);
+    family = membership.familyAccess(payers, process.env.PAYWALL_EXEMPT_EMAILS);
   } catch (e) {
     console.error('[access] trial or household lookup failed, failing open:', safeError(e));
     return membership.accessFor(user.plan, { ends_at: new Date(Date.now() + membership.DAY_MS) }, now);
   }
-  const own = membership.accessFor(user.plan, trial, now);
-  // A paying household beats the member's own trial; a household still on its
-  // trial only helps once their own has ended.
-  return family && (family.paid || own.paywalled) ? family : own;
+  return family || membership.accessFor(user.plan, trial, now);
 }
 
 /** Whose monthly AI allowance a use comes from: the payer's for an invited member. */

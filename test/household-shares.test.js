@@ -5,7 +5,7 @@ const { test } = require('node:test');
 const { householdWealth, normalizeShare, isShareable } = require('../lib/household-shares');
 const { familyAccess } = require('../lib/membership');
 
-const share = (id, user_id, account_table, account, same_as = null) => ({ id, user_id, name: `P${user_id}`, account_table, same_as, account: { source: 'manual', ...account } });
+const share = (id, user_id, account_table, account, same_as_account = null) => ({ id, account_id: id, user_id, name: `P${user_id}`, account_table, same_as_account, account: { source: 'manual', ...account } });
 
 test('the total adds live accounts once, with mortgages and debts taken off', () => {
   const r = householdWealth([
@@ -38,6 +38,7 @@ test('hidden and bank-connected accounts show nowhere, even if a share is left o
   assert.deepEqual(r, { accounts: [], totals: { assets: 0, debts: 0, netWorth: 0 } });
   assert.equal(isShareable({ source: 'something_new' }), false, 'an unknown source is not shared');
   assert.equal(isShareable({ source: null }), true);
+  assert.equal(isShareable({ source: 'backfill' }), true);
 });
 
 test('other people get only the named fields', () => {
@@ -57,16 +58,12 @@ test('sharing choices are checked', () => {
 });
 
 test('the first person’s membership covers the people they invited', () => {
-  const now = new Date('2027-01-02T00:00:00Z');
-  const live = { ends_at: '2027-01-10T00:00:00Z' }, ended = { ends_at: '2026-12-01T00:00:00Z' };
-  const paid = familyAccess([{ id: '1', plan: 'member', trial: ended }], '', now);
-  assert.deepEqual([paid.plan, paid.paid, paid.paywalled, paid.coveredByFamily, paid.usageUserId], ['member', true, false, true, '1']);
-  const trial = familyAccess([{ id: '1', plan: 'free', trial: live }], '', now);
-  assert.deepEqual([trial.plan, trial.paid, trial.trial.active], ['member', false, true]);
-  assert.equal(familyAccess([{ id: '1', plan: 'free', trial: ended }], '', now), null);
-  assert.equal(familyAccess([{ id: '1', plan: 'free', trial: null }], '', now), null);
-  assert.equal(familyAccess([], '', now), null);
-  assert.equal(familyAccess(null, '', now), null);
-  assert.equal(familyAccess([{ id: '1', plan: 'free', trial: live }, { id: '2', plan: 'member' }], '', now).usageUserId, '2', 'a paying household first');
-  assert.equal(familyAccess([{ id: '3', plan: 'free', email: 'a@example.com', trial: ended }], 'a@example.com', now).paid, true);
+  const a = familyAccess([{ id: '1', plan: 'member' }], '');
+  assert.deepEqual([a.plan, a.paywalled, a.coveredByFamily, a.usageUserId], ['member', false, true, '1']);
+  assert.equal(a.paid, false, 'they can still buy their own');
+  assert.equal(familyAccess([{ id: '1', plan: 'free', trial: { ends_at: '2999-01-01T00:00:00Z' } }], ''), null, 'a free trial covers nobody else');
+  assert.equal(familyAccess([], ''), null);
+  assert.equal(familyAccess(null, ''), null);
+  assert.equal(familyAccess([{ id: '1', plan: 'free' }, { id: '2', plan: 'member' }], '').usageUserId, '2');
+  assert.equal(familyAccess([{ id: '3', plan: 'free', email: 'a@example.com' }], 'a@example.com').paywalled, false);
 });

@@ -49,7 +49,7 @@ test('people in a household see what was shared, and nothing else', { skip: !url
 
     // The first person pays, and the allowance is theirs.
     const bAccess = await covered(b);
-    assert.deepEqual([bAccess.paid, bAccess.paywalled, bAccess.coveredByFamily, String(access.usageOwner(bAccess, b))], [true, false, true, String(a)]);
+    assert.deepEqual([bAccess.plan, bAccess.paywalled, bAccess.coveredByFamily, String(access.usageOwner(bAccess, b))], ['member', false, true, String(a)]);
     assert.equal(access.usageOwner(await covered(a), a), a);
     const digest = (await usersWithDigestOptIn()).find((u) => u.id === b);
     assert.equal(require('../services/digest').hasAccess(digest), true);
@@ -81,10 +81,16 @@ test('people in a household see what was shared, and nothing else', { skip: !url
     assert.equal(await share(home, a, everyday, theirShare), 'bad_joint', 'pairs never point at each other');
     assert.equal(await share(home, a, secret, everydayShare), 'bad_joint', 'not your own account');
 
+    const extra = await cash(b, 'Extra', 300);
+    assert.equal(await share(home, b, extra, everydayShare), 'bad_joint', 'one match each, or the second would vanish');
+    assert.equal(await share(home, b, theirs, everydayShare), 'saved', 'saving the same match again is fine');
+
     // Stop sharing: the other copy counts on its own.
     assert.equal(await share(home, a, everyday, null, 'private'), 'private');
     assert.deepEqual((await seen(home, a)).accounts.map((x) => x.name), ['Everyday too']);
+    assert.equal((await shares.listOwnShares(home, b))[0].same_as, null, 'nothing says it still exists');
     await share(home, a, everyday);
+    assert.equal((await seen(home, a)).totals.netWorth, 1200, 'sharing again still counts the pair once');
 
     // The first person deletes their login: the household and the other person's things stay.
     await collaboration.leaveAllHouseholds(a);

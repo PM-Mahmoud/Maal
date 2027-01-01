@@ -18,7 +18,7 @@ async function listShared(householdId, viewerId) {
     `SELECT to_jsonb(t) AS account FROM ${table} t
       WHERE s.account_table = '${table}' AND t.id = s.account_id AND t.user_id = s.user_id`).join(' UNION ALL ');
   return (await pool.query(
-    `SELECT s.id, s.user_id, u.name, s.account_table, s.same_as, a.account
+    `SELECT s.id, s.user_id, u.name, s.account_table, s.account_id, s.same_as_account, a.account
        FROM household_members viewer
        JOIN household_account_shares s ON s.household_id = viewer.household_id
        JOIN household_members sharer
@@ -35,7 +35,12 @@ async function listShared(householdId, viewerId) {
 async function listOwnShares(householdId, userId) {
   if (!await isActiveMember(pool, householdId, userId)) return null;
   return (await pool.query(
-    'SELECT id, account_table, account_id, level, same_as FROM household_account_shares WHERE household_id = $1 AND user_id = $2',
+    `SELECT mine.id, mine.account_table, mine.account_id, mine.level, theirs.id AS same_as
+       FROM household_account_shares mine
+       LEFT JOIN household_account_shares theirs
+         ON theirs.household_id = mine.household_id AND theirs.account_table = mine.account_table
+        AND theirs.account_id = mine.same_as_account
+      WHERE mine.household_id = $1 AND mine.user_id = $2`,
     [householdId, userId]
   )).rows;
 }
@@ -76,29 +81,30 @@ async function setShare(householdId, userId, { table, accountId, level, sameAs }
       return 'private';
     }
     if (!isShareable(account)) return 'connected';
+    let sameAsAccount = null;
     if (sameAs !== null) {
-      // The other person's account of the same kind, not itself a pointer, and
-      // nobody may already point at this one: pairs never chain.
+      // The other person's account of the same kind. Pairs are one to one and
+      // never chain: it can't be matched already, and nobody may point at this one.
       const { rows } = await db.query(
-        `SELECT 1 FROM household_account_shares theirs
+        `SELECT theirs.account_id FROM household_account_shares theirs
           WHERE theirs.id = $5 AND theirs.household_id = $1 AND theirs.user_id <> $2
-            AND theirs.account_table = $3 AND theirs.same_as IS NULL
+            AND theirs.account_table = $3 AND theirs.same_as_account IS NULL
             AND NOT EXISTS (
-              SELECT 1 FROM household_account_shares mine
-                JOIN household_account_shares pointer ON pointer.same_as = mine.id
-               WHERE mine.household_id = $1 AND mine.user_id = $2
-                 AND mine.account_table = $3 AND mine.account_id = $4)`,
+              SELECT 1 FROM household_account_shares pair
+               WHERE pair.household_id = $1 AND pair.account_table = $3
+                 AND (pair.same_as_account = $4 OR (pair.same_as_account = theirs.account_id AND pair.account_id <> $4)))`,
         [householdId, userId, table, accountId, sameAs]
       );
       if (!rows.length) return 'bad_joint';
+      sameAsAccount = rows[0].account_id;
     }
     await db.query(
-      `INSERT INTO household_account_shares (household_id, user_id, account_table, account_id, level, same_as)
+      `INSERT INTO household_account_shares (household_id, user_id, account_table, account_id, level, same_as_account)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (household_id, account_table, account_id) DO UPDATE SET
-         level = EXCLUDED.level, same_as = EXCLUDED.same_as, updated_at = NOW()
+         level = EXCLUDED.level, same_as_account = EXCLUDED.same_as_account, updated_at = NOW()
          WHERE household_account_shares.user_id = EXCLUDED.user_id`,
-      [householdId, userId, table, accountId, level, sameAs]
+      [householdId, userId, table, accountId, level, sameAsAccount]
     );
     return 'saved';
   }
@@ -106,18 +112,16 @@ async function setShare(householdId, userId, { table, accountId, level, sameAs }
 
 /**
  * SQL for the people who pay for the households a member was invited into (the
- * first person in each), with what their access comes from, as JSON for
- * familyAccess() in lib/membership.js. `userId` is an SQL expression.
+ * first person in each) and their plans, as JSON for familyAccess() in
+ * lib/membership.js. `userId` is an SQL expression.
  */
 const payersSql = (userId) => `(
-  SELECT json_agg(json_build_object('id', payer.user_id, 'email', p.email, 'plan', p.plan, 'trial',
-           CASE WHEN pt.ends_at IS NOT NULL THEN json_build_object('ends_at', pt.ends_at) END)
+  SELECT json_agg(json_build_object('id', payer.user_id, 'email', p.email, 'plan', p.plan)
            ORDER BY me.joined_at, me.household_id)
     FROM household_members me
     JOIN household_members payer
       ON payer.household_id = me.household_id AND payer.role = 'owner' AND payer.status = 'active'
     JOIN users p ON p.id = payer.user_id
-    LEFT JOIN user_trials pt ON pt.user_id = payer.user_id
    WHERE me.user_id = ${userId} AND me.role = 'member' AND me.status = 'active')`;
 
 async function listPayers(userId) {

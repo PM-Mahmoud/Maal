@@ -73,7 +73,8 @@ async function addMemberHandler(req, res) {
   try {
     const invite = normalizeHouseholdInvite(bodyData(req));
     // The person who invites is the one who pays, so their access has to be live.
-    if ((await access.forUser(await findUserById(actorId))).paywalled) {
+    const own = await access.forUser(await findUserById(actorId));
+    if (own.paywalled || own.coveredByFamily) {
       return res.status(402).json({ error: 'Join HelloMaal in Settings › Membership to invite someone.', code: 'membership_needed' });
     }
     const row = await collaborationDb.inviteMember(

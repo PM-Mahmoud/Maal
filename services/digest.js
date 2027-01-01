@@ -24,7 +24,7 @@ const { sydneyDate } = require('../lib/market-brief');
 function hasAccess(user, now) {
   if (!user.trial_ends_at || membership.isPaywallExempt(user.email, process.env.PAYWALL_EXEMPT_EMAILS)) return true;
   return !membership.accessFor(user.plan, { ends_at: user.trial_ends_at }, now).paywalled
-    || membership.familyAccess(user.payers, process.env.PAYWALL_EXEMPT_EMAILS, now) !== null;
+    || membership.familyAccess(user.payers, process.env.PAYWALL_EXEMPT_EMAILS) !== null;
 }
 
 async function digestModelFor(userId) {

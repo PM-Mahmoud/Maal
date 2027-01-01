@@ -339,6 +339,8 @@ async function leaveAllHouseholds(userId) {
     const { rows } = await client.query(
       'SELECT household_id FROM household_members WHERE user_id = $1 ORDER BY household_id', [userId]
     );
+    // All of them before any member row, the order lockHousehold() keeps.
+    await client.query('SELECT id FROM households WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE', [rows.map((r) => r.household_id)]);
     for (const row of rows) await leave(client, row.household_id, userId);
     return rows.length;
   });

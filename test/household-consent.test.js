@@ -63,13 +63,15 @@ async function test(name, fn) {
     assert.equal(res.body.status, 'pending');
   });
 
-  await test('the person who invites pays, so an ended trial has to join first', async () => {
-    inviterAccess = { paywalled: true };
-    const res = fakeRes();
-    await collaboration.addMemberHandler(req('1', { householdId: '5' }, { email: 'partner@example.com' }), res);
+  await test('the person who invites pays, so an ended trial or someone else’s membership is not enough', async () => {
+    for (const unpaid of [{ paywalled: true }, { paywalled: false, coveredByFamily: true }]) {
+      inviterAccess = unpaid;
+      const res = fakeRes();
+      await collaboration.addMemberHandler(req('1', { householdId: '5' }, { email: 'partner@example.com' }), res);
+      assert.equal(res.statusCode, 402);
+      assert.equal(res.body.code, 'membership_needed');
+    }
     inviterAccess = { paywalled: false };
-    assert.equal(res.statusCode, 402);
-    assert.equal(res.body.code, 'membership_needed');
     assert.equal(calls.length, 0);
   });
 
