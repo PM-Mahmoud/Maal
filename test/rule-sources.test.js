@@ -254,6 +254,13 @@ test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', (
     ["Company I work for went into liquidation, does FEG cover super?", 'fair-entitlements-guarantee'],
     ['My two grandkids live with me full time, what help can I get?', 'family-assistance-guide/2/8/2/10'],
     ["My gift card is two years old and the shop won't take it", 'gift-cards-and-discount-vouchers'],
+    ["I'm not working at the moment. Can my toddler still go to day care with the subsidy?", 'child-care-subsidy-changes'],
+    ['I lost my job. Do we keep our childcare?', 'child-care-subsidy-changes'],
+    ['How many hours of Child Care Subsidy do we get?', 'child-care-subsidy-changes'],
+    ["Can I get CCS if I don't work?", 'child-care-subsidy-changes'],
+    ["I've been made redundant, do we lose our childcare?", 'child-care-subsidy-changes'],
+    ["My partner isn't working, can we get childcare?", 'child-care-subsidy-changes'],
+    ['What is the three day guarantee?', 'child-care-subsidy-changes'],
     ['We are underinsured. What happens if we make a small claim?', 'ica1984220/s44'],
   ];
   for (const [q, page] of expected) {
@@ -267,7 +274,7 @@ test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', (
     'How do I apply for a scholarship?', 'How do I nominate a beneficiary for my existing super?', 'Can I split super with my ex-wife in the divorce?',
     'How is child support worked out?', 'How much Family Tax Benefit will I get?', "I haven't given my bank my TFN. What happens to my interest?", 'How much HECS will I repay on $80,000?',
     'How much deposit do I need for a house in Sydney?', 'Should I renovate or save for a deposit in Sydney?', 'Can my sister witness my will in NSW?', 'Can I write a will online?',
-    'Can I give my grandson $20,000 without affecting my pension?', 'Should I open a savings account for my granddaughter?', 'How much does a dental crown cost?', 'How much is childcare for my son?',
+    'Can I give my grandson $20,000 without affecting my pension?', 'Should I open a savings account for my granddaughter?', 'How much does a dental crown cost?', 'How much is childcare for my son?', 'Is childcare tax deductible?', 'Is childcare subsidy taxable?', 'How much child care subsidy did I get last month?', 'How much did I spend on day care last month?',
     'My kid is filling in a tax form. Is it free?', 'How much did I spend on gift cards last month?', "My boss hasn't paid my super. What can I do?", 'My shares collapsed. Should I move my super to cash?',
     'The company I own shares in went into liquidation. Can I claim the loss?', 'I called in sick. Do I get paid leave?', 'How much is JobSeeker?', 'How do I insure my house?', 'What does home insurance cost?']) {
     assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
