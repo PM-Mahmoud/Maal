@@ -18,6 +18,7 @@ import { AreaChart } from "./AreaChart";
 import { AccountFilter } from "./AccountFilter";
 import { AskItem } from "./HomeCard";
 import { aud, signedWhole } from "./format";
+import { isoDay } from "../../../../../shared/spending-overview.mjs";
 import {
   setAccountFilter, setGraphHidden, setIncludeInvestments, setStartDate, setWhose,
   useAccountFilter, useGraphHidden, useIncludeInvestments, usePrivacy, useStartDate,
@@ -311,7 +312,7 @@ function StartDateForm({ current, earliest, onApply, onClear }: {
   onApply: (date: string) => void;
   onClear: () => void;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = isoDay(new Date());
   const [value, setValue] = useState(current ?? earliest?.slice(0, 10) ?? today);
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (value) onApply(value); }} className="hp-stack hp-gap14">
