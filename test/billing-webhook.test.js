@@ -450,19 +450,19 @@ async function test(name, fn) {
     const as = makeApp({ userId: 84, email: 'covered@example.test' });
     const access = require('../services/access');
     const apple = require('../services/app-store').appStore();
-    const { forUser } = access; const { offerFor } = apple;
+    const { isCovered } = access; const { offerFor } = apple;
     const taken = [];
     apple.offerFor = (userId, email, paid) => { taken.push(paid); return offerFor(userId, email, paid); };
     for (const covered of [true, false]) {
-      access.forUser = async () => ({ coveredByFamily: covered });
+      access.isCovered = async () => covered;
       const m = (await request(as, 'GET', '/billing/membership')).json;
       assert.deepStrictEqual([m.paid, m.coveredByFamily], [false, covered]);
     }
-    access.forUser = async () => ({ coveredByFamily: true });
+    access.isCovered = async () => true;
     const opened = checkoutCreates.length;
     assert.match((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, /billing=already/);
     assert.strictEqual(checkoutCreates.length, opened);
-    access.forUser = forUser; apple.offerFor = offerFor;
+    access.isCovered = isCovered; apple.offerFor = offerFor;
     assert.deepStrictEqual(taken, [true, false]);
   });
 
