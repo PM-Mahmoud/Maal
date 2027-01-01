@@ -254,12 +254,10 @@ async function acceptHouseholdInvite(inviteId, userId) {
     const address = await ownAddress(client, userId);
     // Lock before changing the invite, in the same order as leaving does.
     const waiting = (await client.query(
-      `SELECT i.household_id, owner.user_id AS owner_id FROM household_invites i
-         JOIN household_members owner ON owner.household_id = i.household_id AND owner.role = 'owner' AND owner.status = 'active'
-        WHERE i.id = $1 AND i.status = 'pending' AND i.invitee_email = $2`,
+      "SELECT household_id, invited_by FROM household_invites WHERE id = $1 AND status = 'pending' AND invitee_email = $2",
       [inviteId, address]
     )).rows[0];
-    if (waiting) await lockPeople(client, userId, waiting.owner_id);
+    if (waiting) await lockPeople(client, userId, waiting.invited_by);
     const ownerId = waiting ? await lockHousehold(client, waiting.household_id) : null;
     const invite = ownerId && (await client.query(
       `UPDATE household_invites

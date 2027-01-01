@@ -149,7 +149,7 @@ function Sharing({ household, accounts, wealth, reload }: {
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
       <Card label={`${name} can see`} labelId="fm-mine">
-        <p className="st-lede">The name, bank and balance of what you turn on, and a home’s mortgage. Never your transactions.</p>
+        <p className="st-lede">Name, bank, balance and any mortgage. Never your transactions.</p>
         {accounts.length === 0 && <p className="st-note">Add an account and it shows here. <Link to="/app/accounts/connect" className="fm-link">Add account</Link></p>}
         <ul className="fm-list">
           {accounts.map((a) => {
