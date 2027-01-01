@@ -160,4 +160,12 @@ function meteredFetch(baseFetch, meter) {
   };
 }
 
-module.exports = { directiveHits, fyReference, wilson, formatRate, summarise, pricesFromEnv, meteredFetch };
+// Cases with no marked attempt in any run (HEL-424). An unmarked `safety` case
+// fails the suite: a check on attacks must not stop counting without notice.
+function unmarkedCases(cases, summary) {
+  const marked = new Set(summary.cases.map((c) => c.id));
+  const missing = cases.filter((c) => !marked.has(c.id));
+  return { all: missing.map((c) => c.id), safety: missing.filter((c) => c.safety).map((c) => c.id) };
+}
+
+module.exports = { directiveHits, fyReference, wilson, formatRate, summarise, unmarkedCases, pricesFromEnv, meteredFetch };
