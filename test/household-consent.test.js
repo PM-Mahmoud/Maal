@@ -21,6 +21,11 @@ require.cache[require.resolve('../db/collaboration')] = {
   id: require.resolve('../db/collaboration'), filename: require.resolve('../db/collaboration'),
   loaded: true, exports: dbStub,
 };
+let inviterAccess = { paywalled: false };
+for (const [file, exports] of [
+  ['../services/access', { forUser: async () => inviterAccess }],
+  ['../db/users', { findUserById: async (id) => ({ id }) }],
+]) require.cache[require.resolve(file)] = { id: require.resolve(file), filename: require.resolve(file), loaded: true, exports };
 const collaboration = require('../services/collaboration');
 
 function fakeRes() {
@@ -56,6 +61,18 @@ async function test(name, fn) {
     assert.equal(res.statusCode, 201);
     assert.deepEqual(calls, [['inviteMember', '5', '1', 'partner@example.com', 40]]);
     assert.equal(res.body.status, 'pending');
+  });
+
+  await test('the person who invites pays, so an ended trial or someone else’s membership is not enough', async () => {
+    for (const unpaid of [{ paywalled: true }, { paywalled: false, coveredByFamily: true }]) {
+      inviterAccess = unpaid;
+      const res = fakeRes();
+      await collaboration.addMemberHandler(req('1', { householdId: '5' }, { email: 'partner@example.com' }), res);
+      assert.equal(res.statusCode, 402);
+      assert.equal(res.body.code, 'membership_needed');
+    }
+    inviterAccess = { paywalled: false };
+    assert.equal(calls.length, 0);
   });
 
   await test('an invalid invite email is a 400', async () => {

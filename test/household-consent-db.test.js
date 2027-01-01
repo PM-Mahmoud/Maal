@@ -58,6 +58,7 @@ async function main() {
 
     await require('../migrations/1764600610000_household_member_consent').up(admin);
     await require('../migrations/1764600610000_household_member_consent').up(admin); // idempotent
+    await require('../migrations/1768200000000_household_account_shares').up(admin);
 
     const owner = (await admin.query("INSERT INTO users(email,name) VALUES('owner@example.com','Owner Person') RETURNING id")).rows[0].id;
     const victim = (await admin.query("INSERT INTO users(email,name) VALUES('victim@example.com','Victim Person') RETURNING id")).rows[0].id;
@@ -173,13 +174,23 @@ async function main() {
     assert.equal(await collaboration.getHousehold(household.id, victim), null);
     assertAbsent(await collaboration.getHouseholdCanonicalSnapshot(household.id, owner), victimSecrets,
       'snapshot still shows a departed member');
-    assert.equal(await collaboration.leaveHousehold(household.id, owner), null, 'the owner cannot leave');
 
     // 9. The owner can withdraw a pending invite; nobody else can.
     const third = await collaboration.inviteMember(household.id, owner, 'invitee@example.com');
     assert.equal(await collaboration.revokeHouseholdInvite(household.id, victim, third.id), null);
     assert.ok(await collaboration.revokeHouseholdInvite(household.id, owner, third.id));
     assert.equal(await collaboration.acceptHouseholdInvite(third.id, invitee), null, 'revoked invites cannot be accepted');
+
+    // 10. The owner can leave too. The next person takes over, and the last one out ends it.
+    const waiting = await collaboration.inviteMember(household.id, owner, 'victim@example.com');
+    assert.ok(await collaboration.acceptHouseholdInvite(waiting.id, victim));
+    assert.ok(await collaboration.leaveHousehold(household.id, owner), 'the owner can leave');
+    assert.equal(await collaboration.getHousehold(household.id, owner), null);
+    const handedOn = await collaboration.getHousehold(household.id, victim);
+    assert.equal(handedOn.role, 'owner');
+    assert.equal(handedOn.created_by, victim, 'the household no longer hangs on the login that left');
+    assert.ok(await collaboration.leaveHousehold(household.id, victim));
+    assert.equal((await admin.query('SELECT 1 FROM households WHERE id = $1', [household.id])).rows.length, 0);
 
     console.log('✓ Household consent PostgreSQL contract: invite, accept, decline, leave and no data without consent');
   } finally {

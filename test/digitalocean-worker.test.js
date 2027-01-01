@@ -33,6 +33,14 @@ test("replaces a visitor's own X-Maal-Client-IP with the address Cloudflare saw"
   assert.equal(unknown.req.headers.get('X-Maal-Client-IP'), '');
 });
 
+test("sends the Access token under our own name, and never a visitor's own", async () => {
+  const forged = { 'X-Maal-Access-Jwt': 'forged' };
+  const signedIn = await send(new Request('https://admin.hellomaal.com/admin', { headers: { ...forged, 'Cf-Access-Jwt-Assertion': 'from-access' } }));
+  assert.equal(signedIn.req.headers.get('X-Maal-Access-Jwt'), 'from-access');
+  const signedOut = await send(new Request('https://app.hellomaal.com/', { headers: forged }));
+  assert.equal(signedOut.req.headers.get('X-Maal-Access-Jwt'), null);
+});
+
 // Behind the Worker the app's Host is DigitalOcean's own, so the sign-in check
 // must compare a browser's Origin with the verified visitor hostname.
 test('sign-in works through the Worker in a browser that sends no Sec-Fetch-Site', async () => {

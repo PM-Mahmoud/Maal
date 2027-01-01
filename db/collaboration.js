@@ -9,6 +9,7 @@ const {
   normalizeOwnershipAllocations,
   READ_SCOPES,
 } = require('../lib/collaboration');
+const { PEOPLE_LIMIT } = require('../lib/household-shares');
 const { summarizeCanonicalSnapshot, summarizeCanonicalAllocation, valuationFreshness } = require('../lib/canonical-wealth');
 
 // Household membership is invite-and-accept (HEL-184). A household_members
@@ -16,6 +17,10 @@ const { summarizeCanonicalSnapshot, summarizeCanonicalAllocation, valuationFresh
 // active by accepting an invite sent to their own email address. Every read
 // below checks status = 'active' for the viewer and for each member whose
 // data or details it returns.
+//
+// The 'owner' is the first person: they pay and they invite (Mahmoud, 2 Jan
+// 2027). Otherwise the adults are equal, and anyone can leave. When the owner
+// leaves or deletes their login, the person who joined next takes over.
 
 async function createHousehold(userId, name) {
   const client = await pool.connect();
@@ -80,6 +85,37 @@ async function getHousehold(householdId, userId) {
   return { ...household, members, invites };
 }
 
+function householdFull() {
+  const message = PEOPLE_LIMIT === 2 ? 'You can share with one person for now.' : `A household can have up to ${PEOPLE_LIMIT} people.`;
+  return Object.assign(new Error(message), { statusCode: 409 });
+}
+
+// Holds the household and everything its owner pays for until the transaction
+// ends, so two people accepting at once can't both take the last place.
+// Returns the owner's id, or null when there is no such household.
+async function lockHousehold(client, householdId) {
+  await client.query('SELECT id FROM households WHERE id = $1 FOR UPDATE', [householdId]);
+  const owner = (await client.query(
+    "SELECT user_id FROM household_members WHERE household_id = $1 AND role = 'owner' AND status = 'active'", [householdId]
+  )).rows[0];
+  if (!owner) return null;
+  await client.query(
+    "SELECT household_id FROM household_members WHERE user_id = $1 AND role = 'owner' ORDER BY household_id FOR UPDATE", [owner.user_id]
+  );
+  return owner.user_id;
+}
+
+// People one membership covers: the owner and everyone in their households.
+async function peopleCovered(client, ownerId) {
+  return Number((await client.query(
+    `SELECT COUNT(DISTINCT member.user_id) AS people
+       FROM household_members mine
+       JOIN household_members member ON member.household_id = mine.household_id AND member.status = 'active'
+      WHERE mine.user_id = $1 AND mine.role = 'owner' AND mine.status = 'active'`,
+    [ownerId]
+  )).rows[0].people);
+}
+
 const INVITE_COLUMNS = 'id,household_id,invitee_email,ownership,status,created_at';
 
 async function inviteMember(householdId, actorId, email, ownership = 100) {
@@ -89,6 +125,17 @@ async function inviteMember(householdId, actorId, email, ownership = 100) {
   if (actor && normalizeEmail(actor.email) === inviteeEmail) {
     throw new Error('Invalid invite: you cannot invite yourself.');
   }
+  // Refuse early when no place is left, counting invites still waiting.
+  const places = (await pool.query(
+    `SELECT COUNT(DISTINCT member.user_id)
+            + (SELECT COUNT(DISTINCT i.invitee_email) FROM household_invites i
+                WHERE i.invited_by = $1 AND i.status = 'pending' AND i.invitee_email <> $2) AS taken
+       FROM household_members mine
+       JOIN household_members member ON member.household_id = mine.household_id AND member.status = 'active'
+      WHERE mine.user_id = $1 AND mine.role = 'owner' AND mine.status = 'active'`,
+    [actorId, inviteeEmail]
+  )).rows[0];
+  if (Number(places?.taken) >= PEOPLE_LIMIT) throw householdFull();
   return (await pool.query(
     `INSERT INTO household_invites(household_id,invitee_email,invited_by,ownership)
      SELECT $1, $3, $2, $4
@@ -122,7 +169,15 @@ async function acceptHouseholdInvite(inviteId, userId) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const invite = (await client.query(
+    // Lock before changing the invite, in the same order as leaving does.
+    const waiting = (await client.query(
+      `SELECT household_id FROM household_invites
+        WHERE id = $1 AND status = 'pending'
+          AND invitee_email = (SELECT LOWER(email) FROM users WHERE id = $2)`,
+      [inviteId, userId]
+    )).rows[0];
+    const ownerId = waiting ? await lockHousehold(client, waiting.household_id) : null;
+    const invite = ownerId && (await client.query(
       `UPDATE household_invites
           SET status = 'accepted', invitee_user_id = $2, responded_at = NOW()
         WHERE id = $1 AND status = 'pending'
@@ -141,6 +196,7 @@ async function acceptHouseholdInvite(inviteId, userId) {
        RETURNING household_id,user_id,role,ownership,status,joined_at`,
       [invite.household_id, userId, invite.ownership]
     )).rows[0];
+    if (await peopleCovered(client, ownerId) > PEOPLE_LIMIT) throw householdFull();
     await client.query('COMMIT');
     return member;
   } catch (error) {
@@ -196,38 +252,28 @@ async function updateMemberOwnership(householdId, actorId, userId, ownership) {
   )).rows[0] || null;
 }
 
-// Deletes a non-owner membership and withdraws the household allocations of
-// that member's own subjects. Allocations naming the member as a co-owner are
-// removed by the ownership_household_member_fk cascade.
-async function deleteMembership(householdId, userId, ownerId) {
+// Ends one membership. What they shared goes with it (household_account_shares
+// and ownership_interests cascade), and so do the allocations of their own
+// subjects, closed here. What they added stays theirs.
+async function endMembership(client, householdId, userId) {
+  await client.query(
+    'DELETE FROM household_members WHERE household_id = $1 AND user_id = $2', [householdId, userId]
+  );
+  await client.query(
+    `UPDATE ownership_interests
+        SET effective_to = NOW(), updated_at = NOW()
+      WHERE household_id = $1 AND user_id = $2 AND effective_to IS NULL`,
+    [householdId, userId]
+  );
+}
+
+async function inTransaction(work) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const removed = (await client.query(
-      `DELETE FROM household_members member
-        WHERE member.household_id = $1
-          AND member.user_id = $2
-          AND member.role = 'member'
-          AND ($3::bigint IS NULL OR EXISTS (
-            SELECT 1 FROM household_members owner
-             WHERE owner.household_id = $1 AND owner.user_id = $3
-               AND owner.role = 'owner' AND owner.status = 'active'
-          ))
-        RETURNING member.household_id, member.user_id`,
-      [householdId, userId, ownerId]
-    )).rows[0];
-    if (!removed) {
-      await client.query('ROLLBACK');
-      return null;
-    }
-    await client.query(
-      `UPDATE ownership_interests
-          SET effective_to = NOW(), updated_at = NOW()
-        WHERE household_id = $1 AND user_id = $2 AND effective_to IS NULL`,
-      [householdId, userId]
-    );
+    const result = await work(client);
     await client.query('COMMIT');
-    return removed;
+    return result;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
@@ -236,14 +282,72 @@ async function deleteMembership(householdId, userId, ownerId) {
   }
 }
 
+const MEMBERSHIP_ROW = 'SELECT household_id, user_id, role FROM household_members WHERE household_id = $1 AND user_id = $2';
+
+/** The owner removes someone else. */
 async function removeMember(householdId, actorId, userId) {
-  return deleteMembership(householdId, userId, actorId);
+  return inTransaction(async (client) => {
+    if (!(await client.query(MEMBERSHIP_ROW, [householdId, actorId])).rows.length) return null;
+    const ownerId = await lockHousehold(client, householdId);
+    if (!ownerId || String(ownerId) !== String(actorId) || String(userId) === String(actorId)) return null;
+    const member = (await client.query(MEMBERSHIP_ROW, [householdId, userId])).rows[0];
+    if (!member) return null;
+    await endMembership(client, householdId, userId);
+    return member;
+  });
 }
 
+async function leave(client, householdId, userId) {
+  if (!(await client.query(MEMBERSHIP_ROW, [householdId, userId])).rows.length) return null;
+  const ownerId = await lockHousehold(client, householdId);
+  // Read again: it may have changed while waiting for the lock.
+  const member = (await client.query(MEMBERSHIP_ROW, [householdId, userId])).rows[0];
+  if (!member) return null;
+  if (String(ownerId) === String(userId)) {
+    const next = (await client.query(
+      `SELECT user_id FROM household_members
+        WHERE household_id = $1 AND user_id <> $2 AND status = 'active'
+        ORDER BY joined_at, user_id LIMIT 1`, [householdId, userId]
+    )).rows[0];
+    if (!next) {
+      await client.query('DELETE FROM households WHERE id = $1', [householdId]);
+      return member;
+    }
+    // households.created_by cascades, so it has to move before a login is deleted.
+    await client.query('UPDATE households SET created_by = $2 WHERE id = $1', [householdId, next.user_id]);
+    await client.query(
+      "UPDATE household_members SET role = 'owner' WHERE household_id = $1 AND user_id = $2", [householdId, next.user_id]
+    );
+    // Invites they sent offered their membership.
+    await client.query(
+      `UPDATE household_invites SET status = 'revoked', responded_at = NOW()
+        WHERE household_id = $1 AND status = 'pending'`, [householdId]
+    );
+  }
+  await endMembership(client, householdId, userId);
+  return member;
+}
+
+/** Anyone can leave, at once and without approval. */
 async function leaveHousehold(householdId, userId) {
-  return deleteMembership(householdId, userId, null);
+  return inTransaction((client) => leave(client, householdId, userId));
 }
 
+/** Before a login is deleted: leave every household, so nobody else loses theirs. */
+async function leaveAllHouseholds(userId) {
+  return inTransaction(async (client) => {
+    const { rows } = await client.query(
+      'SELECT household_id FROM household_members WHERE user_id = $1 ORDER BY household_id', [userId]
+    );
+    // All of them before any member row, the order lockHousehold() keeps.
+    await client.query('SELECT id FROM households WHERE id = ANY($1::bigint[]) ORDER BY id FOR UPDATE', [rows.map((r) => r.household_id)]);
+    for (const row of rows) await leave(client, row.household_id, userId);
+    return rows.length;
+  });
+}
+
+// The older allocation records (valuations, holdings). Accounts people type or
+// connect are not in them: the household total is db/household-shares.js.
 // A member's subjects are only ever allocated by that member: the actor must
 // be the subject's owner and an active member, and every allocation must name
 // an active member. Nobody can place another user's assets in a household.
@@ -571,6 +675,7 @@ module.exports = {
   updateMemberOwnership,
   removeMember,
   leaveHousehold,
+  leaveAllHouseholds,
   replaceHouseholdOwnership,
   getHouseholdCanonicalSnapshot,
   createGrant,

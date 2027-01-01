@@ -42,14 +42,18 @@ Done on 31 December at `do-test.hellomaal.com`. What it showed:
 - A small Worker, [`infra/cloudflare/digitalocean-worker.mjs`](../infra/cloudflare/digitalocean-worker.mjs),
   fixes it by calling the app by its own name. It runs after the "Origin headers"
   Transform Rule, so the secret and hostname headers arrive. It also sets
-  `X-Maal-Client-IP`, so DigitalOcean has `VISITOR_IP_HEADER=X-Maal-Client-IP`.
+  `X-Maal-Client-IP`, so DigitalOcean has `VISITOR_IP_HEADER=X-Maal-Client-IP`,
+  and repeats the Cloudflare Access token as `X-Maal-Access-Jwt` for `/admin`.
 - With `ORIGIN_SECRET` set, the `*.ondigitalocean.app` address answers 403 to
   everything except `/health` and public build files its edge already holds.
 - Passed: public pages, emailed-code sign-in, the visitor's own address in the
-  security list, app pages, and Ask HelloMaal streaming.
-- Not tried yet: uploading a Vault file or opening one stored by Render,
-  finishing a Google sign-in (Google doesn't know the practice hostname), admin,
-  and a real Stripe event.
+  security list, app pages, Ask HelloMaal streaming, and Vault files stored by
+  one host and opened on the other.
+- Failed on 2 January: admin answered 404 after an Access sign-in, so its route
+  was deleted. The token is now also sent under our own header name, and the log
+  says which Access check refused a request.
+- Not tried yet: finishing a Google sign-in (Google doesn't know the practice
+  hostname) and a real Stripe event.
 
 **Limit:** Workers Free allows 100,000 requests a day, reset at midnight UTC.
 Past that every address answers error 1027, webhooks included. Move to Workers
@@ -65,8 +69,8 @@ or delete the routes while Render still runs.
 2. Deploy the Worker as `hellomaal-digitalocean`, with its `workers.dev` address
    off. Leave DNS alone.
 3. Add the fail-closed route `admin.hellomaal.com/*` first and open admin through
-   Access. If it answers 404, the Access header didn't arrive: delete the route
-   and stop, and don't loosen the admin check. Then add `app.hellomaal.com/*`,
+   Access. If it answers 404, delete the route, read the `[admin-gate]` line in the
+   Runtime Logs for the reason (no line means the hostname or an IP limit), and don't loosen the admin check. Then add `app.hellomaal.com/*`,
    `www.hellomaal.com/*` and `hellomaal.com/*`. Traffic moves when each route is
    saved. Don't add `help.hellomaal.com`.
 4. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email

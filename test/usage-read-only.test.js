@@ -13,6 +13,7 @@ let trials;
 let statements;
 let missNextRead;
 let trialsDown;
+let payers;
 
 global.__maalPool = {
   on() {},
@@ -29,8 +30,9 @@ global.__maalPool = {
     }
     if (/FROM users u LEFT JOIN user_trials/.test(sql)) {
       const trial = trials.get(params[0]);
-      return { rows: [{ ...user, started_at: trial?.started_at ?? null, ends_at: trial?.ends_at ?? null }] };
+      return { rows: [{ ...user, payers, started_at: trial?.started_at ?? null, ends_at: trial?.ends_at ?? null }] };
     }
+    if (/^SELECT \(\s*SELECT json_agg[\s\S]*FROM household_members me/.test(sql)) return { rows: [{ payers }] };
     if (/FROM user_trials/.test(sql)) {
       const row = missNextRead ? null : trials.get(params[0]);
       missNextRead = false;
@@ -64,6 +66,7 @@ beforeEach(() => {
   statements = [];
   missNextRead = false;
   trialsDown = false;
+  payers = null;
 });
 
 async function usage() {
@@ -116,6 +119,18 @@ test('the AI and forecast checks, which pass a plain user row, only read too', a
   const acc = await access.forUser(user);
   assert.equal(acc.trial.daysLeft, 3);
   assert.deepEqual(writes(), []);
+});
+
+test('a member someone else pays for sees that membership and its shared allowance, with no write', async () => {
+  trials.set(7, trialEnding(-1));
+  payers = [{ id: 3, email: 'first@example.com', plan: 'member', trial: null }];
+  const body = await usage();
+  assert.deepEqual([body.plan, body.paywalled, body.coveredByFamily], ['member', false, true]);
+  assert.equal(access.usageOwner(await access.forUser(user), 7), 3);
+  assert.deepEqual(writes(), []);
+  payers = null;
+  assert.equal((await usage()).coveredByFamily, false);
+  assert.equal(access.usageOwner(await access.forUser(user), 7), 7);
 });
 
 test('two first requests at once share one trial', async () => {
