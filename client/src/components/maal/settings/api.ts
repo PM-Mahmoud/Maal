@@ -147,8 +147,9 @@ export const changePassword = (current: string, password: string, confirm: strin
 /** Emails a link that sets a first password (accounts that only used emailed codes). */
 export const emailPasswordLink = () => call<{ ok: true; sentTo: string }>("/api/v1/security/password/setup", "POST", {});
 export const DELETE_CONFIRMATION = "DELETE MY ACCOUNT";
-export async function deleteAccount(confirmation: string) {
-  const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation });
+/** `appStoreAcknowledged`: they were shown that Apple keeps charging until they cancel with Apple. */
+export async function deleteAccount(confirmation: string, appStoreAcknowledged = false) {
+  const result = await call<{ ok: true }>("/api/account/delete", "POST", { confirmation, appStoreAcknowledged });
   clearLocalSession();
   return result;
 }
@@ -170,7 +171,11 @@ export type MembershipSummary = {
   endedOn?: string | null;
   /** The billing they can move to at the next renewal, and one already waiting for it. */
   switchTo?: BillingInterval | null; switchingTo?: BillingInterval | null;
+  /** Who takes the payments: "apple" for a membership bought in the iPhone app. */
+  managedBy?: "stripe" | "apple" | null;
 };
+/** Apple's own page for changing or cancelling a subscription. */
+export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
 export type BillingInterval = "month" | "year";
 export const getMembership = () => call<MembershipSummary>("/billing/membership");
 export const CANCEL_REASONS: { value: string; label: string }[] = [

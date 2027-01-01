@@ -8,6 +8,7 @@
 //   GET  /api/v1/security/2fa          → { enabled, method, email (masked), hasPassword, google }
 //   POST /api/v1/security/2fa/start    → { purpose: 'enable'|'disable' } emails a code
 //   POST /api/v1/security/2fa/confirm  → { code } verifies the code, then applies the purpose
+//        (the iPhone app has no session to remember the purpose, so it sends { code, purpose })
 //   POST /api/v1/security/2fa/disable  → { password } re-auth with password, then turns 2FA off
 //   POST /api/v1/security/password/setup → emails a link to set a first password
 //
@@ -26,6 +27,9 @@ const crypto = require('crypto');
 const { sendSecurityNotice } = require('../services/security-notice');
 
 const CODE_TTL_MS = 10 * 60 * 1000;
+// The purpose saved with a code asked for in the iPhone app, so that one emailed
+// for logging in, or for the opposite change, is never enough.
+const appPurpose = (purpose) => `app_${purpose}`;
 
 function maskEmail(email) {
   const s = String(email || '');
@@ -144,9 +148,11 @@ function createAccountSecurityRouter({
       if (lock) return res.status(429).json({ error: 'Too many incorrect codes. Try again in 15 minutes.', code: 'locked' });
 
       const code = generateCode();
-      await users.setOtp(u.user.id, code, new Date(now() + CODE_TTL_MS), { purpose: 'settings' });
-      req.session.twoFactorSetup = { purpose, issuedAt: now() };
-      await new Promise((ok, err) => req.session.save ? req.session.save((e) => (e ? err(e) : ok())) : ok());
+      await users.setOtp(u.user.id, code, new Date(now() + CODE_TTL_MS), { purpose: req.appSignIn ? appPurpose(purpose) : 'settings' });
+      if (!req.appSignIn) {
+        req.session.twoFactorSetup = { purpose, issuedAt: now() };
+        await new Promise((ok, err) => req.session.save ? req.session.save((e) => (e ? err(e) : ok())) : ok());
+      }
       const mail = codeEmail(code, purpose);
       Promise.resolve(sendEmail({ to: u.user.email, ...mail }))
         .catch((e) => console.error('[account-security] code email failed:', safeError(e)));
@@ -155,7 +161,8 @@ function createAccountSecurityRouter({
   });
 
   router.post('/v1/security/2fa/confirm', limiters.authLimiter, requireAuth, async (req, res) => {
-    const setup = req.session.twoFactorSetup;
+    // The app says which change it means; the code itself only works for that one.
+    const setup = req.appSignIn ? { purpose: req.body && req.body.purpose, issuedAt: now() } : req.session.twoFactorSetup;
     if (!setup || (setup.purpose !== 'enable' && setup.purpose !== 'disable')) {
       return res.status(400).json({ error: 'Request a new code first.', code: 'no_pending' });
     }
@@ -170,7 +177,7 @@ function createAccountSecurityRouter({
       const enable = setup.purpose === 'enable';
       const outcome = await users.withSecurityAttempt(userId, async (_user, locked, tx) => {
         if (locked) return 'locked';
-        if (!(await tx.consumeOtp(code))) return 'wrong';
+        if (!(await tx.consumeOtp(code, req.appSignIn ? { purpose: appPurpose(setup.purpose) } : undefined))) return 'wrong';
         if (!(await tx.setTwoFactor(enable))) return 'credentials_changed';
         return 'success';
       });

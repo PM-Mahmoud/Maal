@@ -17,6 +17,7 @@ const express = require('express');
 
 // users: id → { plan, stripe_customer_id }
 const users = new Map();
+const applePurchases = new Map(); // user id → app_store_subscriptions rows
 const planCalls = [];
 let failNextPlanWrite = false;
 const usersStub = {
@@ -52,6 +53,9 @@ const poolStub = {
       if (u) u.stripe_customer_id = params[0];
       return { rows: [] };
     }
+    // Memberships bought in the iPhone app (test/app-store.test.js covers the rest).
+    if (/FROM app_store_subscriptions WHERE user_id = \$1/.test(sql)) return { rows: applePurchases.get(Number(params[0])) || [] };
+    if (/app_store_accounts/.test(sql)) throw new Error('No Apple id is needed while buying in the app is off');
     throw new Error('Unexpected query in test: ' + sql);
   },
 };
@@ -129,6 +133,17 @@ function cache(rel, exports) {
 }
 cache('../db/users.js', usersStub);
 cache('../db/pool.js', poolStub);
+// The locking SQL is covered by test/app-store-db.test.js against PostgreSQL.
+const appStoreDb = require('../db/app-store');
+cache('../db/app-store.js', {
+  ...appStoreDb,
+  settlePlan: async (id, { ended }) => {
+    const live = (applePurchases.get(Number(id)) || []).some((r) => !r.revoked_at && r.expires_at > new Date());
+    assert.deepStrictEqual([...ended], ['member', 'pro', 'max']);
+    await usersStub.setUserPlan(id, live ? 'member' : 'free');
+    return live ? 'active' : 'ended';
+  },
+});
 cache('../db/stripe-events.js', stripeEventsStub);
 cache('../services/referrals.js', referralsStub);
 require.cache[require.resolve('stripe')] = {
@@ -187,7 +202,7 @@ function invoice(customer, subscriptionId, { legacy = false, billing_reason = 's
 }
 
 function reset() {
-  users.clear(); subscriptions.clear(); sessions.clear();
+  users.clear(); applePurchases.clear(); subscriptions.clear(); sessions.clear();
   planCalls.length = 0; checkoutCreates.length = 0; checkoutOptions.length = 0;
   customerCreates.length = 0; productCreates.length = 0; subscriptionUpdates.length = 0;
   eventRows.clear(); eventStoreDown = false; failNextPlanWrite = false; renewalsCounted = 0;
@@ -404,6 +419,84 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 200);
     assert.strictEqual(r.json.paid, false);
     assert.strictEqual(r.json.endedOn, null);
+  });
+
+  console.log('\npaid through Apple');
+
+  const day = 86400000;
+  const appleRow = (over = {}) => [{
+    user_id: '80', original_transaction_id: '100', transaction_id: '100', environment: 'Production', product_id: 'com.hellomaal.app.membership.month',
+    price_cents: 1499, currency: 'aud', started_at: new Date(Date.now() - day), purchased_at: new Date(Date.now() - day),
+    expires_at: new Date(Date.now() + 29 * day), grace_until: null, revoked_at: null, auto_renews: true, renews_product_id: null, signed_at: new Date(), ...over,
+  }];
+  const form = { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } };
+
+  await test('an Apple member can’t buy a second membership here, or be dropped by cancelling here', async () => {
+    users.set(80, { plan: 'member', stripe_customer_id: null });
+    applePurchases.set(80, appleRow());
+    const as = makeApp({ userId: 80, email: 'apple@example.test' });
+    assert.strictEqual((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, '/app/settings/membership?billing=already');
+    assert.deepStrictEqual([checkoutCreates, customerCreates], [[], []]);
+    const cancel = await request(as, 'POST', '/billing/cancel', { body: '', ...form });
+    assert.deepStrictEqual([cancel.status, cancel.json.code], [409, 'managed_by_apple']);
+    await request(as, 'POST', '/billing/downgrade', { body: '', ...form });
+    assert.strictEqual(users.get(80).plan, 'member');
+    const m = (await request(as, 'GET', '/billing/membership')).json;
+    assert.deepStrictEqual([m.paid, m.managedBy, m.price, m.paymentMethod, m.hasBilling, m.appStore.canBuy], [true, 'apple', '$14.99', 'Apple', false, false]);
+  });
+
+  await test('while Apple retries a failed card there is no access, and no second membership to buy', async () => {
+    users.set(83, { plan: 'free', stripe_customer_id: null });
+    applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: true }));
+    const as = makeApp({ userId: 83, email: 'apple@example.test' });
+    // Selling in the app is off in these tests, so look at what the offer is told.
+    const apple = require('../services/app-store').appStore();
+    const { offerFor } = apple;
+    let taken;
+    apple.offerFor = (userId, email, paid) => { taken = paid; return offerFor(userId, email, paid); };
+    const m = (await request(as, 'GET', '/billing/membership')).json;
+    apple.offerFor = offerFor;
+    assert.deepStrictEqual([m.paid, m.managedBy, m.pastDue, taken], [false, 'apple', true, true]);
+    assert.match((await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form })).location, /billing=already/);
+    assert.deepStrictEqual(checkoutCreates, []);
+    // Apple gave up, or they cancelled: they can join here.
+    applePurchases.set(83, appleRow({ expires_at: new Date(Date.now() - 20 * day), in_billing_retry: false }));
+    assert.strictEqual((await request(as, 'GET', '/billing/membership')).json.managedBy, null);
+    await request(as, 'POST', '/billing/checkout', { body: 'plan=member', ...form });
+    assert.strictEqual(checkoutCreates.length, 1);
+  });
+
+  await test('paid on the website but not switched on yet: the app offers nothing', async () => {
+    process.env.APP_STORE_BILLING = 'on'; process.env.APP_STORE_APPLE_ID = '1234567890';
+    try {
+      users.set(84, { plan: 'free', stripe_customer_id: 'cus_84' });
+      subscriptions.set('sub_84', sub('sub_84', 'cus_84', 'active', { amount: 14990 }));
+      users.set(85, { plan: 'free', stripe_customer_id: 'cus_gone' }); // Stripe can't say
+      for (const userId of [84, 85]) {
+        const m = (await request(makeApp({ userId, email: 'x@example.test' }), 'GET', '/billing/membership')).json;
+        assert.deepStrictEqual([m.appStore.available, m.appStore.canBuy, m.appStore.accountToken], [true, false, null]);
+      }
+    } finally { delete process.env.APP_STORE_BILLING; delete process.env.APP_STORE_APPLE_ID; }
+  });
+
+  await test('a Stripe membership ending leaves an Apple one alone', async () => {
+    users.set(81, { plan: 'member', stripe_customer_id: 'cus_81' });
+    applePurchases.set(81, appleRow());
+    await sendEvent(app, { id: 'evt_81', type: 'customer.subscription.deleted', data: { object: sub('sub_81', 'cus_81', 'canceled') } });
+    assert.strictEqual(users.get(81).plan, 'member');
+    applePurchases.set(81, appleRow({ revoked_at: new Date() }));
+    await sendEvent(app, { id: 'evt_81b', type: 'customer.subscription.updated', data: { object: sub('sub_81', 'cus_81', 'unpaid') } });
+    assert.strictEqual(users.get(81).plan, 'free');
+  });
+
+  await test('someone paying twice sees the website membership, which they can cancel here', async () => {
+    users.set(82, { plan: 'member', stripe_customer_id: 'cus_82' });
+    applePurchases.set(82, appleRow());
+    subscriptions.set('sub_82', { ...sub('sub_82', 'cus_82', 'active', { amount: 14990 }), current_period_end: Math.floor(Date.now() / 1000) + 86400, default_payment_method: { card: { brand: 'visa', last4: '4242' } } });
+    const as = makeApp({ userId: 82 });
+    const m = (await request(as, 'GET', '/billing/membership')).json;
+    assert.deepStrictEqual([m.managedBy, m.paymentMethod], ['stripe', 'Visa ending 4242']);
+    assert.strictEqual((await request(as, 'POST', '/billing/cancel', { body: '', ...form })).json.outcome, 'cancel_scheduled');
   });
 
   console.log('\nbilling switch: monthly and yearly');

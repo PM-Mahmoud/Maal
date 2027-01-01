@@ -148,7 +148,8 @@ async function main() {
   await test('a saved dollar figure used in a sum is named once, and nothing else is (HEL-426)', async () => {
     const p = await promptFor({}, {});
     const rule = p.slice(p.indexOf('Last check on saved facts'));
-    assert.match(rule, /One exception: when a saved dollar figure they did not give here[\s\S]*goes into a sum in your answer, name it once where you use it, with its amount/);
+    assert.match(rule, /One exception: when a saved dollar figure they did not give here[\s\S]*goes into a sum in your answer, name each one once where you use it, with its amount/);
+    assert.match(rule, /"a company I own" comes up with a share split[\s\S]*they hold shares in it[\s\S]*their own business[\s\S]*answer them as its owner/);
     assert.ok(rule.indexOf('never ask them to confirm a saved fact') < rule.indexOf('One exception'), 'the ban still comes first');
     // Answers copy ready-made examples, so the rule holds no made-up income.
     assert.ok(!/\$\d/.test(rule.slice(rule.indexOf('One exception'), rule.indexOf('When they ask what something costs'))));

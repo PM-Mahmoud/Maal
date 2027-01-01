@@ -18,13 +18,11 @@
 .gl-muted { margin: 0; color: var(--mh-muted); font-size: 15px; line-height: 20px; }
 .gl-fine { margin: 12px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .gl-footnote { margin: 24px 0 0; max-width: 980px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
-.gl-label { display: flex; align-items: center; gap: 4px; margin: 0; }
 .gl-h3 { margin: 0; font: 600 15px/22px var(--mh-sans); color: var(--mh-ink); }
 .gl-serif { margin: 0; font: 500 var(--mh-size-title)/1.2 var(--mh-serif); letter-spacing: -.035em; color: var(--mh-ink); }
 .gl-spacer { flex: 1; }
 .gl [data-tone="good"] { color: var(--mh-good); }
 .gl-num-xl { font: 500 var(--mh-size-figure)/1.1 var(--mh-num); color: var(--mh-ink); }
-.gl-num-l { display: block; font: 500 var(--mh-size-title)/1.15 var(--mh-num); color: var(--mh-ink); }
 .gl-num-m { font: 500 17px/24px var(--mh-sans); font-variant-numeric: tabular-nums; color: var(--mh-ink); }
 .gl-of { color: var(--mh-muted); font-size: 13px; }
 
@@ -84,14 +82,9 @@
 .gl-source small { color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 .gl-chev { width: 16px; height: 16px; flex: none; color: var(--mh-muted); }
 
-/* ---------- Stats ---------- */
-.gl-stats { display: grid; gap: 20px 24px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.gl-stat .gl-num-l { margin-top: 4px; }
-.gl-stat small { display: block; margin-top: 2px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
-
 /* ---------- Grid: goals + side column ---------- */
 .gl-list { min-width: 0; }
-.gl-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.gl-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 24px; }
 .gl-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .gl-filter {
   height: 36px; padding: 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card);
@@ -112,34 +105,27 @@
 .gl-cards { display: grid; gap: 32px 40px; margin: 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); }
 .gl-card { position: relative; display: flex; flex-direction: column; }
 .gl-card[data-archived] { opacity: .85; }
-.gl-card-hit { position: absolute; inset: -12px; z-index: 0; border-radius: var(--mh-radius-menu); cursor: pointer; }
+.gl-card-hit { position: absolute; inset: -12px; z-index: 0; padding: 0; border: 0; border-radius: var(--mh-radius-menu); background: none; cursor: pointer; }
 .gl-card-hit:hover { background: var(--mh-hover); }
 .gl-card-hit:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
 .gl-card > :not(.gl-card-hit) { position: relative; z-index: 1; pointer-events: none; }
 .gl-card .gl-iconbtn, .gl-card button, .gl-card a { pointer-events: auto; }
-.gl-card-top { display: flex; align-items: flex-start; gap: 12px; }
-.gl-card-name { flex: 1; min-width: 0; }
-.gl-card-name h3 { margin: 0 0 4px; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); overflow-wrap: anywhere; }
-.gl-card-amt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 12px 0 8px; }
-.gl-card-status { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--mh-muted); }
-.gl-when { flex: 1; min-width: 0; }
-.gl-pct { color: var(--mh-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
-.gl-card-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--mh-line);
-  font-size: 13px; line-height: 18px;
-}
-.gl-card-foot .gl-src { overflow: hidden; }
-.gl-monthly { flex: none; color: var(--mh-ink); font-weight: 500; font-size: 15px; }
-.gl-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.gl-card-top { display: flex; align-items: center; gap: 12px; }
+.gl-card-top h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); }
+.gl-card .gl-bar { margin-top: 12px; }
+.gl-bar[data-status="behind"] > span { background: var(--mh-warn); }
+.gl-card-note { margin: 8px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
+.gl-card-late { flex: none; width: 16px; height: 16px; margin-right: -4px; color: var(--mh-warn); }
+.gl-pct { color: var(--mh-ink); font: 500 15px/22px var(--mh-num); font-variant-numeric: tabular-nums; }
 
 /* "Goal reached" plays once over the card (DESIGN.md section 8). */
 .gl-card > .gl-reached:not(.gl-card-hit) {
-  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  padding: 12px; border-radius: inherit; background: var(--mh-card); overflow: hidden;
+  position: absolute; inset: -12px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 0 12px; border-radius: var(--mh-radius-menu); background: var(--mh-card); overflow: hidden;
 }
-.gl-reached svg { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(100% - 52px); }
-.gl-reached p { display: flex; flex-direction: column; align-items: center; margin: 0; text-align: center; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
-.gl-reached strong { font: 500 20px/26px var(--mh-num); color: var(--mh-ink); }
+.gl-reached svg { flex: 0 1 172px; min-width: 88px; height: 100%; }
+.gl-reached p { flex: 0 1 auto; display: flex; flex-direction: column; min-width: 0; margin: 0; font-size: 13px; line-height: 18px; color: var(--mh-muted); }
+.gl-reached strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 17px/22px var(--mh-num); color: var(--mh-ink); }
 .gl-reached-rosette { fill: none; stroke: var(--mh-accent); stroke-width: .7; }
 .gl-reached-bar { fill: var(--mh-btn); }
 .gl-reached-tick { fill: none; stroke: var(--mh-btn-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
@@ -182,9 +168,7 @@
 .gl-quick strong { font-weight: 500; font-size: 15px; }
 .gl-quick small { color: var(--mh-muted); font-size: 13px; }
 .gl-quick button > svg { width: 16px; height: 16px; color: var(--mh-muted); margin-left: 4px; }
-.gl-skel { height: 160px; background: var(--mh-chip); }
-.gl-skel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 16px; }
-.gl-skel-grid i { height: 200px; border-radius: var(--mh-radius); background: var(--mh-chip); }
+.gl-skel i { height: 52px; border-radius: var(--mh-radius); background: var(--mh-chip); }
 
 /* ---------- Pop-ups: scrim, modal, sheet ---------- */
 .gl-scrim { position: fixed; inset: 0; z-index: 60; background: var(--mh-scrim); animation: gl-fade var(--mh-dur-base) var(--mh-ease-in); }
@@ -318,6 +302,10 @@
 .gl-insight > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--mh-accent); }
 .gl-insight p { margin: 0 0 8px; color: var(--mh-ink); font-size: 15px; line-height: 20px; }
 .gl-insight .hp-link { font-weight: 500; }
+.gl-insight-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.gl-plan-saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
+.gl-plan-saved > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+.gl-plan-saved .mh-amount { color: var(--mh-ink); font: 500 15px/22px var(--mh-num); font-variant-numeric: tabular-nums; }
 .gl-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 20px; margin-bottom: 8px; }
 .gl-section-head h3 { margin: 0; font: 600 15px/22px var(--mh-sans); }
 .gl-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--mh-muted); font-size: 13px; }
@@ -400,8 +388,7 @@ html .gl .gl-finish:focus-visible { outline: none; }
 /* ---------- Privacy mode (page 35): own money blurred, text keeps colour ---------- */
 html[data-privacy="on"] .gl .gl-of .mh-amount,
 html[data-privacy="on"] .gl .gl-reached .mh-amount,
-html[data-privacy="on"] .gl .gl-monthly .mh-amount,
-html[data-privacy="on"] .gl .gl-stat small .mh-amount,
+html[data-privacy="on"] .gl .gl-plan-saved .mh-amount,
 html[data-privacy="on"] .gl .gl-source .mh-amount,
 html[data-privacy="on"] .gl .gl-plan-rows .mh-amount,
 html[data-privacy="on"] .gl .gl-rows .mh-amount,
@@ -438,4 +425,3 @@ html[data-privacy="on"] .gl-dialog .gl-plan-left .mh-amount { filter: blur(6px);
   .gl-scrim, .gl-dialog, .gl-drawer, .gl-menu, .gl-pop { animation: none !important; }
   .gl *, .gl-dialog *, .gl-drawer * { transition: none !important; }
 }
-.gl-monthly[data-quiet] { color: var(--mh-muted); font-weight: 400; }

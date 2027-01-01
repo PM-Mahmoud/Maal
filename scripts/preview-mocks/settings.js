@@ -3,7 +3,7 @@
 const express = require('express');
 
 module.exports = function registerSettingsMocks(app) {
-  // Membership (Figma page 33): ?membership=active (default) | cancelled | legacy | pastdue.
+  // Membership (Figma page 33): ?membership=active (default) | cancelled | legacy | pastdue | apple.
   let cancelled = false;
   const pick = (req) => String(req.query.membership || ((req.headers.referer || '').match(/[?&]membership=([a-z]+)/) || [])[1] || 'active');
   app.get('/billing/membership', (req, res) => {
@@ -12,8 +12,8 @@ module.exports = function registerSettingsMocks(app) {
     const ending = cancelled || kind === 'cancelled';
     res.json({
       paid: true, plan: legacy ? 'HelloMaal Pro · Monthly' : 'HelloMaal Membership · Annual', memberSince: '14 December 2026',
-      renewsOn: ending ? null : '14 December 2027', endsOn: ending ? '14 December 2027' : null, paymentMethod: 'Visa ending 4242',
-      legacy, pastDue: kind === 'pastdue', hasBilling: true,
+      renewsOn: ending ? null : '14 December 2027', endsOn: ending ? '14 December 2027' : null, paymentMethod: kind === 'apple' ? 'Apple' : 'Visa ending 4242',
+      legacy, pastDue: kind === 'pastdue', hasBilling: kind !== 'apple', managedBy: kind === 'apple' ? 'apple' : 'stripe',
     });
   });
   app.post('/billing/cancel', express.json(), (_req, res) => { cancelled = true; res.json({ ok: true, outcome: 'cancel_scheduled', endsOn: '14 December 2027' }); });
