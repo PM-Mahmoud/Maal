@@ -81,6 +81,7 @@ export function useGoalActions(data: GoalsData, { onGone }: { onGone?: (id: stri
     switch (action) {
       case "open": navigate({ to: "/app/goals/$goalId", params: { goalId: goal.id } }); break;
       case "edit": openEdit(goal); break;
+      case "new_target": openEdit(goal, { newTarget: true }); break;
       case "monthly": openPlan(goal.id); break;
       case "forecast": navigate({ to: "/app/forecast" }); break;
       case "reached": {

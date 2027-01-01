@@ -118,7 +118,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
       </div>
     );
   } else if (!data.goals) {
-    body = <><div className="mh-card gl-skel" aria-busy="true" aria-label="Loading your goals" /><div className="gl-skel-grid"><i /><i /><i /></div></>;
+    body = <div className="gl-cards gl-skel" aria-busy="true" aria-label="Loading your goals"><i /><i /><i /><i /></div>;
   } else if (all.length === 0 && data.ctx && !data.ctx.hasAccounts) {
     body = <LockedState onConnect={() => openAddAccount()} onManual={() => actions.openNew()} />;
   } else if (all.length === 0) {
@@ -130,35 +130,25 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
       </>
     );
   } else {
-    const counts = { all: live.length, me: live.filter((g) => g.owner === "me").length, partner: live.filter((g) => g.owner === "partner").length, shared: live.filter((g) => g.owner === "shared").length };
     body = (
       <PanelLayout label="Goal plan" panel={(
         <>
-          <PlanCard plan={plan} goals={live} data={data} onAssign={() => actions.openPlan(null)} />
+          <PlanCard plan={plan} saved={summary.saved} goals={live} data={data} onAssign={() => actions.openPlan(null)} />
           <SuggestionsCard items={data.budgetSet ? suggestions.filter((s) => s.id !== "unassigned") : suggestions} onPick={onSuggestion} />
           <PanelSection id="goals.sources" title="Where goals come from" short="Sources" icon={Link2}>
             <SourceTiles data={data} goals={live} />
           </PanelSection>
         </>
       )}>
-        <div className="gl-stats">
-          <Stat label="Active goals" info="Goals you’re still working towards. Reached and archived goals aren’t counted.">
-            <span className="gl-num-l">{summary.active}</span>
-            <small>{summary.onTrack} on track{summary.behind ? ` · ${summary.behind} behind` : ""}</small>
-          </Stat>
-          <Stat label="Saved so far" info="The total in goals funded from your savings: accounts, categories and goals you update yourself. Debt, super and net worth goals aren’t included.">
-            <span className="gl-num-l mh-amount">{aud(summary.saved)}</span>
-            <small>in goals from your savings</small>
-          </Stat>
-        </div>
           <section className="gl-list" aria-labelledby="gl-your-goals">
             <div className="gl-list-head">
-              <h2 id="gl-your-goals" className="mh-title">{showArchived ? "Archived goals" : "Your goals"}</h2>
+              {/* The page is called Goals already. */}
+              <h2 id="gl-your-goals" className={showArchived ? "mh-title" : "sr-only"}>{showArchived ? "Archived goals" : "Your goals"}</h2>
               {data.names.partner && !showArchived && (
                 <div className="gl-filters" role="group" aria-label="Show goals for">
                   {(["all", "me", "partner", "shared"] as const).map((k) => (
                     <button key={k} type="button" className="gl-filter" aria-pressed={owner === k} onClick={() => setOwner(k)}>
-                      {k === "all" ? "All" : k === "me" ? data.names.me : k === "partner" ? data.names.partner : "Shared"} {counts[k]}
+                      {k === "all" ? "All" : k === "me" ? data.names.me : k === "partner" ? data.names.partner : "Shared"}
                     </button>
                   ))}
                 </div>
@@ -171,9 +161,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
             ) : (
               <ul className="gl-cards">
                 {shown.map((g) => (
-                  <GoalCard key={g.id} goal={g} ctx={data.ctx} names={data.names} today={data.today}
-                    onOpen={() => setGoalParam(g.id)} onAction={(a) => actions.handle(g, a)}
-                    onArchive={() => actions.handle(g, "archive")} onNewTarget={() => actions.openEdit(g, { newTarget: true })}
+                  <GoalCard key={g.id} goal={g} today={data.today} onOpen={() => setGoalParam(g.id)} onAction={(a) => actions.handle(g, a)}
                     celebrate={celebrations.playing.includes(g.id)} onCelebrated={() => celebrations.done(g.id)} />
                 ))}
               </ul>
@@ -194,15 +182,6 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
       <GoalDrawer goal={open} data={data} onClose={() => setGoalParam(undefined)} onAction={actions.handle} />
       {actions.dialogs}
     </GoalsRoot>
-  );
-}
-
-function Stat({ label, info, children }: { label: string; info: string; children: React.ReactNode }) {
-  return (
-    <section className="mh-card gl-stat" aria-label={label}>
-      <p className="gl-label">{label}<InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip></p>
-      {children}
-    </section>
   );
 }
 
@@ -253,10 +232,10 @@ function SourceTiles({ data, goals, empty }: { data: GoalsData; goals: Goal[]; e
 }
 
 /** Monthly plan (Figma): the Budget savings target split across goals. */
-function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof monthlyPlan>; goals: Goal[]; data: GoalsData; onAssign: () => void }) {
+function PlanCard({ plan, saved, goals, data, onAssign }: { plan: ReturnType<typeof monthlyPlan>; saved: number; goals: Goal[]; data: GoalsData; onAssign: () => void }) {
   const total = Math.max(plan.savings, plan.assigned, 1);
   return (
-    <PanelSection id="goals.plan" title="Monthly plan" short="Plan" icon={PiggyBank} open>
+    <PanelSection id="goals.plan" title="Monthly plan" short="Plan" icon={PiggyBank}>
       {!data.budgetSet ? (
         <>
           <p className="gl-muted">Set a budget in Spending to get a savings target to split.</p>
@@ -291,6 +270,7 @@ function PlanCard({ plan, goals, data, onAssign }: { plan: ReturnType<typeof mon
           <Link to="/app/spending/budget" className="gl-plan-link">Change savings target<ChevronRight aria-hidden /></Link>
         </>
       )}
+      <p className="gl-plan-saved"><span>Saved so far<InfoTip label="About saved so far">The total in goals funded from your savings: accounts, categories and goals you update yourself. Debt, super and net worth goals aren’t included.</InfoTip></span><span className="mh-amount">{aud(saved)}</span></p>
     </PanelSection>
   );
 }
@@ -303,7 +283,7 @@ function maskMoney(text: string) {
 function SuggestionsCard({ items, onPick }: { items: Suggestion[]; onPick: (s: Suggestion) => void }) {
   if (!items.length) return null;
   return (
-    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb} open>
+    <PanelSection id="goals.suggestions" title="Suggestions" short="Ideas" icon={Lightbulb}>
       <ul className="gl-suggestions">
         {items.map((s) => {
           const Icon = s.id === "unassigned" ? CircleDollarSign : goalIcon(kindOf(s.kind));

@@ -598,6 +598,44 @@ test('reviewed rules carry the 29 Dec 2026 benchmark fixes (HEL-415)', () => {
   assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(visa));
 });
 
+test('reviewed rules carry the 31 Dec 2026 benchmark fixes (HEL-425)', () => {
+  const rule = (topic, date = '2027-01-01') => {
+    const line = buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
+    assert.ok(line, 'rule reaches the advisor prompt: ' + topic);
+    return line;
+  };
+  const money = (n) => '$' + n.toLocaleString('en-AU');
+
+  assert.match(rule('Using super to stop a forced sale of your home'), /CAN sometimes be released[\s\S]*apply to the ATO, not the fund[\s\S]*no Centrelink payment is needed[\s\S]*3 months of repayments plus 12 months of interest/);
+  assert.match(rule('Early super release for severe financial hardship'), /For a forced sale of a home, use the compassionate rule/);
+  assert.match(rule('Scholarships and tax'), /TAX FREE for a full-time student[\s\S]*no condition to work[\s\S]*Part-time study makes it taxable/);
+  assert.match(rule('Divorced spouse still nominated for super'), /judged at the time of death[\s\S]*Do not say the fund must pay the ex[\s\S]*Separated but not divorced is different/);
+  assert.match(rule('Child support and Family Tax Benefit Part A'), /within 13 weeks of separating[\s\S]*only the BASE rate[\s\S]*does not by itself break this test/);
+  assert.match(rule('HECS or HELP without a tax file number yet'), /YES[\s\S]*By the census date[\s\S]*Certificate of Application for a TFN[\s\S]*within 21 days/);
+  const deposit = rule('Home building deposits (NSW)');
+  assert.match(deposit, /10% of the contract price, by law/);
+  assert.ok(deposit.includes('on a $45,000 bathroom the limit is ' + money(45000 / 10)), 'worked example adds up');
+  assert.match(rule('Witnessing a will by video (NSW)'), /YES: NSW[\s\S]*two witnesses[\s\S]*section 14G[\s\S]*electronic signatures are not accepted for wills/);
+  assert.match(rule('Grandparents raising grandchildren'), /at least 35% care[\s\S]*ONLY if the grandparent or their partner gets an income support payment, has at least 65% care[\s\S]*Foster Child Health Care Card/);
+  assert.match(rule('Child Dental Benefits Schedule'), /\$1,158 for a two-calendar-year period that starts with a first visit in 2026[\s\S]*first visit in 2027 say the new figure needs checking/);
+  assert.match(rule('Gift card expiry'), /By LAW[\s\S]*1 November 2019 must work for at least 3 years/);
+  assert.match(rule('Unpaid super when an employer goes broke'), /does NOT cover unpaid super[\s\S]*report it to the ATO and tell the liquidator/);
+  assert.match(rule('JobSeeker when sick or injured'), /at least 8 hours a week[\s\S]*up to 24 months[\s\S]*Keep meeting the requirements/);
+  const under = rule('Home underinsured: part claims');
+  assert.ok(under.includes('= ' + money(90000 * 400000 / (0.8 * 600000)) + ' before the excess'), 'section 44 example adds up');
+  assert.match(under, /no cut if the sum insured is at least 80% of the value/);
+
+  // From asking the questions again on the live site, 1 Jan 2027.
+  assert.match(rule('Child Care Subsidy hours'), /activity test is GONE[\s\S]*at least 72 hours[\s\S]*even if nobody is working[\s\S]*100 hours if each parent has more than 48 hours/);
+  assert.match(rule('Child support and Family Tax Benefit Part A'), /Part A can be cut for money that never came/);
+  assert.match(rule('Grandparents raising grandchildren'), /grandparent COUPLE, Part B does not stop when the youngest turns 13/);
+  assert.match(rule('Family Tax Benefit'), /youngest turns 13, EXCEPT grandparent carers/);
+
+  // The dental cap set for 2026 visits runs to the end of 2027.
+  assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule('Child Dental Benefits Schedule', '2027-12-31')));
+  assert.equal(getConstants(D).reviewedRules.find(r => r.topic === 'Child Dental Benefits Schedule').figuresUntil, '2027-12-31');
+});
+
 test('NSW land tax, children\'s dividends and inactive super insurance rules reach the advisor (HEL-331)', () => {
   const prompt = buildConstantsPrompt(D).split('\n');
   const line = topic => prompt.find(l => l.startsWith('- ' + topic + ': '));

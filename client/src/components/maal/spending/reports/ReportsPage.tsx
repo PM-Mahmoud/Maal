@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useToday } from "@/lib/use-today";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
 import { AssetLogo } from "@/components/maal/AssetLogo";
 import { toast } from "sonner";
@@ -68,7 +69,7 @@ type Sort = { col: number; dir: "asc" | "desc" };
  * filter is the exception: it is free text and stays in component state only.
  */
 export function ReportsPage({ search, setSearch }: { search: ReportSearch; setSearch: (next: ReportSearch) => void }) {
-  const today = useMemo(() => new Date(), []);
+  const today = useToday();
   const privacy = usePrivacy();
   const [merchant, setMerchant] = useState("");
   const urlConfig = useMemo(() => configFromSearch(search), [search]);

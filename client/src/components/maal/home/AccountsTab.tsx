@@ -9,9 +9,11 @@ import { TYPED_EDIT, groupAccounts, isTyped, whereItSits, type AccountGroup, typ
 import {
   accountParam, accountTypeLabel, closedOnLabel, isManual, ownerLabel, splitClosedAccounts,
 } from "../../../../../shared/account-detail.mjs";
-import { ACCOUNTS_CHANGED_EVENT, getClosures, type AccountClosure } from "@/components/maal/accounts/api";
+import { ACCOUNTS_CHANGED_EVENT, getClosures, openAddAccount, type AccountClosure } from "@/components/maal/accounts/api";
 import { BankConnectionsCard, BankNotice, DuplicateNotices } from "@/components/maal/accounts/BankConnections";
 import { useBankFeeds } from "@/components/maal/accounts/bankFeeds";
+import { ShareAccountsCard, SharesDuplicates } from "@/components/maal/accounts/ShareAccounts";
+import { useShareAccounts } from "@/components/maal/accounts/shareAccounts";
 import { NetWorthCard, type AccountsView } from "./NetWorthCard";
 import { HomeCard } from "./HomeCard";
 import { Example, ExampleFigure, ExampleRows, Intro } from "@/components/maal/app/Intro";
@@ -194,7 +196,8 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
   const hiddenTotal = onlyHidden.reduce((s, a) => s + a.balance, 0);
   const empty = !loading && !error && !accounts.length && !hiddenAccounts.length;
   const feeds = useBankFeeds();
-  if (empty && !feeds?.connection) return <AccountsLocked canConnectBank={!!feeds?.available} />;
+  const shares = useShareAccounts();
+  if (empty && !feeds?.connection && !shares?.connection) return <AccountsLocked canConnectBank={!!feeds?.available} />;
   return (
     <PanelLayout className="hp-over" label="Where it sits and banks" panel={(
       <>
@@ -202,6 +205,7 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
         {(accounts.length > 0 || (!loading && !error)) ? <WhereItSitsCard accounts={accounts} />
           : loading ? <div className="mh-skel" style={{ height: 220, borderRadius: 20 }} aria-label="Loading where it sits" /> : null}
         <BankConnectionsCard feeds={feeds} />
+        <ShareAccountsCard shares={shares} onAdd={() => openAddAccount("brokers")} />
       </>
     )}>
       <div className="hp-stack" style={{ gap: 40 }}>
@@ -209,6 +213,7 @@ export function AccountsTab({ accounts, hiddenAccounts, snapshots, loading, erro
         <NetWorthCard variant="accounts" view={view} onViewChange={(v: AccountsView) => setAccountsView(v)}
           accounts={accounts} who={who} snapshots={snapshots} loading={loading} error={error} onRefresh={onRefresh} />
         <DuplicateNotices feeds={feeds} accounts={accounts} />
+        <SharesDuplicates shares={shares} />
       </div>
       <div className="hp-acc-list">
           {loading && !accounts.length ? (
