@@ -10,7 +10,7 @@ import { getSpendingSettings } from "@/components/maal/spending/settings/api";
 import { getReportTransactions } from "@/components/maal/spending/reports/api";
 import { birthDateFor, quickErrors, quickExpenses } from "../../../../../shared/quick-forecast.mjs";
 import { averageFullMonths } from "../../../../../shared/goals.mjs";
-import { txnDay } from "../../../../../shared/spending-overview.mjs";
+import { isoDay, txnDay } from "../../../../../shared/spending-overview.mjs";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
 import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { createScenario, getForecast, type ForecastSettings, type Lifestyle, type Setup } from "./api";
@@ -299,7 +299,7 @@ function useMonthlyExpenses(asOf: string) {
 }
 
 function Expenses({ s, patch, onNext }: { s: ForecastSettings; patch: (p: Partial<ForecastSettings>) => void; onNext: () => void }) {
-  const asOf = new Date().toISOString().slice(0, 10);
+  const asOf = isoDay(new Date());
   const privacy = usePrivacy();
   const { months, firstDay, lastDay, loading } = useMonthlyExpenses(asOf);
   const withData = months.filter((m) => m.expenses > 0);

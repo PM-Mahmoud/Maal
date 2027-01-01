@@ -6,7 +6,7 @@
 // queues an import calls wake(). The separate worker (scripts/background-worker.js)
 // can run beside this one: each job is claimed by one of them only.
 //
-// Does nothing while every bank feed is switched off.
+// Does nothing while every bank feed and share accounts are switched off.
 
 const os = require('os');
 const { safeError } = require('../lib/safe-log');
@@ -67,11 +67,11 @@ function createImportRunner({ worker, nextDueAt, onError = () => {}, now = () =>
 
 let runner = null;
 
-/** Start in production when a bank feed is on. Returns whether it started. */
-function start({ env = process.env, build = buildRunner, registry = require('../lib/bank-feed-registry') } = {}) {
+/** Start in production when a bank feed or share accounts are on. Returns whether it started. */
+function start({ env = process.env, build = buildRunner, registry = require('../lib/bank-feed-registry'), shareAccounts = require('../lib/share-accounts') } = {}) {
   stop();
   if (env.NODE_ENV !== 'production') return false;
-  if (!Object.keys(registry.DEFINITIONS).some((id) => registry.isEnabled(id))) return false;
+  if (!shareAccounts.isEnabled() && !Object.keys(registry.DEFINITIONS).some((id) => registry.isEnabled(id))) return false;
   runner = build();
   runner.start();
   return true;
