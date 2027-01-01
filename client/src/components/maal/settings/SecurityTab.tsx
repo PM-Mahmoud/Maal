@@ -14,7 +14,7 @@ import {
 } from "./security/api";
 import { NOTIFICATIONS_CHANGED_EVENT } from "@/lib/notifications.functions";
 import { openSupport } from "@/components/maal/app/ShellPanels";
-import { ApiError, DATA_RESET_KEY, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, emailPasswordLink, getSettingsProfile, resetAllData } from "./api";
+import { APPLE_SUBSCRIPTIONS_URL, ApiError, DATA_RESET_KEY, DELETE_CONFIRMATION, RESET_CONFIRMATION, changePassword, deleteAccount, emailPasswordLink, getMembership, getSettingsProfile, resetAllData } from "./api";
 import { Card, ConfirmDialog, LoadError, TextField } from "./ui";
 
 // The rules sign-up lists (lib/password-rules.js), in the Figma order. The server
@@ -426,17 +426,22 @@ function DeleteCard() {
   useEffect(() => {
     if (open && email === null) getSettingsProfile().then((p) => setEmail(p.email ?? "")).catch(() => setEmail(""));
   }, [open, email]);
+  const [apple, setApple] = useState(false);
+  useEffect(() => {
+    if (open) getMembership().then((m) => setApple(m.managedBy === "apple")).catch(() => { /* the server still checks */ });
+  }, [open]);
 
   async function confirmDelete() {
     if (!confirmed || busy) return;
     setBusy(true); setError(null);
     try {
-      await deleteAccount(phrase);
+      await deleteAccount(phrase, apple);
       // The session is gone now; the confirmation page names the address we emailed.
       try { if (email) sessionStorage.setItem("hm-deleted-email", email); } catch { /* storage off */ }
       window.location.assign("/account-deleted");
       return;
     } catch (e) {
+      if (e instanceof ApiError && e.code === "app_store_membership") setApple(true);
       setError(e instanceof Error ? e.message : "Could not delete your account. Please try again.");
     } finally {
       setBusy(false);
@@ -464,7 +469,9 @@ function DeleteCard() {
         )}
       >
         <ul className="st-lose" style={{ marginTop: 0 }}>
-          <li><CreditCard aria-hidden />Any membership is cancelled and you won’t be charged again</li>
+          {apple
+            ? <li><CreditCard aria-hidden /><span>Apple keeps charging you until you <a href={APPLE_SUBSCRIPTIONS_URL} style={{ textDecoration: "underline" }} target="_blank" rel="noopener noreferrer">cancel with Apple</a></span></li>
+            : <li><CreditCard aria-hidden />Any membership is cancelled and you won’t be charged again</li>}
         </ul>
         <form id="st-delete-form" noValidate onSubmit={(e) => { e.preventDefault(); void confirmDelete(); }}>
           <TextField label={`Type ${DELETE_CONFIRMATION} to confirm`} value={phrase} onChange={setPhrase} autoComplete="off" error={error ?? undefined} />
