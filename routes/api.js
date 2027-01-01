@@ -165,6 +165,8 @@ const usageDb = require('../db/usage');
 // Effective plan = stored plan + 14-day trial (services/access.js). Trial users
 // get member limits; an expired trial without a paid plan is 'free' (paywall).
 const access = require('../services/access');
+const aiUsage = require('../services/ai-usage');
+const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
 const { unknownColumnMessage, badValueMessage } = require('../lib/db-errors');
 
 function send402(res, plan, feature, limit, used, opts) {
@@ -189,7 +191,9 @@ function send402(res, plan, feature, limit, used, opts) {
 // The check-and-consume is a single atomic DB op (incrementIfUnder) so two
 // concurrent requests can't both slip past the cap. Fails OPEN on infrastructure
 // errors — availability wins, and the failure is logged.
-async function gateMonthlyAiUsage(req, res, feature) {
+// `spendFeature` is the work's name in AI_DAILY_CAPS_USD. At that daily spend
+// cap this throws CAP_REACHED before the use is taken (HEL-414).
+async function gateMonthlyAiUsage(req, res, feature, spendFeature) {
   const user = await findUserById(req.session.userId);
   const acc = await access.forUser(user);
   const plan = acc.plan;
@@ -199,6 +203,7 @@ async function gateMonthlyAiUsage(req, res, feature) {
     send402(res, plan, feature, limit, 0, trial);
     return null;
   }
+  await aiUsage.assertUnderCap(spendFeature);
   try {
     const newCount = await usageDb.incrementIfUnder(req.session.userId, feature, limit);
     if (newCount === null) {
@@ -295,6 +300,15 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     signal?.throwIfAborted();
     res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
   };
+  const openStream = () => {
+    res.set({
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    streaming = true;
+    res.flushHeaders();
+  };
   const onStep = stream ? (stage, phase, detail) => event('step', { stage, phase, ...(detail ? { detail } : {}) }) : undefined;
   // The answer's draft as it is written (HEL-309): { type: 'delta', text } or
   // { type: 'reset' }. The web chat shows it as "Checking figures" until
@@ -335,6 +349,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       const messageLimit = planLimits.limitForAccess(acc, 'advisor_messages');
       const meter = async () => {
         if (messageLimit <= 0) return false;
+        await aiUsage.assertUnderCap('radar');
         try {
           return (await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', messageLimit)) !== null;
         } catch (e) {
@@ -354,8 +369,11 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       const reply = 'What would you like me to research? Send “Research” followed by a topic or question.';
       return res.json({ ok: true, reply, widgets: [], followUps: [], citations: [], live: false });
     }
-    // Apply the appropriate quota before sending stream headers.
-    const gate = await gateMonthlyAiUsage(req, res, question === null ? 'advisor_messages' : 'research_runs');
+    // Apply the daily spend cap and the appropriate quota before sending stream
+    // headers and before any lookup starts.
+    const gate = question === null
+      ? await gateMonthlyAiUsage(req, res, 'advisor_messages', 'advisor')
+      : await gateMonthlyAiUsage(req, res, 'research_runs', 'research');
     if (!gate) return;
     const analytics = require('../services/advisor-analytics');
     turn = analytics.startTurn({
@@ -369,13 +387,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     });
     signal?.throwIfAborted();
     if (stream) {
-      res.set({
-        'Content-Type': 'text/event-stream; charset=utf-8',
-        'Cache-Control': 'no-cache, no-transform',
-        'X-Accel-Buffering': 'no',
-      });
-      streaming = true;
-      res.flushHeaders();
+      openStream();
       onStep('retrieving_data', 'start');
       heartbeat = setInterval(() => {
         if (!signal.aborted && !res.destroyed) res.write(': keep-alive\n\n');
@@ -516,12 +528,12 @@ async function advisorMessage(req, res, { stream = false } = {}) {
   } catch (err) {
     turn?.end(false, { outcome: signal?.aborted || (stream && res.destroyed) ? 'aborted' : 'error' });
     if (signal?.aborted || (stream && res.destroyed)) return;
-    const { CAP_REACHED, CAP_REPLY } = require('../lib/ai-usage');
     if (err?.code === CAP_REACHED) {
       // HEL-300: today's spend cap was reached before this answer started.
       console.warn('[advisor] daily spend cap reached; sent the standard reply');
       const capped = { reply: CAP_REPLY, widgets: [], followUps: [], citations: [] };
-      if (!streaming) return res.json({ ok: true, ...capped, live: false });
+      if (!stream) return res.json({ ok: true, ...capped, live: false });
+      if (!streaming) openStream(); // the gate stops it before the stream opens
       event('final', capped);
       event('done', {});
       return res.end();
@@ -1339,10 +1351,11 @@ router.post('/v1/vault/:id/extract', async (req, res) => {
       return res.json({ ok: true, fields: [], reason: 'ai-unavailable' });
     }
     // Model call ahead: consume one monthly ai_files credit (402 when over/free).
-    if (!(await gateMonthlyAiUsage(req, res, 'ai_files'))) return;
+    if (!(await gateMonthlyAiUsage(req, res, 'ai_files', 'document_figures'))) return;
     const { fields, reason } = await advisor.extractFigures(doc.extracted_text);
     res.json({ ok: true, fields: fields || [], reason, filename: doc.filename });
   } catch (err) {
+    if (err?.code === CAP_REACHED) return res.json({ ok: true, fields: [], reason: 'ai-unavailable' });
     console.error('/api/v1/vault/:id/extract error:', safeError(err));
     res.status(500).json({ error: 'Could not read that document.' });
   }
@@ -1516,11 +1529,15 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
         const user = await findUserById(req.session.userId);
         const limit = planLimits.limitForAccess(await access.forUser(user), 'advisor_messages');
         if (limit <= 0) { allowed = false; wordingStatus = 'plan'; }
-        else if ((await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', limit)) === null) {
-          allowed = false; wordingStatus = 'limit';
+        else {
+          await aiUsage.assertUnderCap('budget_wording');
+          if ((await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', limit)) === null) {
+            allowed = false; wordingStatus = 'limit';
+          }
         }
       } catch (e) {
-        console.error('[usage] metering failed open for budget wording:', safeError(e));
+        if (e?.code === CAP_REACHED) { allowed = false; wordingStatus = 'unavailable'; }
+        else console.error('[usage] metering failed open for budget wording:', safeError(e));
       }
       if (allowed) {
         try {

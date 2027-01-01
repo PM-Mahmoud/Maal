@@ -346,6 +346,14 @@ test('tidy wording: checks input, meters one AI use, returns a suggestion only',
   r = res();
   await api.tidyHandler(req({ text: 'x' }), r, { ...deps, gateway: { hasRole: () => true, completeAs: async () => { throw Object.assign(new Error('cap'), { code: CAP_REACHED }); } } });
   assert.deepEqual([r.code, r.body.error], [503, CAP_REPLY]);
+  // The same, before the monthly message is taken (HEL-414).
+  process.env.AI_DAILY_CAPS_USD = 'will_wording=0';
+  let used = 0;
+  try {
+    r = res();
+    await api.tidyHandler(req({ text: 'x' }), r, { ...deps, usageDb: { incrementIfUnder: async () => { used += 1; return 1; } } });
+  } finally { delete process.env.AI_DAILY_CAPS_USD; }
+  assert.deepEqual([r.code, r.body.error, used, seen.length], [503, CAP_REPLY, 0, 1]);
 });
 
 test('signed upload refuses extra form fields and parts before the handler runs', async () => {
