@@ -13,7 +13,7 @@ const { envString, providerError, DEFAULT_TIMEOUT_MS } = require('../lib/bankfee
 
 const PROVIDER = 'snaptrade';
 const BASE_URL = 'https://api.snaptrade.com';
-const BROKERAGES_TTL_MS = 6 * 60 * 60 * 1000;
+const BROKERAGES_TTL_MS = 60 * 60 * 1000;
 
 const isConfigured = () => !!(envString('SNAPTRADE_CLIENT_ID') && envString('SNAPTRADE_CONSUMER_KEY'));
 
@@ -80,14 +80,15 @@ async function registerUser(providerUserId) {
 }
 
 let brokerages = null;
-/** SnapTrade's code for one of our brokers (lib/share-accounts.js), or null when it can't be connected now. */
-async function brokerSlug(broker, now = Date.now()) {
+/** The brokers and exchanges our key can connect right now: [{ slug, name }]. */
+async function listBrokers(now = Date.now()) {
   if (!brokerages || brokerages.until <= now) {
-    brokerages = { until: now + BROKERAGES_TTL_MS, list: listIn(await request('/brokerages', { label: 'brokerages' }), 'brokerages') };
+    const rows = listIn(await request('/brokerages', { label: 'brokerages', timeoutMs: 8000 }), 'brokerages');
+    const list = rows.filter((row) => row && /^[\w-]{1,60}$/.test(row.slug || '') && row.enabled !== false && row.maintenance_mode !== true)
+      .map((row) => ({ slug: row.slug, name: String(row.display_name || row.name || row.slug).trim().slice(0, 60) }));
+    brokerages = { until: now + BROKERAGES_TTL_MS, list };
   }
-  const found = brokerages.list.find((row) => row && row.enabled !== false && row.maintenance_mode !== true
-    && (broker.match.test(row.display_name || '') || broker.match.test(row.name || '')));
-  return found?.slug || null;
+  return brokerages.list;
 }
 
 /** The page where the member signs in to one broker. It works for five minutes. */
@@ -127,6 +128,6 @@ async function revokeConsent({ provider_user_id: providerUserId }) {
 }
 
 module.exports = {
-  isConfigured, sign, registerUser, brokerSlug, startConnection,
+  isConfigured, sign, registerUser, listBrokers, startConnection,
   listConnections, listAccounts, listPositions, listCash, revokeConsent, revokeDeletesMember: true,
 };

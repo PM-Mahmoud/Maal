@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { ChartLine, ChevronRight, CircleAlert, CircleCheck, Copy, Eye, KeyRound, LoaderCircle, Unplug, type LucideIcon } from "lucide-react";
+import { ChartLine, ChevronRight, CircleAlert, CircleCheck, Copy, Eye, KeyRound, LoaderCircle, Plus, Search, TriangleAlert, Unplug, type LucideIcon } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { HomeCard } from "@/components/maal/home/HomeCard";
 import { aud, updatedLabel } from "@/components/maal/home/format";
@@ -22,14 +22,49 @@ const changed = () => window.dispatchEvent(new CustomEvent(ACCOUNTS_CHANGED_EVEN
 const accountCount = (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`;
 
 /** Add account › Connect investment accounts: what is shared, then the broker to sign in to. */
-export function BrokerStep({ brokers, onManual }: { brokers: Broker[]; onManual: () => void }) {
+export function BrokerStep({ brokers, search, onSearch, onWarn, onManual }: {
+  brokers: Broker[]; search?: string; onSearch: () => void; onWarn: (broker: Broker) => void; onManual: () => void;
+}) {
   const [leaving, setLeaving] = useState<string | null>(null);
+  const [query, setQuery] = useState(search ?? "");
+  const all = search !== undefined;
+  const featured = brokers.filter((b) => b.featured);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return brokers.filter((b) => b.name.toLowerCase().includes(q));
+  }, [brokers, query]);
   // Coming back with the browser's Back button can restore this page as it was left.
   useEffect(() => {
     const reset = () => setLeaving(null);
     window.addEventListener("pageshow", reset);
     return () => window.removeEventListener("pageshow", reset);
   }, []);
+  const pick = (b: Broker) => {
+    if (b.caution) return onWarn(b);
+    setLeaving(b.id);
+    goToBroker(b.id);
+  };
+  const list = (items: Broker[]) => items.map((b) => (
+    <button key={b.id} type="button" role="listitem" className="ac-option" disabled={leaving !== null} onClick={() => pick(b)}>
+      <InstitutionLogo name={b.name} size={36} />
+      <span className="ac-option-title">{leaving === b.id ? `Opening ${b.name}…` : b.name}</span>
+      <ChevronRight aria-hidden />
+    </button>
+  ));
+  if (all) {
+    return (
+      <div className="ac-connect">
+        <label className="ac-search">
+          <Search aria-hidden />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search brokers and exchanges" aria-label="Search brokers and exchanges" />
+        </label>
+        <p className="ac-note">Some brokers don’t allow sharing your login. Check yours first.</p>
+        <div className="ac-options" role="list" aria-label="Brokers and exchanges">{list(shown)}</div>
+        {!shown.length && <p className="ac-note" role="status">No matches. You can still add your shares by hand.</p>}
+        <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onManual}>Add shares by hand instead</button>
+      </div>
+    );
+  }
   return (
     <div className="ac-connect">
       <ul className="ac-points">
@@ -42,15 +77,29 @@ export function BrokerStep({ brokers, onManual }: { brokers: Broker[]; onManual:
       </ul>
       <p className="ac-section-label" id="ac-brokers">Choose your broker</p>
       <div className="ac-options" role="list" aria-labelledby="ac-brokers">
-        {brokers.map((b) => (
-          <button key={b.id} type="button" role="listitem" className="ac-option" disabled={leaving !== null} onClick={() => { setLeaving(b.id); goToBroker(b.id); }}>
-            <InstitutionLogo name={b.name} size={36} />
-            <span className="ac-option-title">{leaving === b.id ? `Opening ${b.name}…` : b.name}</span>
+        {list(featured)}
+        {brokers.length > featured.length && (
+          <button type="button" role="listitem" className="ac-option" disabled={leaving !== null} onClick={onSearch}>
+            <span className="ac-lead-icon"><Plus aria-hidden /></span>
+            <span className="ac-option-title">Another broker or crypto exchange</span>
             <ChevronRight aria-hidden />
           </button>
-        ))}
+        )}
       </div>
       <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onManual}>Add shares by hand instead</button>
+    </div>
+  );
+}
+
+/** Before a broker whose terms forbid sharing the login SnapTrade needs. */
+export function BrokerWarning({ broker, onManual }: { broker: Broker; onManual: () => void }) {
+  return (
+    <div className="ac-soon">
+      <span className="ac-lead-icon ac-lead-icon--lg"><TriangleAlert aria-hidden /></span>
+      <h3 className="ac-soon-title">{broker.name} says not to share your password</h3>
+      <p className="ac-soon-text">SnapTrade needs your {broker.name} password, and {broker.name}’s terms say not to give it to anyone. {broker.name} could block your account, or refuse to cover money lost to fraud.</p>
+      <button type="button" className="ac-btn ac-btn--block" onClick={onManual}>Add shares by hand instead</button>
+      <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={() => goToBroker(broker.id)}>I understand, connect {broker.name}</button>
     </div>
   );
 }
@@ -113,6 +162,16 @@ export function SharesResult({ outcome, onRetry, onManual, onDone }: {
     );
   }
   const failed = connection?.state !== "connected";
+  if (!failed && !connection?.brokers.some((b) => b.accounts > 0)) {
+    return (
+      <div className="ac-soon" role="status">
+        <span className="ac-lead-icon ac-lead-icon--lg"><CircleAlert aria-hidden /></span>
+        <h3 className="ac-soon-title">No investments found</h3>
+        <p className="ac-soon-text">You’re connected, but there’s no investment account to show. Bank accounts, cards and loans aren’t read here.</p>
+        <button type="button" className="ac-btn ac-btn--block" onClick={onDone}>Go to Accounts</button>
+      </div>
+    );
+  }
   return (
     <div className="ac-soon" role="status">
       <span className="ac-lead-icon ac-lead-icon--lg">{failed ? <CircleAlert aria-hidden /> : <CircleCheck aria-hidden />}</span>
@@ -132,7 +191,7 @@ function BrokerList({ brokers, canMend = false }: { brokers: ConnectedBroker[]; 
           <InstitutionLogo name={b.name} size={32} />
           <span className="ac-option-text">
             <span className="ac-option-title">{b.name}</span>
-            <span className="ac-option-sub">{b.stopped ? "Stopped updating" : accountCount(b.accounts)}</span>
+            <span className="ac-option-sub">{b.stopped ? "Stopped updating" : b.accounts ? accountCount(b.accounts) : "No investment accounts"}</span>
           </span>
           {canMend && b.stopped && b.id && (
             <button type="button" className="ac-btn ac-btn--secondary" onClick={() => goToBroker(b.id as string)}>Reconnect</button>
@@ -175,6 +234,9 @@ export function ShareAccountsCard({ shares, onAdd }: { shares: ShareAccounts | n
       </p>
       {connection.left_out > 0 && (
         <p className="ac-foot">{connection.left_out} {connection.left_out === 1 ? "holding isn’t" : "holdings aren’t"} counted. We can’t value options, futures or anything without a price.</p>
+      )}
+      {connection.other_accounts > 0 && (
+        <p className="ac-foot">{connection.other_accounts} bank or loan {connection.other_accounts === 1 ? "account isn’t" : "accounts aren’t"} counted. We only read investments here.</p>
       )}
       <div className="ac-bank-actions">
         {shares.available && <button type="button" className="ac-btn ac-btn--secondary ac-btn--block" onClick={onAdd}>Connect another broker</button>}

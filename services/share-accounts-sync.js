@@ -20,21 +20,25 @@ function createShareAccountsSync({
   adapter = require('./snaptrade'), store = require('../db/share-accounts'), connectionStore = connections, healthStore = connectionHealth,
   getRates = require('./fx-rates').getAudRates, now = () => Date.now(), wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
 } = {}) {
-  /** The member's connections, each with its accounts: { id, broker, disabled, waiting, accounts }. */
+  /** The member's connections, each with its investment accounts: { id, broker, slug, disabled, waiting, accounts, others }. */
   async function readConnections(connection) {
     const [links, accounts] = [await adapter.listConnections(connection), await adapter.listAccounts(connection)];
     return links.map((link) => {
       const known = brokerNamed(link.brokerage?.display_name, link.brokerage?.name);
-      const own = accounts.filter((account) => account?.connection_id === link.id && mapping.usableAccount(account, { sandbox: known?.id === 'sandbox' }));
+      const all = accounts.filter((account) => account?.connection_id === link.id);
+      const own = all.filter((account) => mapping.usableAccount(account, { sandbox: known?.id === 'sandbox' }));
       return {
         id: link.id,
         broker: known?.name || String(link.brokerage?.display_name || link.brokerage?.name || 'Share account').slice(0, 60),
+        slug: link.brokerage?.slug || null,
         disabled: link.disabled === true,
         // Only a new connection is worth waiting for. Some brokers never say when
         // they were read, so after that we ask for the accounts whatever this says.
-        waiting: link.disabled !== true && (!own.length || own.some((account) => !account.sync_status?.positions || !account.sync_status?.balances))
+        waiting: link.disabled !== true && (!all.length || own.some((account) => !account.sync_status?.positions || !account.sync_status?.balances))
           && now() - new Date(link.created_date || 0).getTime() < FIRST_READ_MS,
         accounts: own,
+        // Bank accounts, cards and loans at a bank that is also a broker. We read investments only, and say so.
+        others: all.filter((account) => account.kind !== 'investment' && !['closed', 'archived'].includes(account.status)).length,
       };
     });
   }
@@ -77,8 +81,9 @@ function createShareAccountsSync({
     const { kept } = await withFence(() => store.replaceHoldings(userId, { holdings, cash, unpriced }, { connectionId: connection.id }));
     leftOut += unpriced.length - kept;
     await healthStore.mergeDetails(userId, PROVIDER, {
-      brokers: links.map((link) => ({ name: link.broker, accounts: link.accounts.length, stopped: link.disabled })),
+      brokers: links.map((link) => ({ name: link.broker, slug: link.slug, accounts: link.accounts.length, stopped: link.disabled })),
       left_out: leftOut,
+      other_accounts: links.reduce((count, link) => count + link.others, 0),
     });
     return { accounts: links.reduce((count, link) => count + link.accounts.length, 0), holdings: holdings.length, left_out: leftOut };
   };

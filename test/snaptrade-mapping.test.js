@@ -27,6 +27,30 @@ test('an ASX holding keeps the .AX ticker, and an unknown market is never taken 
   assert.deepEqual([london.symbol, london.exchange], ['BP.L', 'XLON']);
 });
 
+test('a price in pence is never shown as pounds', () => {
+  const gb = { AUD: 1, GBP: 2 };
+  const bp = (extra) => position({ units: '100', price: '450', cost_basis: '400', ...extra }, { symbol: 'BP.L', raw_symbol: 'BP', exchange: 'XLON' });
+  for (const currency of ['GBX', 'GBp']) assert.equal(mapPosition(bp({ currency }), gb).value, 900);
+  const total = (amount, price = '450') => mapAccount({
+    account: { id: 'a', net_value: amount && { amount, currency: 'GBP' } }, label: 'AJ Bell', broker: 'AJ Bell', rates: gb,
+    positions: [bp({ currency: 'GBP', price })], cash: [{ currency: 'GBP', amount: '50' }],
+  }).holdings[0];
+  assert.deepEqual([total(500).value, total(500).cost_basis], [900, 800], 'the account total shows the price was in pence');
+  assert.equal(total(500, '4.50').value, 900, 'and here that it was in pounds');
+  assert.equal(total(null, '4.50').value, 900);
+});
+
+test('a coin keeps its broker’s price, and never a US company’s with the same letters', () => {
+  const coin = mapPosition(position({}, { kind: 'crypto', symbol: 'SOL', raw_symbol: 'SOL', exchange: null }), rates);
+  assert.deepEqual([coin.symbol, coin.exchange, coin.kind], ['SOL', 'Crypto', 'crypto']);
+  const row = { id: 1, name: 'Solana', kind: 'crypto', ticker: 'SOL', units: '1', value: '300', currency: 'AUD', source: 'connected', account_reference: 'snaptrade:a_i', manual_id: 1, manual_symbol: 'SOL', manual_exchange: 'Crypto', manual_account: 'Kraken', manual_last_price: '300' };
+  const quotes = { SOL: { price: 2, percent: 9, currency: 'USD', price_aud: 3 } };
+  const [held] = buildHoldings([row], { quotes, live: true });
+  assert.deepEqual([held.value, held.day_change_pct], [300, null]);
+  const [share] = buildHoldings([{ ...row, kind: 'stock', manual_exchange: 'NASDAQ' }], { quotes, live: true });
+  assert.equal(share.day_change_pct, 9);
+});
+
 test('what we cannot value is left out, not shown at zero', () => {
   const why = (...args) => mapPosition(position(...args), rates).skipped;
   assert.equal(why({}, { kind: 'option' }), 'kind');

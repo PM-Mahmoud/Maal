@@ -53,10 +53,18 @@ test('deleting someone SnapTrade no longer knows counts as done; any other failu
   await assert.rejects(snaptrade.revokeConsent({ provider_user_id: 'u' }));
 });
 
-test('CommSec has to be switched on by name', () => {
-  assert.deepEqual(shareAccounts.offeredBrokers().map((b) => b.id), ['stake', 'interactive-brokers']);
-  process.env.SNAPTRADE_BROKERS = 'commsec, nope, stake, stake';
-  assert.deepEqual(shareAccounts.offeredBrokers().map((b) => b.id), ['commsec', 'stake']);
+const LIST = ['Stake UK', 'Stake Australia', 'Kraken', 'CommSec', 'AJ Bell', 'Trading212 Practice', 'SnapTrade Sandbox', 'Alpaca Paper'].map((name) => ({ name, slug: name.toUpperCase().replace(/ /g, '-') }));
+
+test('everything SnapTrade can connect is offered: Australian brokers first, CommSec with a warning, no practice money', () => {
+  const offered = shareAccounts.offeredBrokers(LIST);
+  assert.deepEqual(offered.map((b) => [b.id, b.slug]), [
+    ['commsec', 'COMMSEC'], ['stake', 'STAKE-AUSTRALIA'], ['aj-bell', 'AJ-BELL'], ['kraken', 'KRAKEN'], ['stake-uk', 'STAKE-UK'],
+  ], 'Interactive Brokers is not in the list today, so it is not offered');
+  assert.deepEqual(offered.filter((b) => b.caution).map((b) => b.id), ['commsec']);
+  assert.equal(shareAccounts.brokerNamed('Stake UK'), null);
+  assert.deepEqual(shareAccounts.offeredBrokers(null).map((b) => b.id), ['commsec', 'stake', 'interactive-brokers'], 'when SnapTrade cannot be asked');
+  process.env.SNAPTRADE_BROKERS = 'sandbox, nope, stake, stake';
+  assert.deepEqual(shareAccounts.offeredBrokers(LIST).map((b) => b.id), ['sandbox', 'stake']);
   process.env.SNAPTRADE_ENABLED = 'TRUE';
   assert.equal(shareAccounts.isEnabled(), false);
 });
@@ -85,7 +93,13 @@ test('an import saves every account in one step, for the connection it started w
   assert.deepEqual(await sync(7), { accounts: 1, holdings: 1, left_out: 0 });
   const [[userId, { holdings, cash }, options]] = log.saved;
   assert.deepEqual([userId, holdings[0].value, holdings[0].account_name, cash[0].balance, options], [7, 200, 'Stake', 50, { connectionId: 5 }]);
-  assert.deepEqual(log.details[0], { brokers: [{ name: 'Stake', accounts: 1, stopped: false }], left_out: 0 });
+  assert.deepEqual(log.details[0], { brokers: [{ name: 'Stake', slug: 'STAKE', accounts: 1, stopped: false }], left_out: 0, other_accounts: 0 });
+});
+
+test('a bank with no investments is connected at once, and its other accounts are counted, not read', async () => {
+  const { sync, log } = syncWith({ accounts: [account({ kind: 'deposit' }), account({ id: 'a2', kind: 'line_of_credit' })] });
+  await sync(7);
+  assert.deepEqual([log.waits, log.saved[0][1].holdings.length, log.details[0].other_accounts], [0, 0, 2]);
 });
 
 test('nothing is saved while SnapTrade is still reading, or when part of it fails', async () => {
@@ -112,16 +126,17 @@ test('an old connection with nothing to read does not hold up the rest', async (
 });
 
 // ── Routes ────────────────────────────────────────────────────────────────
-async function harness({ email = 'tester@example.test', existing = null, links = [], leftover = null, revoke = async () => 1, last = null, health = null, session = { userId: 7 } } = {}) {
+async function harness({ email = 'tester@example.test', existing = null, links = [], leftover = null, revoke = async () => 1, last = null, health = null, session = { userId: 7 }, adapter = {} } = {}) {
   const calls = [];
   let connection = existing;
   const router = createRouter({
     adapter: {
-      isConfigured: () => true, brokerSlug: async (b) => (b.id === 'stake' ? 'STAKE' : null),
+      isConfigured: () => true, listBrokers: async () => [{ slug: 'STAKE', name: 'Stake Australia' }, { slug: 'KRAKEN', name: 'Kraken' }],
       registerUser: async (id) => { calls.push(['register', id]); return 'their-secret'; },
       listConnections: async () => links,
       startConnection: async (_c, options) => { calls.push(['start', options]); return 'https://app.snaptrade.com/portal'; },
       revokeConsent: async (user) => { calls.push(['revoke', user.provider_user_id]); return revoke(); },
+      ...adapter,
     },
     store: {
       withMemberLock: async (_u, work) => work(), getLastImport: async () => last, listDuplicates: async (u) => { calls.push(['duplicates', u]); return []; },
@@ -199,6 +214,10 @@ test('closed to everyone else: other brokers, other members, other sites, signed
   assert.equal((await (await h.get('/api/v1/share-accounts')).json()).available, false);
   h.close();
   process.env.SNAPTRADE_ENABLED = 'true';
+  const down = await harness({ adapter: { listBrokers: async () => { throw new Error('down'); } } });
+  assert.equal((await (await down.get('/api/v1/share-accounts')).json()).brokers.length, 3, 'the page still opens when SnapTrade is down');
+  assert.equal((await down.get('/share-accounts/connect?broker=stake')).headers.get('location'), '/app/accounts/connect?shares=error');
+  down.close();
   const stranger = await harness({ email: 'someone@example.test' });
   assert.equal((await stranger.get('/share-accounts/connect?broker=stake')).status, 403);
   assert.deepEqual(await (await stranger.get('/api/v1/share-accounts')).json(), { available: false, brokers: [], connection: null, duplicates: [] });

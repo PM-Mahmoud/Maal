@@ -127,7 +127,7 @@ async function listDuplicates(userId) {
     `SELECT mine.id, mine.name, UPPER(mine.ticker) AS symbol, mine.value, MIN(detail.account_name) AS broker
        FROM investments mine
        JOIN investments theirs ON theirs.user_id = $1 AND theirs.source = 'connected' AND theirs.account_reference LIKE $2
-        AND UPPER(theirs.ticker) = UPPER(mine.ticker)
+        AND UPPER(theirs.ticker) = UPPER(mine.ticker) AND (theirs.kind = 'crypto') = (COALESCE(mine.kind, '') = 'crypto')
        JOIN invest_manual_holdings detail ON detail.investment_id = theirs.id AND detail.user_id = $1
       WHERE mine.user_id = $1 AND COALESCE(mine.source, 'manual') = 'manual' AND mine.include_in_net_worth IS NOT FALSE
       GROUP BY mine.id ORDER BY mine.value DESC, mine.id LIMIT 20`,

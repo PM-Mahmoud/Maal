@@ -49,6 +49,16 @@ function createRouter({
     }
   }
 
+  /** What the member can pick. When SnapTrade can't be asked, the Accounts page still shows the brokers we know. */
+  async function offered() {
+    try {
+      return shareAccounts.offeredBrokers(await adapter.listBrokers());
+    } catch (error) {
+      console.error('Share account broker list error:', safeError(error));
+      return shareAccounts.offeredBrokers(null);
+    }
+  }
+
   /** The member's SnapTrade user, made now if they have none. Call inside the member lock. */
   async function memberConnection(userId) {
     const existing = await connectionStore.getConnection(userId, PROVIDER);
@@ -76,13 +86,11 @@ function createRouter({
 
   router.get('/share-accounts/connect', requireSameOriginIntent, flagOn, requireSession('page'), requireAllowlisted, async (req, res) => {
     const userId = req.session.userId;
-    const broker = shareAccounts.offeredBrokers().find((offered) => offered.id === req.query.broker);
-    if (!broker) return res.redirect(result('unavailable'));
     if (!isReady()) return res.redirect(result('unavailable'));
     try {
+      const slug = shareAccounts.offeredBrokers(await adapter.listBrokers()).find((offered) => offered.id === req.query.broker)?.slug;
+      if (!slug) return res.redirect(result('unavailable'));
       const outcome = await store.withMemberLock(userId, async () => {
-        const slug = await adapter.brokerSlug(broker);
-        if (!slug) return { to: result('unavailable') };
         const connection = await memberConnection(userId);
         const links = await adapter.listConnections(connection);
         // A broker that has stopped sharing is mended, not added a second time.
@@ -136,13 +144,15 @@ function createRouter({
   router.get('/api/v1/share-accounts', requireSession('api'), async (req, res) => {
     const userId = req.session.userId;
     try {
-      const available = shareAccounts.isEnabled() && isReady() && shareAccounts.offeredBrokers().length > 0 && await canConnect(userId);
-      const brokers = available ? shareAccounts.offeredBrokers().map(({ id, name }) => ({ id, name })) : [];
+      const open = shareAccounts.isEnabled() && isReady() && await canConnect(userId);
+      const brokers = open ? (await offered()).map(({ id, name, featured, caution }) => ({ id, name, featured, caution })) : [];
+      const available = brokers.length > 0;
       const none = { available, brokers, connection: null, duplicates: [] };
       if (!await connectionStore.getConnectionMetadata(userId, PROVIDER)) return res.json(none);
       const [health, last] = await Promise.all([healthStore.getHealth(userId, PROVIDER), store.getLastImport(userId)]);
       const connected = (health?.details?.brokers || []).map((broker) => ({
-        id: shareAccounts.brokerNamed(broker.name)?.id || null, name: broker.name, accounts: Number(broker.accounts) || 0, stopped: broker.stopped === true,
+        id: shareAccounts.brokerNamed(broker.name)?.id || (broker.slug ? String(broker.slug).toLowerCase() : null),
+        name: broker.name, accounts: Number(broker.accounts) || 0, stopped: broker.stopped === true,
       }));
       const importing = !!last && IMPORTING.includes(last.status);
       const failed = health?.status === 'degraded' || last?.status === 'dead';
@@ -155,6 +165,7 @@ function createRouter({
           updated_at: health?.last_success_at || null,
           brokers: connected,
           left_out: Number(health?.details?.left_out) || 0,
+          other_accounts: Number(health?.details?.other_accounts) || 0,
         },
         duplicates: await store.listDuplicates(userId),
       });

@@ -24,7 +24,7 @@ import {
 import { useHomeLoanNote } from "./homeLoanNote";
 import { ConnectResult, ConnectStep } from "./ConnectBank";
 import { readOutcome, useBankFeeds, type ConnectOutcome } from "./bankFeeds";
-import { BrokerStep, SharesResult } from "./ShareAccounts";
+import { BrokerStep, BrokerWarning, SharesResult } from "./ShareAccounts";
 import { readSharesOutcome, useShareAccounts, type Broker, type SharesOutcome } from "./shareAccounts";
 import "./accounts.css";
 
@@ -48,7 +48,8 @@ type Step =
   | { id: "soon"; what: "bank" | "super" | "investment"; institution?: string }
   | { id: "connect"; institution?: string }
   | { id: "result"; outcome: ConnectOutcome }
-  | { id: "brokers" }
+  | { id: "brokers"; search?: string }
+  | { id: "broker-warning"; broker: Broker }
   | { id: "shares-result"; outcome: SharesOutcome }
   | { id: "manual" }
   | { id: "form"; kind: ManualKind; institution?: string };
@@ -112,7 +113,8 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
   if (step.id === "soon") title = step.institution || (step.what === "bank" ? "Bank accounts" : step.what === "super" ? "Super" : "Investments");
   if (step.id === "connect") title = step.institution ? `Connect ${step.institution}` : "Connect your bank";
   if (step.id === "result") title = "Bank connection";
-  if (step.id === "brokers") title = "Connect your shares";
+  if (step.id === "brokers") title = step.search === undefined ? "Connect your investments" : "Brokers and exchanges";
+  if (step.id === "broker-warning") title = step.broker.name;
   if (step.id === "shares-result") title = "Broker connection";
   if (step.id === "form") title = FORM_COPY[step.kind].title;
 
@@ -138,7 +140,11 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
               <ConnectResult outcome={step.outcome} onRetry={() => go(provider ? { id: "connect" } : { id: "add" })}
                 onManual={() => go({ id: "form", kind: "bank" })} onDone={() => onOpenChange(false)} />
             )}
-            {step.id === "brokers" && brokers.length > 0 && <BrokerStep brokers={brokers} onManual={() => go({ id: "form", kind: "shares" })} />}
+            {step.id === "brokers" && brokers.length > 0 && (
+              <BrokerStep key={step.search ?? "start"} brokers={brokers} search={step.search} onSearch={() => go({ id: "brokers", search: "" })}
+                onWarn={(broker) => go({ id: "broker-warning", broker })} onManual={() => go({ id: "form", kind: "shares" })} />
+            )}
+            {step.id === "broker-warning" && <BrokerWarning broker={step.broker} onManual={() => go({ id: "form", kind: "shares" })} />}
             {step.id === "shares-result" && (
               <SharesResult outcome={step.outcome} onRetry={() => go({ id: brokers.length ? "brokers" : "add" })}
                 onManual={() => go({ id: "form", kind: "shares" })} onDone={() => onOpenChange(false)} />
@@ -159,7 +165,9 @@ function AddStep({ go, canConnectBank, brokers }: { go: (s: Step) => void; canCo
   const pick = (what: "bank" | "super" | "investment", institution?: string) => {
     if (what === "bank" && canConnectBank) return go({ id: "connect", institution });
     // A broker picked by name that can't be connected yet still gets its own "coming" step.
-    if (what === "investment" && brokers.some((b) => !institution || b.name === institution)) return go({ id: "brokers" });
+    if (what === "investment" && brokers.some((b) => !institution || b.name === institution)) {
+      return go({ id: "brokers", search: brokers.some((b) => b.name === institution && !b.featured) ? institution : undefined });
+    }
     return go({ id: "soon", what, institution });
   };
   const [query, setQuery] = useState("");

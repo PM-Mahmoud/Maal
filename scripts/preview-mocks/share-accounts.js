@@ -21,7 +21,11 @@ module.exports = function registerShareAccountMocks(app) {
   });
   const importing = () => scenario === 'importing' && Date.now() - since < 6000;
   const live = () => !['off', 'open'].includes(scenario) && !importing();
-  const brokers = [{ id: 'stake', name: 'Stake' }, { id: 'interactive-brokers', name: 'Interactive Brokers' }];
+  const brokers = [
+    ...[['commsec', 'CommSec'], ['stake', 'Stake'], ['interactive-brokers', 'Interactive Brokers']].map(([id, name]) => ({ id, name, featured: true, caution: id === 'commsec' })),
+    ...['AJ Bell', 'Binance', 'Coinbase', 'DEGIRO', 'eToro', 'Fidelity', 'Kraken', 'moomoo', 'Questrade', 'Robinhood', 'Trading212', 'Vanguard UK', 'Wealthsimple', 'Zerodha']
+      .map((name) => ({ id: name.toLowerCase().replace(/ /g, '-'), name, featured: false, caution: false })),
+  ];
 
   app.get('/api/v1/share-accounts', (_req, res) => {
     if (scenario === 'off') return res.json({ available: false, brokers: [], connection: null, duplicates: [] });
@@ -36,6 +40,7 @@ module.exports = function registerShareAccountMocks(app) {
           { id: 'interactive-brokers', name: 'Interactive Brokers', accounts: 1, stopped: scenario === 'stopped' },
         ],
         left_out: importing() ? 0 : 2,
+        other_accounts: importing() ? 0 : 1,
       },
       duplicates: live() ? [{ id: '1', name: 'Vanguard Australian Shares Index ETF', symbol: 'VAS.AX', value: 19028, broker: 'Stake' }] : [],
     });

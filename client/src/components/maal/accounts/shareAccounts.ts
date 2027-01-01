@@ -5,9 +5,10 @@ import { ACCOUNTS_CHANGED_EVENT } from "./api";
 // Share trading accounts through SnapTrade (routes/share-accounts.js).
 // `available` is false for everyone who can't connect one yet.
 
-export type Broker = { id: string; name: string };
+/** `featured`: listed first, because Australians use it. `caution`: its terms forbid sharing the login it needs. */
+export type Broker = { id: string; name: string; featured: boolean; caution: boolean };
 export type ConnectedBroker = { id: string | null; name: string; accounts: number; stopped: boolean };
-export type SharesConnection = { state: "importing" | "connected" | "delayed"; updated_at: string | null; brokers: ConnectedBroker[]; left_out: number };
+export type SharesConnection = { state: "importing" | "connected" | "delayed"; updated_at: string | null; brokers: ConnectedBroker[]; left_out: number; other_accounts: number };
 /** A holding added by hand with the same ticker as a connected one. */
 export type SharesDuplicate = { id: string; name: string; symbol: string; value: number; broker: string };
 export type ShareAccounts = { available: boolean; brokers: Broker[]; connection: SharesConnection | null; duplicates: SharesDuplicate[] };
