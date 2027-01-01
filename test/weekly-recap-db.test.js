@@ -15,9 +15,11 @@ async function main() {
   }
   const pool = require('../db/pool');
   const db = require('../db/weekly-recap-wording');
+  const { hasAccess } = require('../services/digest');
   const DAY = '2001-01-02';
   const WEEK = '2000-12-25';
   const users = [];
+  const households = [];
   const age = (id, minutes) => pool.query(`UPDATE weekly_recap_runs SET updated_at = NOW() - $2 * INTERVAL '1 minute' WHERE id = $1`, [id, minutes]);
   try {
     for (const n of [1, 2]) {
@@ -27,6 +29,20 @@ async function main() {
     const [me, other] = users;
     const page = await db.membersAfter(me - 1, 2);
     assert.deepStrictEqual(page.map((u) => Number(u.id)), users);
+
+    // A member invited into a household has access through the person who pays,
+    // even after their own trial.
+    const [home] = (await pool.query("INSERT INTO households (name, created_by) VALUES ('Recap test', $1) RETURNING id", [other])).rows;
+    households.push(home.id);
+    await pool.query(
+      `INSERT INTO household_members (household_id, user_id, role, ownership, status)
+       VALUES ($1, $2, 'owner', 100, 'active'), ($1, $3, 'member', 50, 'active')`,
+      [home.id, other, me]
+    );
+    await pool.query("UPDATE users SET plan = 'member' WHERE id = $1", [other]);
+    const [invited] = await db.membersAfter(me - 1, 1);
+    assert.ok(hasAccess({ ...invited, trial_ends_at: '2001-01-01' }));
+    assert.ok(!hasAccess({ ...invited, trial_ends_at: '2001-01-01', payers: null }));
 
     // Two servers asking at once get one page between them.
     const first = (await Promise.all([db.claimRun(DAY), db.claimRun(DAY)])).filter(Boolean);
@@ -105,6 +121,7 @@ async function main() {
     console.log('✓ Weekly recap wording: one page per server, one request per member, saved only for its facts');
   } finally {
     await pool.query('DELETE FROM weekly_recap_runs WHERE run_day = $1', [DAY]).catch((e) => console.error('clean-up failed:', e.message));
+    await pool.query('DELETE FROM households WHERE id = ANY($1)', [households]).catch((e) => console.error('clean-up failed:', e.message));
     await pool.query('DELETE FROM users WHERE id = ANY($1::bigint[])', [users]).catch((e) => console.error('clean-up failed:', e.message));
     await pool.end();
   }

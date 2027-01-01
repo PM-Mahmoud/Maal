@@ -4,6 +4,7 @@
 // run in services/weekly-recap-wording.js.
 
 const pool = require('./pool');
+const { payersSql } = require('./household-shares');
 
 const MAX_ATTEMPTS = 3;
 const MAX_WRITES = 3; // per member per week, when late transactions change the facts
@@ -20,7 +21,8 @@ async function getWording(userId, weekStart, factsHash) {
 /** Members after `afterId`, by id, with what hasAccess() needs. */
 async function membersAfter(afterId, limit) {
   const { rows } = await pool.query(
-    `SELECT u.id, u.email, u.plan, t.ends_at AS trial_ends_at
+    `SELECT u.id, u.email, u.plan, t.ends_at AS trial_ends_at,
+            ${payersSql('u.id')} AS payers
        FROM users u LEFT JOIN user_trials t ON t.user_id = u.id
       WHERE u.id > $1 ORDER BY u.id LIMIT $2`,
     [afterId, limit]
