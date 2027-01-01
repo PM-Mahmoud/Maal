@@ -18,6 +18,11 @@ export default {
     // address travels here (VISITOR_IP_HEADER). Always overwritten: a visitor
     // can't send their own.
     upstream.headers.set('X-Maal-Client-IP', request.headers.get('CF-Connecting-IP') || '');
+    // Same for the Cloudflare Access token that opens /admin: it travels under our
+    // own name too, and only the one Access put on this request.
+    const accessToken = request.headers.get('Cf-Access-Jwt-Assertion');
+    if (accessToken) upstream.headers.set('X-Maal-Access-Jwt', accessToken);
+    else upstream.headers.delete('X-Maal-Access-Jwt');
     // Redirects go back to the visitor, not followed here.
     return fetch(upstream, { redirect: 'manual' });
   },
