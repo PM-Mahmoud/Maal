@@ -85,13 +85,10 @@
 .gl-chev { width: 16px; height: 16px; flex: none; color: var(--mh-muted); }
 
 /* ---------- Stats ---------- */
-.gl-stats { display: grid; gap: 20px 24px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.gl-stat .gl-num-l { margin-top: 4px; }
-.gl-stat small { display: block; margin-top: 2px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 
 /* ---------- Grid: goals + side column ---------- */
 .gl-list { min-width: 0; }
-.gl-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 12px; }
+.gl-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 24px; }
 .gl-filters { display: flex; flex-wrap: wrap; gap: 4px; }
 .gl-filter {
   height: 36px; padding: 0 12px; border: 1px solid var(--mh-line); border-radius: var(--mh-radius-control); background: var(--mh-card);
@@ -117,24 +114,16 @@
 .gl-card-hit:focus-visible { outline: 2px solid var(--mh-focus); outline-offset: -2px; }
 .gl-card > :not(.gl-card-hit) { position: relative; z-index: 1; pointer-events: none; }
 .gl-card .gl-iconbtn, .gl-card button, .gl-card a { pointer-events: auto; }
-.gl-card-top { display: flex; align-items: flex-start; gap: 12px; }
-.gl-card-name { flex: 1; min-width: 0; }
-.gl-card-name h3 { margin: 0 0 4px; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); overflow-wrap: anywhere; }
-.gl-card-amt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; margin: 12px 0 8px; }
-.gl-card-status { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--mh-muted); }
-.gl-when { flex: 1; min-width: 0; }
-.gl-pct { color: var(--mh-ink); font-weight: 500; font-variant-numeric: tabular-nums; }
-.gl-card-foot {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--mh-line);
-  font-size: 13px; line-height: 18px;
-}
-.gl-card-foot .gl-src { overflow: hidden; }
-.gl-monthly { flex: none; color: var(--mh-ink); font-weight: 500; font-size: 15px; }
-.gl-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.gl-card-top { display: flex; align-items: center; gap: 12px; }
+.gl-card-top h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px/22px var(--mh-sans); color: var(--mh-ink); }
+.gl-card .gl-bar { margin-top: 12px; }
+.gl-bar[data-status="behind"] > span { background: var(--mh-warn); }
+.gl-card-note { margin: 8px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
+.gl-pct { color: var(--mh-ink); font: 500 15px/22px var(--mh-num); font-variant-numeric: tabular-nums; }
 
 /* "Goal reached" plays once over the card (DESIGN.md section 8). */
 .gl-card > .gl-reached:not(.gl-card-hit) {
-  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  position: absolute; inset: -12px -12px auto; z-index: 2; height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   padding: 12px; border-radius: inherit; background: var(--mh-card); overflow: hidden;
 }
 .gl-reached svg { flex: 0 1 auto; min-height: 0; width: 100%; max-height: calc(100% - 52px); }
@@ -318,6 +307,10 @@
 .gl-insight > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; color: var(--mh-accent); }
 .gl-insight p { margin: 0 0 8px; color: var(--mh-ink); font-size: 15px; line-height: 20px; }
 .gl-insight .hp-link { font-weight: 500; }
+.gl-insight-actions { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.gl-plan-saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 0; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
+.gl-plan-saved > span:first-child { display: inline-flex; align-items: center; gap: 4px; }
+.gl-plan-saved .mh-amount { color: var(--mh-ink); font: 500 15px/22px var(--mh-num); font-variant-numeric: tabular-nums; }
 .gl-section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 20px; margin-bottom: 8px; }
 .gl-section-head h3 { margin: 0; font: 600 15px/22px var(--mh-sans); }
 .gl-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; color: var(--mh-muted); font-size: 13px; }
@@ -400,8 +393,7 @@ html .gl .gl-finish:focus-visible { outline: none; }
 /* ---------- Privacy mode (page 35): own money blurred, text keeps colour ---------- */
 html[data-privacy="on"] .gl .gl-of .mh-amount,
 html[data-privacy="on"] .gl .gl-reached .mh-amount,
-html[data-privacy="on"] .gl .gl-monthly .mh-amount,
-html[data-privacy="on"] .gl .gl-stat small .mh-amount,
+html[data-privacy="on"] .gl .gl-plan-saved .mh-amount,
 html[data-privacy="on"] .gl .gl-source .mh-amount,
 html[data-privacy="on"] .gl .gl-plan-rows .mh-amount,
 html[data-privacy="on"] .gl .gl-rows .mh-amount,
@@ -438,4 +430,3 @@ html[data-privacy="on"] .gl-dialog .gl-plan-left .mh-amount { filter: blur(6px);
   .gl-scrim, .gl-dialog, .gl-drawer, .gl-menu, .gl-pop { animation: none !important; }
   .gl *, .gl-dialog *, .gl-drawer * { transition: none !important; }
 }
-.gl-monthly[data-quiet] { color: var(--mh-muted); font-weight: 400; }
