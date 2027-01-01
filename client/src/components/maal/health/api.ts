@@ -73,11 +73,6 @@ export function doneSteps(steps: RecommendationAction[]) {
     .sort((a, b) => String(b.implemented_at ?? "").localeCompare(String(a.implemented_at ?? "")));
 }
 
-const LEVEL = (n: number) => (n >= 4 ? "High" : n >= 3 ? "Medium" : "Low");
-/** By the points it could add when we know them: +4 or more is high, +2 or +3 medium. */
-export const impactLabel = (s: RecommendationAction) => `${s.lift ? (s.lift >= 4 ? "High" : s.lift >= 2 ? "Medium" : "Low") : LEVEL(s.impact_score)} impact`;
-export const effortLabel = (s: RecommendationAction) => `${LEVEL(s.effort_score)} effort`;
-
 /** "30 June" from "2027-06-30". */
 export function dueLabel(iso: string | null) {
   if (!iso) return null;
@@ -95,14 +90,6 @@ export function shortDate(iso: string | null | undefined) {
   if (!iso) return "";
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-AU", { day: "numeric", month: "short" });
-}
-
-export function updatedLabel(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const time = d.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }).toLowerCase();
-  const today = new Date().toDateString() === d.toDateString();
-  return today ? `Updated today, ${time}` : `Updated ${d.toLocaleDateString("en-AU", { day: "numeric", month: "short" })}, ${time}`;
 }
 
 /** Up to five points, oldest first: the last score in each week or month. */
