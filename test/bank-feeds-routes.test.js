@@ -20,7 +20,7 @@ function fakeAdapter(extra = {}) {
   };
 }
 
-async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' }, lastStatus = 'succeeded' } = {}) {
+async function harness({ session = { userId: 7 }, userEmail = 'tester@example.test', flags = ['bankfeed-a'], adapter = fakeAdapter(), allow = ['tester@example.test'], owner = 7, connected = true, run = { id: 'run1' }, health = { status: 'healthy' }, lastStatus = 'succeeded', iphone = null, appLimiter = (_req, _res, next) => next() } = {}) {
   const queries = [];
   const events = [];
   const deps = {
@@ -36,15 +36,19 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     userStore: { findUserById: async (id) => { queries.push(['user', id]); return { id, email: userEmail }; } },
     importRuns: { enqueueImportRun: async (u, o) => { queries.push(['enqueue', u, o.provider, o.jobType]); return { run: { request_key: o.requestKey, ...run } }; } },
     healthStore: { getHealth: async (u, p) => { queries.push(['health', u, p]); return health; }, upsertHealth: async (u, p) => { queries.push(['upsertHealth', u, p]); } },
-    tokenProtection: { isConfigured: () => true },
+    tokenProtection: { ...require('../services/provider-token-crypto'), isConfigured: () => true },
     adapterFor: () => adapter,
     storeFor: (p) => ({ removeConnection: async (u) => { queries.push(['delete', u, p]); }, listBanks: async (u) => { queries.push(['banks', u, p]); return [{ name: 'NAB', accounts: 2 }]; }, getLastImport: async (u) => { queries.push(['lastImport', u, p]); return { status: lastStatus, summary: { accounts: 2, transactions: 30 }, completed_at: 'T' }; } }),
     wakeImports: () => { queries.push(['wake']); },
+    appLimiter,
     isEnabled: (p) => flags.includes(p),
     isAllowlisted: (email) => allow.includes(email),
   };
   const app = express();
-  app.use((req, _res, next) => { req.session = session; next(); });
+  app.use((req, _res, next) => { req.session = session; if (iphone) req.appSignIn = { id: iphone }; next(); });
+  // As in server.js: the webhook gets its raw body.
+  const json = express.json();
+  app.use((req, res, next) => (req.path.endsWith('/webhook') ? next() : json(req, res, next)));
   app.use(require('../routes/bank-feeds').createRouter(deps));
   const server = await new Promise((resolve) => { const s = http.createServer(app).listen(0, () => resolve(s)); });
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -130,6 +134,99 @@ async function harness({ session = { userId: 7 }, userEmail = 'tester@example.te
     assert.deepStrictEqual(h.events.map((e) => e[2]), ['connected', 'sync_started']);
     assert.ok(h.queries.some((q) => q[0] === 'wake'), 'the import runner is told');
     h.close();
+  });
+
+  // ─── From the iPhone app ───────────────────────────────────────────────────
+  process.env.SESSION_SECRET ||= 'test-only';
+  const APP = '/api/v1/bank-feeds/bankfeed-a';
+  const post = (h, path, body) => h.get(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const appAdapter = (extra = {}) => {
+    const seen = {};
+    return Object.assign(fakeAdapter({
+      callbackRequiresCode: false,
+      startConsent: async (args) => { seen.start = args; return { url: 'https://hosted.test/consent', endUserId: 'eu_1', knownConsents: ['old'] }; },
+      exchangeAuthorizationCode: async (args) => { seen.exchange = args; return { access_token: 'a' }; },
+      ...extra,
+    }), { seen });
+  };
+
+  await test('app: connect, back to the app, finish', async () => {
+    const adapter = appAdapter();
+    const h = await harness({ adapter, iphone: '3' });
+    const { url, ticket } = await (await post(h, `${APP}/app-connect`, { renew: 'NAB' })).json();
+    assert.equal(url, 'https://hosted.test/consent');
+    const { state, cancelUri, redirectUri, renewBank } = adapter.seen.start;
+    assert.equal(renewBank, 'NAB');
+    assert.ok(!ticket.includes('eu_1') && !Buffer.from(ticket.split('.')[3], 'base64url').includes('eu_1'), 'the ticket can’t be read');
+    assert.ok(!h.queries.some((q) => ['upsert', 'enqueue'].includes(q[0])), 'nothing is connected yet');
+
+    // The browser sheet is signed in to nothing.
+    const browser = await harness({ adapter, session: {} });
+    const back = await browser.get(`${new URL(redirectUri).pathname}?state=${state}`);
+    assert.equal(back.status, 303);
+    assert.equal(back.headers.get('location'), `com.hellomaal.app:/bank?state=${state}&outcome=returned`);
+    const cancelled = await browser.get(new URL(cancelUri).pathname + new URL(cancelUri).search);
+    assert.equal(cancelled.headers.get('location'), `com.hellomaal.app:/bank?state=${state}&outcome=cancelled`);
+    assert.equal(browser.queries.length, 0, 'the browser half reads and saves nothing');
+    browser.close();
+
+    assert.deepStrictEqual(await (await post(h, `${APP}/app-finish`, { ticket, state })).json(), { ok: true, connected: true });
+    assert.deepStrictEqual(adapter.seen.exchange.knownConsents, ['old']);
+    assert.deepStrictEqual(h.queries.filter((q) => ['upsert', 'enqueue'].includes(q[0])), [['upsert', 7, 'bankfeed-a'], ['enqueue', 7, 'bankfeed-a', 'bankfeed_a_import']]);
+    assert.equal(h.session.bankfeed, undefined);
+    h.close();
+  });
+
+  await test('app: a ticket works only with its state, for its member, iPhone and provider, for 15 minutes', async () => {
+    const adapter = appAdapter();
+    const h = await harness({ adapter, iphone: '3' });
+    const { ticket } = await (await post(h, `${APP}/app-connect`)).json();
+    const { state } = adapter.seen.start;
+    const crypt = require('../services/provider-token-crypto');
+    const changed = (over) => crypt.encryptToken(JSON.stringify({ ...JSON.parse(crypt.decryptToken(ticket)), ...over }));
+    for (const body of [{}, { ticket }, { state }, { ticket, state: 'app.x' }, { ticket: `${ticket}x`, state }, { ticket: [ticket], state }, { ticket: 'v1.a.b.c', state }, { ticket: crypt.encryptToken('a provider token'), state },
+      { ticket: changed({ kind: 'other' }), state }, { ticket: changed({ provider: 'other-feed' }), state }, { ticket: changed({ at: Date.now() - 16 * 60 * 1000 }), state }]) {
+      const res = await post(h, `${APP}/app-finish`, body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+      assert.equal((await res.json()).code, 'invalid_state');
+    }
+    for (const other of [{ iphone: '4' }, { iphone: '3', session: { userId: 8 } }]) {
+      const o = await harness({ adapter, ...other });
+      assert.equal((await post(o, `${APP}/app-finish`, { ticket, state })).status, 400);
+      o.close();
+    }
+    assert.equal(adapter.seen.exchange, undefined, 'the provider is never asked');
+    h.close();
+  });
+
+  await test('app: closed to website sessions, other members and when the bank feed is off', async () => {
+    for (const [options, status] of [[{}, 404], [{ iphone: '3', session: {} }, 401], [{ iphone: '3', userEmail: 'other@example.test' }, 403], [{ iphone: '3', flags: [] }, 404]]) {
+      const h = await harness({ adapter: appAdapter(), ...options });
+      for (const path of ['app-connect', 'app-finish']) assert.equal((await post(h, `${APP}/${path}`)).status, status, path);
+      h.close();
+    }
+  });
+
+  await test('app: a member can only try so often', async () => {
+    const h = await harness({ adapter: appAdapter(), iphone: '3', appLimiter: null });
+    const statuses = [];
+    for (let i = 0; i < 31; i += 1) statuses.push((await post(h, `${APP}/${i % 2 ? 'app-connect' : 'app-finish'}`)).status);
+    assert.ok(!statuses.slice(0, 30).includes(429));
+    assert.equal(statuses[30], 429);
+    h.close();
+  });
+
+  await test('app: nothing shared yet, and a provider fault, are told apart', async () => {
+    for (const [error, status, code] of [[Object.assign(new Error('x'), { code: 'no_active_consent' }), 409, 'no_consent'], [new Error('down'), 502, 'error']]) {
+      const adapter = appAdapter({ exchangeAuthorizationCode: async () => { throw error; } });
+      const h = await harness({ adapter, iphone: '3' });
+      const { ticket } = await (await post(h, `${APP}/app-connect`)).json();
+      const res = await post(h, `${APP}/app-finish`, { ticket, state: adapter.seen.start.state });
+      assert.equal(res.status, status);
+      assert.equal((await res.json()).code, code);
+      assert.ok(!h.queries.some((q) => q[0] === 'upsert'));
+      h.close();
+    }
   });
 
   await test('overview says whether a member can connect a bank, without an error for those who cannot', async () => {
