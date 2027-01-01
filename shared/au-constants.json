@@ -305,6 +305,12 @@
       "topRate": 0.1,
       "indexationRate": 0.028
     },
+    "pensionIncomeCutOut": {
+      "singlePerFortnight": 2701.4,
+      "from": "2026-09-20",
+      "until": "2027-03-19",
+      "source": "DSS: Rates list 20 September 2026 https://www.dss.gov.au/system/files/documents/2026-08/rates-list-20-september-2026.pdf"
+    },
     "super": {
       "sgRate": 0.12,
       "concessionalCap": 32500,
