@@ -1,11 +1,9 @@
 // Goals page building blocks: goal types (New goal step 1), icons, source and
 // status wording, owner chips. Display only; maths is shared/goals.mjs.
-import type { ReactNode } from "react";
 import {
   ChartLine, CircleCheck, Clock, Flag, GraduationCap, HousePlus, Landmark, Layers, Palmtree, PencilLine,
   Shield, Square, Tag, Target, TrendingDown, type LucideIcon,
 } from "lucide-react";
-import { aud } from "@/components/maal/home/format";
 import { goalStatus, isPastDue, toDate, type GoalStatus } from "../../../../../shared/goals.mjs";
 import type { Goal, GoalAccount, GoalContext, Owner, OwnerNames, SourceType } from "./api";
 
@@ -50,7 +48,7 @@ export function accountLabel(a: GoalAccount) {
   return `${inst}${a.name}`;
 }
 
-/** What the goal tracks, for the card footer and detail ("CommBank Saver", "Home deposit category"). */
+/** What the goal tracks ("CommBank Saver", "Home deposit category"). */
 export function sourceText(goal: Goal, ctx: GoalContext | null): { icon: LucideIcon; text: string } {
   switch (goal.source_type) {
     case "account": {
@@ -148,12 +146,4 @@ export function OwnerTag({ owner, names }: { owner: Owner; names: OwnerNames }) 
       {ownerName(owner, names)}
     </span>
   );
-}
-
-/** Right-hand text of a card footer: "$900/mo", "Through your pay", … */
-export function monthlyText(goal: Goal): ReactNode {
-  if (goal.monthly_amount != null && goal.monthly_amount > 0) return <><span className="mh-amount">{aud(goal.monthly_amount)}</span>/mo</>;
-  if (goal.reached) return <><span className="mh-amount">{aud(0)}</span>/mo</>;
-  if (goal.source_type === "manual") return "No monthly amount";
-  return "Updates by itself";
 }
