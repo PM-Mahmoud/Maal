@@ -115,10 +115,10 @@ test('ADMIN_EMAILS limits which signed-in people get through', async () => {
 
 const ADMIN_PASSWORD = 'local-test-admin'; // the gate is closed without one
 
-function runGate(gate, { path = '/admin', token } = {}) {
+function runGate(gate, { path = '/admin', token, header = 'cf-access-jwt-assertion' } = {}) {
   return new Promise((resolve) => {
     const res = { status(code) { this.code = code; return this; }, send() { resolve(this.code); return this; } };
-    const req = { path, hostname: 'admin.hellomaal.com', ip: '203.0.113.5', get: (n) => (n.toLowerCase() === 'cf-access-jwt-assertion' ? token : n.toLowerCase() === 'host' ? 'admin.hellomaal.com' : undefined) };
+    const req = { path, hostname: 'admin.hellomaal.com', ip: '203.0.113.5', get: (n) => (n.toLowerCase() === header ? token : n.toLowerCase() === 'host' ? 'admin.hellomaal.com' : undefined) };
     const out = gate(req, res, () => resolve('next'));
     if (out && typeof out.then === 'function') out.catch(() => resolve('error'));
   });
@@ -131,6 +131,22 @@ test('the admin gate needs a valid Access token on /admin only', async () => {
   assert.equal(await runGate(gate, { token: sign({}, { key: other.privateKey }) }), 404);
   assert.equal(await runGate(gate, { path: '/app' }), 'next', 'other paths are untouched');
   assert.equal(await runGate(createAdminGate({ ADMIN_PASSWORD }), {}), 'next', 'off for local work without the env vars');
+});
+
+test('a token sent on by our Worker gets the same full check, and the log says why one is refused', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const gate = createAdminGate({ ...gateEnv, ADMIN_PASSWORD }, { fetchImpl: fakeFetch(certs()), now: () => NOW });
+  const header = 'x-maal-access-jwt';
+  assert.equal(await runGate(gate, { header, token: sign() }), 'next');
+  assert.equal(warn.mock.callCount(), 0);
+  const forged = sign({}, { key: other.privateKey });
+  assert.equal(await runGate(gate, { header, token: forged }), 404);
+  assert.equal(await runGate(gate, { header, token: sign({ email: 'someone@gmail.com' }) }), 404);
+  assert.equal(await runGate(gate, { header }), 404);
+  const lines = warn.mock.calls.map((c) => c.arguments.join(' '));
+  assert.match(lines[0], /failed its check/);
+  assert.match(lines[2], /no Access token arrived/);
+  assert.ok(!lines.join().includes(forged) && !lines.join().includes('@'), 'no token or email in the log');
 });
 
 test('admin is closed, not password-only, when Access is missing or half set', async () => {
