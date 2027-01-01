@@ -24,5 +24,6 @@
 /migrations/                   @PM-Mahmoud
 /migrate.js                    @PM-Mahmoud
 /.do/                          @PM-Mahmoud
+/render.yaml                   @PM-Mahmoud
 /Dockerfile                    @PM-Mahmoud
 /routes/billing.js             @PM-Mahmoud
