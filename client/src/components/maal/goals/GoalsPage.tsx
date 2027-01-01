@@ -118,7 +118,7 @@ export function GoalsPage({ goalId, openNewGoal }: { goalId?: string; openNewGoa
       </div>
     );
   } else if (!data.goals) {
-    body = <><div className="mh-card gl-skel" aria-busy="true" aria-label="Loading your goals" /><div className="gl-skel-grid"><i /><i /><i /></div></>;
+    body = <div className="gl-cards gl-skel" aria-busy="true" aria-label="Loading your goals"><i /><i /><i /><i /></div>;
   } else if (all.length === 0 && data.ctx && !data.ctx.hasAccounts) {
     body = <LockedState onConnect={() => openAddAccount()} onManual={() => actions.openNew()} />;
   } else if (all.length === 0) {

@@ -60,11 +60,12 @@ function Insight({ goal, today, onMonthly, onEdit, onReachedArchive, onNewTarget
   let text: ReactNode;
   let action: ReactNode = <button type="button" className="hp-link hp-link--u" onClick={onMonthly}>Change monthly amount</button>;
   if (s.key === "reached") {
-    text = "You reached this goal. Archive it, or set a new target to keep going.";
-    action = (
+    // An archived goal keeps its result: take it out of the archive first to go again.
+    text = goal.archived ? "You reached this goal." : "You reached this goal. Archive it, or set a new target to keep going.";
+    action = goal.archived ? null : (
       <span className="gl-insight-actions">
         <button type="button" className="hp-link hp-link--u" onClick={onNewTarget}>Set a new target</button>
-        {!goal.archived && <button type="button" className="hp-link hp-link--u" onClick={onReachedArchive}>Archive goal</button>}
+        <button type="button" className="hp-link hp-link--u" onClick={onReachedArchive}>Archive goal</button>
       </span>
     );
   } else if (s.key === "missing") {
@@ -188,11 +189,18 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
   const h = useGoalHistory(goal, data);
   const series = useMemo(() => (goal ? progressSeries(goal, data.today, h.history) : null), [goal, data.today, h.history]);
   const Icon = goalIcon(goal?.category);
+  // Closing puts the keyboard back on the card that opened this.
+  const last = useRef<string | null>(null);
+  useEffect(() => { if (goal) last.current = goal.id; }, [goal]);
+  const backToCard = (e: Event) => {
+    const card = last.current && document.querySelector<HTMLElement>(`[data-goal="${CSS.escape(last.current)}"]`);
+    if (card) { e.preventDefault(); card.focus({ preventScroll: true }); }
+  };
   return (
     <Dialog.Root open={!!goal} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="gl-scrim gl-scrim--drawer" />
-        <Dialog.Content className="mh hp gl-drawer" aria-describedby={undefined}>
+        <Dialog.Content className="mh hp gl-drawer" aria-describedby={undefined} onCloseAutoFocus={backToCard}>
           {goal && series && (
             <>
               <span className="gl-grabber" aria-hidden />
