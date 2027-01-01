@@ -5,11 +5,11 @@ import type { ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  CalendarDays, ChartLine, ChartPie, ChevronRight, CircleUserRound, Gauge, GraduationCap, HandCoins, Hourglass, MoreVertical, PiggyBank,
+  CalendarDays, ChartLine, ChartPie, ChevronRight, CircleUserRound, Gauge, GraduationCap, HandCoins, MoreVertical, PiggyBank,
   RotateCcw, Scale, ScrollText, SlidersHorizontal, Sparkles, Sprout, TrendingUp, Umbrella, X, type LucideIcon,
 } from "lucide-react";
 import type { RecommendationAction } from "@/lib/recommendation-actions.functions";
-import { dueLabel, dueSoon, effortLabel, impactLabel } from "./api";
+import { dueLabel, dueSoon } from "./api";
 import { Notices } from "@/components/maal/app/Notice";
 
 export const FH_TOASTER = "fh";
@@ -19,12 +19,8 @@ export function HealthToaster() {
   return <Notices id={FH_TOASTER} />;
 }
 
-/** The finance term for each part, shown once, on the part's own page. */
-export const PART_TERMS: Record<string, string> = {
-  savings: "liquidity", debt: "debt-to-income", super: "super adequacy", wealth: "wealth accumulation", protection: "risk protection",
-};
 export const PART_ICONS: Record<string, LucideIcon> = {
-  savings: PiggyBank, debt: Scale, super: Sprout, wealth: ChartLine, protection: Umbrella,
+  savings: PiggyBank, debt: Scale, super: Sprout, wealth: ChartLine, protection: Umbrella, about: CircleUserRound,
 };
 
 const CATEGORY: Record<string, { label: string; icon: LucideIcon }> = {
@@ -48,15 +44,13 @@ export function maskMoney(text: string) {
 }
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-AU")}`;
 
-/** The step's two or three strongest signals as chips (Figma 325:31). */
-export function StepChips({ step, compact }: { step: RecommendationAction; compact?: boolean }) {
+/** How far the step could lift the score, and when it is due. */
+function StepChips({ step }: { step: RecommendationAction }) {
   const due = dueSoon(step.due) ? dueLabel(step.due) : null;
   return (
     <ul className="fh-chips" aria-label="About this step">
-      {step.lift ? <li className="fh-chip fh-chip--lift"><Gauge aria-hidden />Up to +{step.lift} {step.lift === 1 ? "point" : "points"}</li> : null}
-      {!compact && <li className="fh-chip"><TrendingUp aria-hidden />{impactLabel(step)}</li>}
-      {due ? <li className="fh-chip"><CalendarDays aria-hidden />Due {due}</li>
-        : !compact && <li className="fh-chip"><Hourglass aria-hidden />{effortLabel(step)}</li>}
+      {step.lift ? <li className="fh-chip fh-chip--lift"><Gauge aria-hidden />Up to +{step.lift}<span className="sr-only"> points</span></li> : null}
+      {due && <li className="fh-chip"><CalendarDays aria-hidden />Due {due}</li>}
     </ul>
   );
 }
@@ -83,12 +77,14 @@ export function StepMenu({ step, onAction, className = "fh-dots" }: { step: Reco
  * One step (Figma Home step row 112:2120, card 01 with the top-step border).
  * `onOpen` opens the step panel; `onStart` marks it in progress and opens it.
  */
-export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChips }: {
-  step: RecommendationAction; index?: number; top?: boolean; onOpen: () => void; onStart: () => void; onMenu: (a: StepMenuAction) => void; compactChips?: boolean;
+export function StepCard({ step, index, top, onOpen, onStart, onMenu, quiet }: {
+  step: RecommendationAction; index?: number; top?: boolean; onOpen: () => void; onStart: () => void; onMenu: (a: StepMenuAction) => void;
+  /** Another button on the page comes first. */
+  quiet?: boolean;
 }) {
   const cat = categoryOf(step);
   const Icon = cat.icon;
-  const cta = step.status === "pending" ? (top ? "Start this step" : "Start")
+  const cta = step.status === "pending" ? "Start"
     : step.status === "in_progress" ? "Continue" : "View";
   const doneLine = step.status === "completed" ? `Done ${new Date(step.implemented_at ?? step.updated_at ?? "").toLocaleDateString("en-AU", { day: "numeric", month: "short" })}`
     : step.status === "dismissed" ? (step.dismiss_reason === "not_applicable" ? "Doesn’t apply to you" : "Dismissed") : null;
@@ -98,16 +94,14 @@ export function StepCard({ step, index, top, onOpen, onStart, onMenu, compactChi
       <article className="fh-step-card" data-top={top ? "" : undefined} aria-labelledby={`fh-step-${step.id}`}>
         <div className="fh-step-head">
           <button type="button" className="fh-step-cat" onClick={onOpen}><Icon aria-hidden strokeWidth={1.75} />{cat.label}<ChevronRight aria-hidden /></button>
-          {top && step.status !== "in_progress" && <span className="fh-top-pill"><Sparkles aria-hidden />Top step</span>}
           {step.status === "in_progress" && <span className="fh-chip fh-chip--quiet">In progress</span>}
           <StepMenu step={step} onAction={onMenu} />
         </div>
         <div className="fh-step-body">
           <h3 id={`fh-step-${step.id}`}><button type="button" className="fh-step-title" onClick={onOpen}>{step.title}</button></h3>
-          {step.description && <p>{maskMoney(step.description)}</p>}
           <div className="fh-step-foot">
-            {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} compact={compactChips} />}
-            <button type="button" className={`hp-btn${top && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
+            {doneLine ? <p className="fh-done-line">{doneLine}</p> : <StepChips step={step} />}
+            <button type="button" className={`hp-btn${top && !quiet && step.status === "pending" ? " hp-btn--ink" : ""} fh-step-cta`}
               onClick={step.status === "pending" ? onStart : onOpen}>{cta}</button>
           </div>
         </div>

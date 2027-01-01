@@ -105,7 +105,7 @@ export function ConfirmDialog({ open, eyebrow, title, body, action, onClose, onC
   );
 }
 
-/** Read figures review (404:3734): tick the figures to apply to the Financial profile. */
+/** Read figures review (404:3734): tick the figures to apply to Financial health. */
 export function FiguresDialog({ file, folder, fields, onClose, onApply }: {
   file: VaultFile | null; folder: string; fields: ExtractField[]; onClose: () => void; onApply: (fields: ExtractField[]) => Promise<void>;
 }) {
@@ -135,7 +135,7 @@ export function FiguresDialog({ file, folder, fields, onClose, onApply }: {
           <li key={f.field}>
             <label>
               <input type="checkbox" checked={on.has(f.field)} onChange={() => toggle(f.field)} />
-              <span className="vt-figure-text"><strong>{f.label}</strong><small>Updates your Financial profile</small></span>
+              <span className="vt-figure-text"><strong>{f.label}</strong><small>Updates Financial health</small></span>
               <span className="vt-figure-amt mh-amount">{aud(f.amount)}</span>
             </label>
           </li>

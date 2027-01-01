@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 const { computeMaalScore } = require('../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../lib/au-constants');
-const { buildSteps, buildParts, scoreDelta, partLift, _internal } = require('../lib/health-steps');
+const { buildSteps, buildParts, buildAbout, markOpen, scoreDelta, partLift, _internal } = require('../lib/health-steps');
 const { rankActions } = require('../lib/recommendation-actions');
 const { createFinancialHealthService, outcomeFor } = require('../services/financial-health');
 
@@ -158,6 +158,40 @@ test('investments step compares growth assets with the chosen risk profile', () 
   assert.ok(!keys(buildSteps(alex({ risk: { profile: 'high-growth', label: 'High Growth' } }))).includes('investments-risk'));
   assert.ok(keys(buildSteps(alex({ risk: null }))).includes('data-risk'));
   assert.ok(!keys(buildSteps(alex({ investments: [] }))).some((k) => k.startsWith('investments') || k === 'data-risk'));
+});
+
+test('the parts and About you open every section of answers, and hold every open question', () => {
+  const { readModel, SECTIONS } = require('../lib/financial-profile');
+  const ctx = alex({ profile: { onboarding_data: {} } });
+  const lists = { ...Object.fromEntries(buildParts(ctx).map((p) => [p.key, p.inputs])), about: buildAbout(ctx) };
+  const opened = new Set(Object.values(lists).flat().map((i) => i.edit));
+  assert.deepEqual(SECTIONS.filter((s) => !opened.has(s)), []);
+
+  // Every open question shows as open on a row, so 'N left' always leads to it.
+  for (const od of [{}, { employment_status: 'full_time', partner: { name: 'Sam' }, financial_profile: { housing: 'mortgage', has_hecs: true, credit_card: true } }, { financial_profile: { housing: 'own_outright', has_dependants: true, no_income: true } }]) {
+    const c = alex({ profile: { age: null, annual_income: 0, super_balance: 0, cash_savings: 0, monthly_expenses: 0, hecs_balance: 0, property_value: 0, total_debt: 0, investment_portfolio: 0, score_detail: {}, score_inputs: {}, onboarding_data: od }, risk: null });
+    const { missing } = readModel(c.profile, { effective: c.profile });
+    const rows = [...buildParts(c).flatMap((x) => x.inputs), ...buildAbout(c)];
+    for (const s of SECTIONS.filter((x) => x !== 'risk')) for (const q of missing[s]) {
+      assert.ok(markOpen(rows, { only: [q] }).some((r) => r.open === 1 && (r.edit === s)), `${q} ${JSON.stringify(od)}`);
+    }
+    assert.equal(markOpen(rows, {}).some((r) => r.open), false);
+  }
+});
+
+test('a paid-off HECS-HELP account shows None, and super extras stay visible after 67', () => {
+  const inputs = (key, profile) => Object.fromEntries(buildParts(alex({ profile })).find((p) => p.key === key).inputs.map((i) => [i.key, i.text]));
+  assert.equal(inputs('debt', { hecs_balance: 0, score_detail: { hecsRecorded: true, hecs: 0 } }).hecs, 'None');
+  assert.equal(inputs('super', { age: 70, onboarding_data: { date_of_birth: '1955-01-01', financial_profile: { smsf: true } } }).other_super, 'Self-managed fund');
+});
+
+test('About you shows what was answered, and marks what the score still needs', () => {
+  const text = (od) => Object.fromEntries(buildAbout(alex({ profile: { age: null, onboarding_data: od }, risk: null })).map((i) => [i.key, i.text ?? (i.needed ? 'needed' : 'optional')]));
+  assert.deepEqual(text({}), { age: 'needed', partner: 'needed', dependants: 'needed', work: 'needed', residency: 'optional', risk: 'optional' });
+  const full = text({ employment_status: 'part_time', tax_residency: 'resident', dependants: 2, partner: { name: 'Sam Morgan' }, financial_profile: { has_dependants: true } });
+  assert.deepEqual([full.partner, full.dependants, full.work, full.residency], ['Sam', '2', 'Part time', 'Australian resident']);
+  const single = text({ dependants: 0, financial_profile: { has_partner: false, has_dependants: false } });
+  assert.deepEqual([single.partner, single.dependants], ['None', 'None']);
 });
 
 test('protection and estate steps follow the Financial profile answers', () => {

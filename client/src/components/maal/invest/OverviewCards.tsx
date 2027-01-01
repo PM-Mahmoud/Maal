@@ -127,12 +127,12 @@ export function AllocationCard({ data }: { data: Overview }) {
               <p className="iv-note">
                 This describes your answers to the risk questions{data.risk.taken_at ? ` on ${auDate(data.risk.taken_at)}` : ""}. It is not a recommendation.
               </p>
-              <Link to="/app/financial-health" search={{ view: "profile", edit: "risk" }} className="hp-btn">Retake the questions</Link>
+              <Link to="/app/financial-health" search={{ part: "about", edit: "risk" }} className="hp-btn">Retake the questions</Link>
             </>
           ) : (
             <>
               <p className="iv-muted">How comfortable you are with ups and downs.</p>
-              <Link to="/app/financial-health" search={{ view: "profile", edit: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
+              <Link to="/app/financial-health" search={{ part: "about", edit: "risk" }} className="hp-btn hp-btn--ink">Answer the risk questions</Link>
             </>
           )}
         </div>

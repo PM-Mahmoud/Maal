@@ -7,9 +7,10 @@ import { Link } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowUp, BadgeCheck, CircleCheck, CircleSlash, Clock3, EyeOff, Landmark, Lightbulb, MessageSquareText, Play, RotateCcw,
+  ArrowLeft, ArrowUp, BadgeCheck, ChevronDown, CircleCheck, CircleSlash, EyeOff, Landmark, MessageSquareText, Play, RotateCcw,
   Sparkles, X,
 } from "lucide-react";
+import { Explain } from "@/components/maal/MoreText";
 import { DrawnTick } from "@/components/maal/motion/Marks";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
 import { openAddAccount } from "@/components/maal/accounts/api";
@@ -100,8 +101,8 @@ export function useStepActions({ onChange, onReload }: { onChange: (s: Recommend
 export type StepActions = ReturnType<typeof useStepActions>;
 
 /** Right-hand step panel; a bottom sheet under 768px. */
-export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
-  step: RecommendationAction | null; updatedAt: string; onClose: () => void; actions: StepActions; onEdit: (section: SectionKey) => void;
+export function StepPanel({ step, onClose, actions, onEdit }: {
+  step: RecommendationAction | null; onClose: () => void; actions: StepActions; onEdit: (section: SectionKey) => void;
 }) {
   const [q, setQ] = useState("");
   const cat = step ? categoryOf(step) : null;
@@ -119,7 +120,6 @@ export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
     timer.current = setTimeout(onClose, 800);
   };
   const closed = !ticked && (step?.status === "completed" || step?.status === "dismissed");
-  const updated = new Date(step?.updated_at || updatedAt);
   return (
     <Dialog.Root open={!!step} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
@@ -136,10 +136,9 @@ export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
                 <Dialog.Close className="fh-iconbtn" aria-label="Close"><X aria-hidden /></Dialog.Close>
               </div>
               <div className="fh-drawer-body">
-                <section className="fh-pcard" aria-labelledby="fh-about-h">
-                  <p className="fh-label" id="fh-about-h">About this step</p>
+                <section className="fh-pcard">
                   <Dialog.Title className="fh-ptitle"><span className={ticked ? "mo-crossed" : undefined}>{step.title}</span></Dialog.Title>
-                  <p className="fh-ptext">{maskMoney(step.about || step.description)}</p>
+                  <p className="fh-ptext">{maskMoney(step.description || step.about || "")}</p>
                   {step.rows.length > 0 && (
                     <dl className="fh-rows">
                       {step.rows.map((r) => (
@@ -150,7 +149,9 @@ export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
                       ))}
                     </dl>
                   )}
-                  {step.note && <p className="fh-ptext fh-muted">{step.note}</p>}
+                  {(step.note || (step.about && step.description)) && (
+                    <Explain label="How this works">{step.description && step.about && <p>{maskMoney(step.about)}</p>}{step.note && <p>{step.note}</p>}</Explain>
+                  )}
                   {step.user_context && (
                     <div className="fh-context">
                       <p className="fh-label">Your context</p>
@@ -166,14 +167,14 @@ export function StepPanel({ step, updatedAt, onClose, actions, onEdit }: {
                       // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       : step.link.to && <Link to={step.link.to} search={step.link.search as any} className="hp-link">{step.link.label}</Link>
                   )}
-                  <p className="fh-updated"><Clock3 aria-hidden />Updated {updated.toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric" })}, {updated.toLocaleTimeString("en-AU", { hour: "numeric", minute: "2-digit" }).toLowerCase()}{step.source ? ` · ${step.source}` : ""}</p>
+                  {step.source && <p className="fh-updated">{step.source}</p>}
                 </section>
                 {step.considerations.length > 0 && (
                   <section className="fh-pcard" aria-labelledby="fh-consider-h">
                     <p className="fh-label" id="fh-consider-h">Things to consider</p>
                     <ul className="fh-consider">
                       {step.considerations.map((c) => (
-                        <li key={c.title}><span className="fh-tile fh-tile--xs"><Lightbulb aria-hidden /></span><div><b>{c.title}</b><p>{c.body}</p></div></li>
+                        <li key={c.title}><details><summary>{c.title}<ChevronDown aria-hidden /></summary><p>{c.body}</p></details></li>
                       ))}
                     </ul>
                   </section>
@@ -229,23 +230,21 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
             {screen === "options" && (
               <>
                 <Dialog.Title className="fh-full-title">Personalise this step</Dialog.Title>
-                <p className="fh-full-sub">Share more about your situation so HelloMaal can make this step more relevant to you.</p>
                 <ul className="fh-options">
-                  <li><button type="button" onClick={() => setScreen("context")}><span className="fh-tile fh-tile--sm"><MessageSquareText aria-hidden /></span>Add context about my situation</button></li>
+                  <li><button type="button" onClick={() => setScreen("context")}><span className="fh-tile fh-tile--sm"><MessageSquareText aria-hidden /></span>Add context</button></li>
                   <li><button type="button" onClick={() => { onClose(); openAddAccount(); }}><span className="fh-tile fh-tile--sm"><Landmark aria-hidden /></span>Add missing accounts</button></li>
-                  <li><button type="button" onClick={() => setScreen("na")}><span className="fh-tile fh-tile--sm"><EyeOff aria-hidden /></span>This step doesn’t apply to me</button></li>
-                  <li><button type="button" onClick={onDone}><span className="fh-tile fh-tile--sm"><CircleCheck aria-hidden /></span>Mark this step as done</button></li>
+                  <li><button type="button" onClick={() => setScreen("na")}><span className="fh-tile fh-tile--sm"><EyeOff aria-hidden /></span>Doesn’t apply to me</button></li>
+                  <li><button type="button" onClick={onDone}><span className="fh-tile fh-tile--sm"><CircleCheck aria-hidden /></span>Mark done</button></li>
                 </ul>
-                <p className="fh-full-note">Add missing accounts opens the Add account window.</p>
               </>
             )}
             {screen === "context" && step && (
               <form onSubmit={(e) => { e.preventDefault(); onContext(text); }}>
                 <Dialog.Title className="fh-full-title">Add context</Dialog.Title>
-                <p className="fh-full-sub">Tell HelloMaal anything that changes this step for you. It stays with this step and goes with your questions to HelloMaal AI about it.</p>
+                <p className="fh-full-sub">Goes with your questions to HelloMaal AI about this step.</p>
                 <AreaField label={`About “${step.title}”`} rows={5} maxLength={500} value={text} onChange={setText}
                   placeholder="For example: my employer pays 15% super, or we plan to buy a home in two years." />
-                <p className="fh-full-note fh-left">{500 - text.length} characters left. Don’t include account numbers.</p>
+                <p className="fh-full-note fh-left">{500 - text.length} left. No account numbers.</p>
                 <div className="fh-full-actions">
                   <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
                   <button type="submit" className="hp-btn hp-btn--ink">Save context</button>
@@ -254,11 +253,11 @@ function PersonaliseDialog({ step, onClose, onContext, onNotApplicable, onDone }
             )}
             {screen === "na" && step && (
               <>
-                <Dialog.Title className="fh-full-title">This step doesn’t apply to me</Dialog.Title>
-                <p className="fh-full-sub">We’ll move “{step.title}” to Dismissed and stop showing it in your plan. You can move it back at any time.</p>
+                <Dialog.Title className="fh-full-title">Dismiss this step?</Dialog.Title>
+                <p className="fh-full-sub">You can move it back any time.</p>
                 <div className="fh-full-actions">
                   <button type="button" className="hp-btn" onClick={() => setScreen("options")}>Back</button>
-                  <button type="button" className="hp-btn hp-btn--ink" onClick={onNotApplicable}><CircleSlash aria-hidden />Dismiss this step</button>
+                  <button type="button" className="hp-btn hp-btn--ink" onClick={onNotApplicable}><CircleSlash aria-hidden />Dismiss</button>
                 </div>
               </>
             )}

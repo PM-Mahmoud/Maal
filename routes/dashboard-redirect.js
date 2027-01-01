@@ -9,7 +9,7 @@ const DASHBOARD_REDIRECTS = {
   '/ask': '/app/advisor',
   '/research': '/app/advisor',
   '/radar': '/app/advisor',
-  '/profile': '/app/financial-health?view=profile',
+  '/profile': '/app/financial-health',
   '/portfolio': '/app/invest',
 };
 module.exports = function redirectDashboard(req, res) {

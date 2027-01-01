@@ -48,7 +48,7 @@ html .mh-main :is(.hp-list, .hp-table, .sp-table-wrap, .so-cat-list, .tx-rowcard
 html .mh-main :is(.ac-txn, .ac-hecs-stat, .hp-acc-row, .hp-list > li, .sp-list > li, .so-txn, .so-cat-row, .so-week-row, .iv-table th, .iv-table td, .iv-classes li, .iv-pager,
   .mw-row, .mw-news li, .mw-stats > div, .eq-pf-head, .eq-table th, .eq-table td, .eq-table tr, .eq-card-top, .ep-table th, .ep-table td, .ep-faq-item, .ep-signsteps li, .ep-doclist li,
   .ep-people li, .ep-docrow, .fc-table th, .fc-table td, .fc-ctable th, .fc-ctable td, .fc-evlist li, .fc-changes li, .fc-crow, .fc-card-head, .fc-main-head, .gl-plan-link, .gl-rows > div,
-  .gl-activity li, .fd-list li, .fh-inputs li, .fh-how li, .fh-rows > div, .fh-options li, .sv-row, .sv-faq-item, .st-row, .st-data-row, .nt-list > li, .nt-row, .bd-tr, .bd-txn,
+  .gl-activity li, .fh-inputs li, .fh-how li, .fh-rows > div, .fh-options li, .sv-row, .sv-faq-item, .st-row, .st-data-row, .nt-list > li, .nt-row, .bd-tr, .bd-txn,
   .bg-goals, .bg-rows > li, .ct-set-th, .rc-txn, .rc-table th, .rc-table td, .rp-table th, .rp-table td, .cr-row, .cr-card-eyebrow, .ss-head, .ss-row, .ss-list-row, .sp-table th, .sp-table td,
   .hp-table th, .hp-table td, .tx-table th, .tx-table td, .tx-table tr, .tx-row, .tx-more, .tx-selectall-m, .tx-summary-range, .vt-file, .vt-thead,
   .zk-table th, .zk-table td, .zk-table tr, .zk-brow:not([data-strong])) { border-top-color: transparent; border-bottom-color: transparent; }
