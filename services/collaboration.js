@@ -86,7 +86,9 @@ async function addMemberHandler(req, res) {
       return res.status(402).json({ error: 'Join HelloMaal in Settings › Membership to invite someone.', code: 'membership_needed' });
     }
     const row = await collaborationDb.inviteMember(
-      positiveId(req.params.householdId, 'household id'), actorId, invite.email, invite.ownership
+      positiveId(req.params.householdId, 'household id'), actorId, invite.email,
+      // Percentages are set on the website only.
+      req.appSignIn ? undefined : invite.ownership
     );
     if (!row) return res.status(403).json({ error: 'Only the household owner can invite members.' });
     // To the address as typed: the stored one is the form sign-up uses.

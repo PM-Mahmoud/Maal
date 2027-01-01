@@ -61,6 +61,10 @@ async function test(name, fn) {
     assert.equal(res.statusCode, 201);
     assert.deepEqual(calls, [['inviteMember', '5', '1', 'partner@example.com', 40]]);
     assert.equal(res.body.status, 'pending');
+    calls.length = 0;
+    await collaboration.addMemberHandler({ ...req('1', { householdId: '5' }, { email: 'partner@example.com', ownership: 40 }), appSignIn: { id: 1 } }, fakeRes());
+    assert.deepEqual(calls, [['inviteMember', '5', '1', 'partner@example.com', undefined]], 'the iPhone app can’t set a percentage');
+    calls.length = 0;
   });
 
   await test('the person who invites pays, so an ended trial or someone else’s membership is not enough', async () => {
