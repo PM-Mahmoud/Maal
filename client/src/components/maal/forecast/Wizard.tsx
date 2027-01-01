@@ -131,7 +131,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 function Intro({ onNext }: { onNext: () => void }) {
   return (
     <>
-      <Title lead="See where your money is heading.">Forecast your financial future</Title>
+      <Title>Forecast your financial future</Title>
       <ul className="fw-benefits">
         <li><ChartSpline aria-hidden /><strong>Your net worth and cash flow, year by year</strong></li>
         <li><CalendarHeart aria-hidden /><strong>Life’s big moments, like a home or a child</strong></li>

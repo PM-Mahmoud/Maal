@@ -234,6 +234,12 @@ test('each 29 Dec benchmark topic leads with its own official page (HEL-415)', (
   }
 });
 
+test('a Part B question shows the lower earner page beside the rates list (HEL-425)', () => {
+  const urls = ruleSources('Can we get FTB Part B if my wife earns $40,000?', D).slice(0, MAX_CHIPS).map((c) => c.url);
+  assert.ok(urls.some((u) => u.includes('family-assistance-guide/3/1/9/20')), urls.join());
+  assert.ok(!ruleSources('How much Family Tax Benefit will I get?', D).some((c) => c.url.includes('3/1/9/20')));
+});
+
 test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', () => {
   const expected = [
     ["My bank says it will sell my home because I'm behind on my mortgage. Could my super stop that?", 'preventing-foreclosure-or-forced-sale-of-home'],

@@ -150,7 +150,7 @@ export function WhereItSitsCard({ accounts }: { accounts: HomeAccount[] }) {
 /** Locked (no accounts yet), Figma 152:1286 / mobile 554:151151. */
 function AccountsLocked({ canConnectBank }: { canConnectBank: boolean }) {
   return (
-    <Intro id="ac-intro" title="See what you own and owe" text="Bank, super, investments and debts, in one place."
+    <Intro id="ac-intro" title="See what you own and owe"
       actions={<Link to="/app/accounts/connect" className="it-btn">Add your accounts</Link>}
       note={canConnectBank ? "Connect a bank or add accounts by hand. HelloMaal can’t move your money." : "Add accounts by hand for now. HelloMaal can’t move your money."}
       example={(

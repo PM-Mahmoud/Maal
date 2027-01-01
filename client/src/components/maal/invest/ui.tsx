@@ -71,7 +71,7 @@ const BENEFITS: IntroBenefit[] = [
  */
 export function LockedState({ onAdd }: { onAdd: () => void }) {
   return (
-    <Intro id="iv-intro" title="Track your investments" text="See all your shares, ETFs and crypto in one place."
+    <Intro id="iv-intro" title="Track your investments"
       actions={<button type="button" className="it-btn" onClick={onAdd}>Add your investments</button>}
       note="Brokerage connections are coming soon. For now, add your shares, ETFs and crypto by hand."
       example={(

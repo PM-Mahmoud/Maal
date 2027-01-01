@@ -630,6 +630,16 @@ test('reviewed rules carry the 31 Dec 2026 benchmark fixes (HEL-425)', () => {
   assert.match(rule('Child support and Family Tax Benefit Part A'), /Part A can be cut for money that never came/);
   assert.match(rule('Grandparents raising grandchildren'), /grandparent COUPLE, Part B does not stop when the youngest turns 13/);
   assert.match(rule('Family Tax Benefit'), /youngest turns 13, EXCEPT grandparent carers/);
+  // Part B ends where 20% of the excess uses up the yearly rate and supplement.
+  const partB = rule('Family Tax Benefit Part B: two income limits for a couple');
+  assert.match(partB, /LOWER earner's own income[\s\S]*20 cents for each dollar[\s\S]*Age Pension, the main earner's test is not applied, but the lower earner's test STILL is/);
+  const free = 7154;
+  for (const [fortnight, limit] of [[200.34, 35661], [139.86, 27777]]) {
+    assert.ok(partB.includes(money(free)) && partB.includes(money(limit)));
+    const supplement = (limit - free) * 0.2 - fortnight * 365 / 14;
+    assert.ok(supplement > 470 && supplement < 485, 'one supplement fits both limits: ' + supplement);
+  }
+  assert.match(rule('HECS or HELP and a low family income'), /worked out on the person's OWN income[\s\S]*CAN remove it/);
 
   // The dental cap set for 2026 visits runs to the end of 2027.
   assert.ok(!/REVIEWED FOR THE PERIOD TO/.test(rule('Child Dental Benefits Schedule', '2027-12-31')));

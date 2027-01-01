@@ -20,7 +20,7 @@ export type ComingSoonFeature = {
   /** Page title in the header bar. */
   title: string;
   headline: string;
-  text: string;
+  text?: string;
   /** Small reassurance line under the button. */
   reassurance: string;
   preview: Preview;
@@ -47,7 +47,6 @@ export const COMING_SOON: Record<ComingSoonKey, ComingSoonFeature> = {
     key: "credit-score",
     title: "Credit score",
     headline: "Understand your credit score",
-    text: "See where your score sits and what moves it.",
     reassurance: FREE,
     preview: { kind: "credit", score: 742, band: "Good", marker: 3, change: "+12 since last month" },
     benefits: [
