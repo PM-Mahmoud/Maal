@@ -124,6 +124,16 @@ test('at the monthly limit the app and the website both get the figures alone', 
   }
 });
 
+test('at the daily AI spend cap the figures come alone and no credit is spent (HEL-414)', async (t) => {
+  t.after(() => { delete process.env.AI_DAILY_CAPS_USD; });
+  process.env.AI_DAILY_CAPS_USD = 'budget_wording=0';
+  calls.length = 0;
+  const body = await (await suggestion({ 'Sec-Fetch-Site': 'same-origin' })).json();
+  assert.equal(body.suggestion.enoughData, true);
+  assert.deepEqual([body.wording, body.wording_status], [null, 'unavailable']);
+  assert.deepEqual(calls, []);
+});
+
 test('a wrong key is refused, and another bearer token with a cookie does not get past the browser check', async () => {
   calls.length = 0;
   assert.equal((await fromApp(`hmapp_${'b'.repeat(43)}`)).status, 401);
