@@ -81,7 +81,7 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
   );
 }
 
-export type MenuAction = "open" | "edit" | "monthly" | "forecast" | "reached" | "archive" | "unarchive" | "delete";
+export type MenuAction = "open" | "edit" | "new_target" | "monthly" | "forecast" | "reached" | "archive" | "unarchive" | "delete";
 
 /** Goal ⋯ menu (Figma 279:1549 card, 279:1081 drawer). */
 export function GoalMenu({ label, onAction, canForecast, reached, archived, showOpen = true, showEdit = true, showMonthly = true, triggerClass = "gl-iconbtn" }: {

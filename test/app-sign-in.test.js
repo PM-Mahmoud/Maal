@@ -192,7 +192,7 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
   for (const url of ['/admin', '/billing/x']) {
     assert.deepEqual(await (await fetch(base() + url, { headers: bearer(key) })).json(), { userId: null }, url);
   }
-  for (const url of ['/api/v1/collaboration/grants', '/api/v1/collaboration/households/1/members', '/api/v1/partners/x/consents', '/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/', '/api/v1/security/2fa/start']) {
+  for (const url of ['/api/v1/collaboration/grants', '/api/v1/collaboration/households/1/members', '/api/v1/partners/x/consents', '/api/auth/login', '/api/AUTH/login', '/api/v1/api-tokens', '/api/v1/api-tokens/']) {
     assert.equal((await post(url, {}, bearer(key))).status, 403, url);
   }
   for (const url of ['/api//v1/api-tokens', '/api//v1/webhooks', '/api//v1/security/2fa/start', '/api//auth/login', '/api/v1//api-tokens', '/API//v1/api-tokens']) {
@@ -200,6 +200,11 @@ test('a key does nothing outside /api and cannot mint credentials', async () => 
     assert.ok(r.status >= 400, `${url} ${r.status}`);
   }
   assert.equal((await fetch(`${base()}/api/v1/api-tokens`, { headers: bearer(key) })).status, 200);
+});
+
+test('a key reaches the two-step setting, which asks for its own proof', async () => {
+  const key = await getKey();
+  assert.deepEqual(await (await post('/api/v1/security/2fa/start', {}, bearer(key))).json(), { userId: 7 });
 });
 
 test('a key never reaches the staff tools, even to read, but can read shared access', async () => {

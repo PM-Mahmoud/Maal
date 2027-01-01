@@ -24,14 +24,15 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
     state,
     findUserById: async (id) => { log('findUserById', [id]); return id === state.id ? { id: state.id, email: state.email, two_factor_enabled: state.two_factor_enabled, provider: state.provider } : null; },
     findUserByEmail: async (e) => { log('findUserByEmail', [e]); return e === state.email ? { id: state.id, email: state.email, password_hash: state.password_hash, credential_version: state.credential_version } : null; },
-    setOtp: async (id, code, exp) => { log('setOtp', [id]); state.otp = code; state.otpExp = exp.getTime(); },
+    setOtp: async (id, code, exp, opts) => { log('setOtp', [id]); state.otp = code; state.otpPurpose = opts.purpose; state.otpExp = exp.getTime(); },
     getOtpLockStatus: async (id) => { log('getOtpLockStatus', [id]); return { otp_attempts: state.attempts, otp_locked_until: state.lockedUntil }; },
     withSecurityAttempt: async (id, verify) => {
       log('withSecurityAttempt', [id]);
       if (id !== state.id) return 'missing';
       const outcome = await verify(state, state.lockedUntil > new Date(), {
-        consumeOtp: async (code) => {
+        consumeOtp: async (code, { purpose = null } = {}) => {
           if (code !== state.otp || state.otpExp <= Date.now()) return false;
+          if (purpose && purpose !== state.otpPurpose) return false;
           state.otp = null;
           return true;
         },
@@ -60,11 +61,11 @@ function fakeUsers({ twoFactor = false, passwordHash = 'hash:pw', email = 'mahmo
   };
 }
 
-async function withServer(router, userId, fn) {
+async function withServer(router, userId, fn, { app: fromApp = false } = {}) {
   const app = express();
   app.use(express.json());
   const session = userId ? { userId, save: (cb) => cb() } : {};
-  app.use((req, _res, next) => { req.session = session; next(); });
+  app.use((req, _res, next) => { req.session = fromApp ? { userId } : session; if (fromApp) req.appSignIn = { id: '3' }; next(); });
   app.use('/api', router);
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -358,6 +359,64 @@ test('withSecurityAttempt refuses a second attempt on the same account instead o
   assert.ok(!statements.some((q) => /FROM users WHERE id/.test(q)), 'the account is not read');
   assert.ok(!statements.some((q) => /otp_attempts/.test(q)), 'the attempt is not counted');
   assert.ok(statements.includes('ROLLBACK') && released, 'the connection is returned at once');
+});
+
+// ─── From the iPhone app: no session between requests ───────────────────────
+const inApp = { app: true };
+
+test('app: the emailed code turns two-step on, and every iPhone is signed out', async () => {
+  const users = fakeUsers();
+  const { router, sent } = build(users);
+  await withServer(router, 7, async ({ post }) => {
+    assert.strictEqual((await post('/start', { purpose: 'enable' })).status, 200);
+    assert.strictEqual(sent.length, 1);
+    assert.strictEqual((await (await post('/confirm', { code: '123456' })).json()).code, 'no_pending', 'the app must say what it is confirming');
+    const wrong = await post('/confirm', { code: '000000', purpose: 'enable' });
+    assert.strictEqual((await wrong.json()).code, 'wrong_code');
+    assert.strictEqual(users.state.two_factor_enabled, false);
+    const r = await post('/confirm', { code: '123456', purpose: 'enable' });
+    assert.deepStrictEqual(await r.json(), { ok: true, enabled: true });
+    assert.deepStrictEqual(router.iphonesOut, [7]);
+  }, inApp);
+});
+
+test('app: a code emailed for something else changes nothing', async () => {
+  const users = fakeUsers({ twoFactor: true, passwordHash: null, provider: 'google' });
+  const { router } = build(users);
+  await withServer(router, 7, async ({ post }) => {
+    for (const purpose of ['login', 'verify', 'settings', 'app_enable']) {
+      Object.assign(users.state, { otp: '123456', otpExp: Date.now() + 60000, otpPurpose: purpose, attempts: 0 });
+      assert.strictEqual((await (await post('/confirm', { code: '123456', purpose: 'disable' })).json()).code, 'wrong_code', purpose);
+    }
+    assert.strictEqual(users.state.two_factor_enabled, true);
+    users.state.attempts = 0;
+    await post('/start', { purpose: 'disable' });
+    assert.deepStrictEqual(await (await post('/confirm', { code: '123456', purpose: 'disable' })).json(), { ok: true, enabled: false });
+  }, inApp);
+});
+
+test('app: a member with a password needs it to turn two-step off', async () => {
+  const users = fakeUsers({ twoFactor: true });
+  const { router, sent } = build(users);
+  await withServer(router, 7, async ({ post }) => {
+    assert.strictEqual((await (await post('/start', { purpose: 'disable' })).json()).code, 'password_required');
+    assert.strictEqual(sent.length, 0);
+    assert.strictEqual((await (await post('/disable', { password: 'nope' })).json()).code, 'wrong_password');
+    assert.strictEqual(users.state.two_factor_enabled, true);
+    assert.deepStrictEqual(await (await post('/disable', { password: 'pw' })).json(), { ok: true, enabled: false });
+    assert.deepStrictEqual(router.iphonesOut, [7]);
+  }, inApp);
+});
+
+test('app: five wrong codes lock it, the right one included', async () => {
+  const users = fakeUsers();
+  const { router } = build(users);
+  await withServer(router, 7, async ({ post }) => {
+    await post('/start', { purpose: 'enable' });
+    for (let i = 0; i < 5; i += 1) await post('/confirm', { code: '000000', purpose: 'enable' });
+    assert.strictEqual((await post('/confirm', { code: '123456', purpose: 'enable' })).status, 429);
+    assert.strictEqual(users.state.two_factor_enabled, false);
+  }, inApp);
 });
 
 (async () => {
