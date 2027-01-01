@@ -42,7 +42,7 @@ module.exports = function registerFamilyMocks(app) {
   app.get(`${base}/households/5`, (_req, res) => {
     const covered = state === 'covered';
     res.json({
-      id: '5', role: covered ? 'member' : 'owner',
+      id: '5', role: covered ? 'member' : 'owner', covers: true,
       members: [{ user_id: YOU, name: 'Alex Morgan', role: covered ? 'member' : 'owner' }, ...(sharing() ? [{ user_id: SARA, name: 'Sara Lee', role: covered ? 'owner' : 'member' }] : [])],
       invites: state === 'sent' ? [{ id: '9', invitee_email: email }] : [],
     });
@@ -57,7 +57,7 @@ module.exports = function registerFamilyMocks(app) {
   app.get(`${base}/households/5/wealth`, (_req, res) => res.json(householdWealth(shares(), YOU)));
   app.get(`${base}/households/5/shares`, (_req, res) => res.json({
     accounts: accounts.map(([table, id, kind, a]) => ({
-      table, id, kind, name: a.label, canShare: a.source === 'manual', level: mine.has(id) ? 'balance' : 'private',
+      table, id, kind, name: a.label, canShare: a.source === 'manual', hidden: false, level: mine.has(id) ? 'balance' : 'private',
       shareId: mine.has(id) ? `1${id}` : null, sameAs: mine.get(id) ?? null,
     })),
   }));

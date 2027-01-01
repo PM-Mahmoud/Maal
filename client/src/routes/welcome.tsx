@@ -370,7 +370,8 @@ function AllSetStep({ firstName }: { firstName: string }) {
   const trial = usage?.trial;
   // Next stop is Home: don't greet someone who just finished with the Join pop-up.
   useEffect(() => markJoinOfferSeen(trial), [trial]);
-  const paid = !!usage?.paid;
+  // A partner's membership covers them too, so there is nothing to offer.
+  const paid = !!(usage?.paid || usage?.coveredByFamily);
   const ends = endDate(trial?.endsAt);
 
   let heading = `You’re all set${name}.`;

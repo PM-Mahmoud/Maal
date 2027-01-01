@@ -149,7 +149,7 @@ function Sharing({ household, accounts, wealth, reload }: {
   return (
     <div className="st-body" style={{ marginTop: 0 }}>
       <Card label={`${name} can see`} labelId="fm-mine">
-        <p className="st-lede">The name, bank and balance of what you turn on. Never your transactions.</p>
+        <p className="st-lede">The name, bank and balance of what you turn on, and a home’s mortgage. Never your transactions.</p>
         {accounts.length === 0 && <p className="st-note">Add an account and it shows here. <Link to="/app/accounts/connect" className="fm-link">Add account</Link></p>}
         <ul className="fm-list">
           {accounts.map((a) => {
@@ -163,11 +163,12 @@ function Sharing({ household, accounts, wealth, reload }: {
                 <div className="fm-row">
                   <span className="fm-name" id={id}>
                     <span>{a.name}</span>
-                    {!a.canShare && <small>Connected accounts can’t be shared yet</small>}
+                    {!a.canShare ? <small>Connected accounts can’t be shared yet</small>
+                      : a.hidden && <small>Hidden from net worth, so it isn’t shown</small>}
                     {joint && !a.sameAs && <small>Joint, counted once</small>}
                   </span>
                   <button type="button" role="switch" className="st-switch" aria-checked={on} aria-labelledby={id}
-                    disabled={!a.canShare || busy === a.table + a.id} onClick={() => void save(a, !on)} />
+                    disabled={!a.canShare || (a.hidden && !on) || busy === a.table + a.id} onClick={() => void save(a, !on)} />
                 </div>
                 {on && (a.sameAs || (!joint && matches.length > 0)) && (
                   <SelectField className="fm-joint" label="Joint account?" value={a.sameAs ?? ""} placeholder="No"
@@ -192,7 +193,7 @@ function Sharing({ household, accounts, wealth, reload }: {
         <button type="button" className="st-link-danger" onClick={() => setConfirm(true)}>Stop sharing with {name}</button>
       </div>
       <ConfirmDialog open={confirm} onOpenChange={setConfirm} title={`Stop sharing with ${name}?`}
-        description={`You stop seeing each other’s accounts straight away. ${runs ? `Your membership no longer covers ${name}.` : `${name}’s membership no longer covers you.`}`}
+        description={`You stop seeing each other’s accounts straight away.${!household.covers ? "" : runs ? ` Your membership no longer covers ${name}.` : ` ${name}’s membership no longer covers you.`}`}
         actions={(
           <>
             <button type="button" className="st-btn st-btn--secondary" onClick={() => setConfirm(false)}>Keep sharing</button>

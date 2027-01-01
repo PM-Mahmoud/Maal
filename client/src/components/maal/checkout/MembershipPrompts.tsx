@@ -3,6 +3,8 @@ import { useLocation } from "@tanstack/react-router";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, Clock, Lock, LogOut, X } from "lucide-react";
 import { OPEN_AI_EVENT } from "@/components/maal/ai/api";
+import { InviteLine } from "@/components/maal/family/InviteLine";
+import { getIncoming, type IncomingInvite } from "@/components/maal/family/api";
 import { useLogout } from "@/components/maal/app/Logout";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { usePrivacy } from "@/components/maal/home/prefs";
@@ -119,6 +121,15 @@ export function MembershipGate({ children }: { children: ReactNode }) {
   const locked = usePaywallLock();
   const endedLabel = useEndedLabel(paywalled);
   const saved = useSaved(paywalled);
+  // A partner's membership may cover them, so an invite comes before the offer.
+  // Read again on the way back from Settings, where they may have answered it.
+  const [invite, setInvite] = useState<IncomingInvite | null | undefined>(undefined);
+  useEffect(() => {
+    if (!locked) return;
+    let live = true;
+    getIncoming().then((list) => { if (live) setInvite(list[0] ?? null); }).catch(() => { if (live) setInvite(null); });
+    return () => { live = false; };
+  }, [locked]);
 
   // HelloMaal AI is locked everywhere, Settings included (AppShell leaves its
   // host out), so asking for it by button or ⌘/ brings up the offer instead.
@@ -139,12 +150,13 @@ export function MembershipGate({ children }: { children: ReactNode }) {
   if (!paywalled) return <>{children}</>;
 
   const p = priceLine(offer);
-  const cardOpen = asked || (locked && !dismissed);
+  const cardOpen = asked || (locked && !dismissed && invite === null);
   const closeCard = () => { setAsked(false); if (locked) setDismissed(true); };
 
   return (
     <>
       {!locked ? children : <>
+      {invite && <div className="mh mh-gutter-x fm-locked"><InviteLine from={invite.invited_by_name} /></div>}
       <div className="mg mg-locked" role="region" aria-label="Membership">
         <Lock className="mg-locked-icon" aria-hidden="true" />
         <p className="mg-locked-text"><strong>{endedLabel}.</strong> <span>Your data is saved and waiting for you.</span></p>

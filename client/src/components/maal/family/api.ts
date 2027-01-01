@@ -7,11 +7,15 @@ export type Household = {
   members: { user_id: string; name: string | null; email: string; role: "owner" | "member" }[];
   /** Only the person who sent them gets these. */
   invites: { id: string; invitee_email: string }[];
+  /** The first person's membership covers the other one: a free trial doesn't. */
+  covers: boolean;
 };
 export type IncomingInvite = { id: string; invited_by_name: string | null };
 /** One of the member's own accounts, and what the other person sees of it. */
 export type OwnAccount = {
   table: string; id: string; kind: Kind; name: string; canShare: boolean;
+  /** Left out of net worth, so nobody else sees it either. */
+  hidden: boolean;
   level: "private" | "balance"; shareId: string | null; sameAs: string | null;
 };
 export type SharedAccount = {

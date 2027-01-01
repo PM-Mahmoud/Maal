@@ -14,7 +14,8 @@ import {
 } from "./SideCards";
 import { SpendingCard } from "./SpendingCard";
 import { NextStepCard } from "./NextStepCard";
-import { InviteLine, TogetherCard } from "../family/Together";
+import { InviteLine } from "../family/InviteLine";
+import { TogetherCard } from "../family/Together";
 import { setTogether, useTogether, useView, useWhose } from "./prefs";
 import { useHomeData } from "./useHomeData";
 import "./home.css";
@@ -34,7 +35,8 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
   const totals = useMemo(() => filteredTotals(data.accounts, null), [data.accounts]);
   // Someone they share with: Together is what both chose to share, and Mine is everything they added.
   const household = data.family?.household ?? null;
-  const together = useTogether() && !!household;
+  const together = useTogether(household?.id);
+  const onTogether = household ? (on: boolean) => setTogether(on ? household.id : null) : undefined;
   // Without that, Mine and Together split accounts they marked as the partner's own.
   const whose = useWhose();
   const simple = useView() === "simple";
@@ -50,9 +52,9 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
       <div className="mh-page">
         <HomeHeader name={data.name} tab={tab} />
         {data.family?.invite && tab === "overview" && <InviteLine from={data.family.invite.from} />}
-        {tab === "overview" && together && household ? (
+        {tab === "overview" && together && household && onTogether ? (
           // Spending, budget, score and goals are never shared, so they step aside here.
-          <TogetherCard household={household} onChange={setTogether} />
+          <TogetherCard household={household} onChange={onTogether} />
         ) : tab === "accounts" ? (
           <AccountsTab accounts={accounts} hiddenAccounts={hiddenAccounts} who={who} snapshots={data.snapshots}
             loading={data.loading} error={data.errors.accounts} onRefresh={() => void data.reload()} />
@@ -78,7 +80,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
               <NetWorthCard
                 accounts={accounts}
                 who={who}
-                onTogether={household ? setTogether : undefined}
+                onTogether={onTogether}
                 snapshots={data.snapshots}
                 loading={data.loading}
                 error={data.errors.accounts}

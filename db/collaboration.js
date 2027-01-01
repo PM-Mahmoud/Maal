@@ -1,5 +1,6 @@
 'use strict';
 
+const { createHash } = require('crypto');
 const pool = require('./pool');
 const {
   normalizeEmail,
@@ -23,10 +24,24 @@ const { summarizeCanonicalSnapshot, summarizeCanonicalAllocation, valuationFresh
 // 2027). Otherwise the adults are equal, and anyone can leave. When the owner
 // leaves or deletes their login, the person who joined next takes over.
 
+// Joining and inviting both depend on who a person already shares with, so they
+// happen one at a time for everyone involved. Taken before any row lock, lowest
+// id first, so two people can't each wait for the other.
+async function lockPeople(client, ...userIds) {
+  const ids = [...new Set(userIds.map(String))].sort((a, b) => Number(a) - Number(b));
+  for (const id of ids) await client.query("SELECT pg_advisory_xact_lock(hashtextextended('household-person:' || $1::text, 0))", [id]);
+}
+
+const tooMany = (message) => Object.assign(new Error(message), { statusCode: 429 });
+const MAX_HOUSEHOLDS = 10;
+
 async function createHousehold(userId, name) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await lockPeople(client, userId);
+    const made = (await client.query('SELECT COUNT(*)::int AS made FROM households WHERE created_by = $1', [userId])).rows[0].made;
+    if (made >= MAX_HOUSEHOLDS) throw tooMany('You have reached the limit for households.');
     const household = (await client.query(
       'INSERT INTO households(name,created_by) VALUES($1,$2) RETURNING *',
       [normalizeHouseholdName(name), userId]
@@ -53,7 +68,7 @@ async function listHouseholds(userId) {
        FROM households h
        JOIN household_members hm ON hm.household_id = h.id
       WHERE hm.user_id = $1 AND hm.status = 'active'
-      ORDER BY people DESC, h.created_at`,
+      ORDER BY people DESC, hm.joined_at, h.id`,
     [userId]
   )).rows;
 }
@@ -152,20 +167,45 @@ async function hasPendingInvite(email) {
   )).rows.length > 0;
 }
 
+// An invite lets an address past the waitlist, so one member can only name so
+// many different ones. Withdrawn and declined invites count too, and so do those
+// of a household that has ended. The lifetime number matches a friend's referral code (lib/referrals.js).
+const NEW_ADDRESSES_A_DAY = 5;
+const NEW_ADDRESSES_EVER = 20;
+
+async function countAddress(client, userId, address) {
+  const hash = createHash('sha256').update(address).digest('hex');
+  const named = (await client.query(
+    `SELECT COUNT(*)::int AS ever,
+            COUNT(*) FILTER (WHERE first_invited_at > NOW() - INTERVAL '24 hours')::int AS today,
+            COALESCE(BOOL_OR(address_hash = $2), FALSE) AS known
+       FROM household_invited_addresses WHERE user_id = $1`, [userId, hash]
+  )).rows[0];
+  if (named.known) return;
+  if (named.ever >= NEW_ADDRESSES_EVER) throw tooMany('You have reached the limit for invites. Contact support if you need another.');
+  if (named.today >= NEW_ADDRESSES_A_DAY) throw tooMany('That’s enough invites for today. Try again tomorrow.');
+  await client.query('INSERT INTO household_invited_addresses(user_id, address_hash) VALUES($1,$2)', [userId, hash]);
+}
+
 async function inviteMember(householdId, actorId, email, ownership = 100) {
+  return inTransaction((client) => inviteIn(client, householdId, actorId, email, ownership));
+}
+
+async function inviteIn(client, householdId, actorId, email, ownership) {
   const share = normalizeOwnership(ownership);
   const inviteeEmail = inviteAddress(email);
-  if (await ownAddress(pool, actorId) === inviteeEmail) {
+  await lockPeople(client, actorId);
+  if (await ownAddress(client, actorId) === inviteeEmail) {
     throw new Error('Invalid invite: you cannot invite yourself.');
   }
-  const runsIt = (await pool.query(
+  const runsIt = (await client.query(
     "SELECT 1 FROM household_members WHERE household_id = $1 AND user_id = $2 AND role = 'owner' AND status = 'active'",
     [householdId, actorId]
   )).rows.length > 0;
   if (!runsIt) return null;
-  if (PEOPLE_LIMIT === 2 && await sharesWithSomeone(pool, actorId)) throw householdFull();
+  if (PEOPLE_LIMIT === 2 && await sharesWithSomeone(client, actorId)) throw householdFull();
   // Refuse early when no place is left, counting invites still waiting.
-  const places = (await pool.query(
+  const places = (await client.query(
     `SELECT COUNT(DISTINCT member.user_id)
             + (SELECT COUNT(DISTINCT i.invitee_email) FROM household_invites i
                 WHERE i.invited_by = $1 AND i.status = 'pending' AND i.invitee_email <> $2) AS taken
@@ -175,7 +215,8 @@ async function inviteMember(householdId, actorId, email, ownership = 100) {
     [actorId, inviteeEmail]
   )).rows[0];
   if (Number(places?.taken) >= PEOPLE_LIMIT) throw householdFull();
-  return (await pool.query(
+  await countAddress(client, actorId, inviteeEmail);
+  return (await client.query(
     `INSERT INTO household_invites(household_id,invitee_email,invited_by,ownership)
      SELECT $1, $3, $2, $4
       WHERE EXISTS (
@@ -213,9 +254,12 @@ async function acceptHouseholdInvite(inviteId, userId) {
     const address = await ownAddress(client, userId);
     // Lock before changing the invite, in the same order as leaving does.
     const waiting = (await client.query(
-      "SELECT household_id FROM household_invites WHERE id = $1 AND status = 'pending' AND invitee_email = $2",
+      `SELECT i.household_id, owner.user_id AS owner_id FROM household_invites i
+         JOIN household_members owner ON owner.household_id = i.household_id AND owner.role = 'owner' AND owner.status = 'active'
+        WHERE i.id = $1 AND i.status = 'pending' AND i.invitee_email = $2`,
       [inviteId, address]
     )).rows[0];
+    if (waiting) await lockPeople(client, userId, waiting.owner_id);
     const ownerId = waiting ? await lockHousehold(client, waiting.household_id) : null;
     const invite = ownerId && (await client.query(
       `UPDATE household_invites
@@ -394,12 +438,16 @@ async function leave(client, householdId, userId) {
 
 /** Anyone can leave, at once and without approval. */
 async function leaveHousehold(householdId, userId) {
-  return inTransaction((client) => leave(client, householdId, userId));
+  return inTransaction(async (client) => {
+    await lockPeople(client, userId);
+    return leave(client, householdId, userId);
+  });
 }
 
 /** Before a login is deleted: leave every household, so nobody else loses theirs. */
 async function leaveAllHouseholds(userId) {
   return inTransaction(async (client) => {
+    await lockPeople(client, userId);
     const { rows } = await client.query(
       'SELECT household_id FROM household_members WHERE user_id = $1 ORDER BY household_id', [userId]
     );

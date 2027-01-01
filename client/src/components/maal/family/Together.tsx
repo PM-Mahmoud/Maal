@@ -2,28 +2,28 @@
 // accounts both people chose to share, totalled on the server.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, User, Users } from "lucide-react";
+import { User, Users } from "lucide-react";
 import { useDockedFigure } from "../app/DockFigure";
 import { aud } from "../home/format";
-import { firstNameOf, getWealth, type Wealth } from "./api";
+import { getWealth, type Wealth } from "./api";
 import { SharedRow } from "./SharedRow";
 import "./family.css";
 
-export function WhoSwitch({ together, onChange }: { together: boolean; onChange: (together: boolean) => void }) {
+// Each view draws its own switch, so the one just pressed goes away: focus moves to its twin.
+let pressed = false;
+
+export function WhoSwitch({ together, onChange: change }: { together: boolean; onChange: (together: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pressed) ref.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    pressed = false;
+  }, [together]);
+  const onChange = (next: boolean) => { pressed = next !== together; change(next); };
   return (
-    <div className="hp-seg hp-who" role="group" aria-label="Whose money">
+    <div className="hp-seg hp-who" role="group" aria-label="Whose money" ref={ref}>
       <button type="button" aria-pressed={!together} onClick={() => onChange(false)}><User aria-hidden />Mine</button>
       <button type="button" aria-pressed={together} onClick={() => onChange(true)}><Users aria-hidden />Together</button>
     </div>
-  );
-}
-
-/** Home's line for someone with an invite waiting. */
-export function InviteLine({ from }: { from: string | null }) {
-  return (
-    <Link to="/app/settings/family" className="fm-invite">
-      <Users aria-hidden /><span>{firstNameOf(from, "Someone")} invited you to share</span><ChevronRight aria-hidden />
-    </Link>
   );
 }
 

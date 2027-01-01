@@ -436,6 +436,12 @@ router.post('/checkout', requireAuth, async (req, res) => {
     if (await appStore().chargeablePurchase(req.session.userId)) {
       return res.redirect(303, '/app/settings/membership?billing=already');
     }
+    // Their household's membership covers them: a page left open from before mustn't charge them too.
+    const { rows: [own] } = await pool.query('SELECT plan FROM users WHERE id = $1', [req.session.userId]);
+    const user = { id: req.session.userId, email: req.session.email, plan: own && own.plan };
+    if ((await require('../services/access').forUser(user)).coveredByFamily) {
+      return res.redirect(303, '/app/settings/membership?billing=already');
+    }
     // Everyone pays the same price (new and re-joining members alike).
     const buildParams = (customer) => ({
       mode: 'subscription',
@@ -789,10 +795,13 @@ async function membershipHandler(req, res) {
       // Someone paying twice sees the website one, which they can cancel here.
       const throughApple = live && !(summary.paid && (summary.renewsOn || summary.endsOn));
       const shown = throughApple ? appStoreSummary(live) : summary;
+      // Their household's membership already covers them: nothing to sell, on the site or in the app.
+      const covered = !shown.paid && !!(await require('../services/access').forUser({ id: req.session.userId, email: req.session.email, plan })).coveredByFamily;
       return res.json({
         ...shown,
+        coveredByFamily: covered,
         managedBy: throughApple || retrying ? 'apple' : shown.paid && shown.hasBilling ? 'stripe' : null,
-        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid || stripePays || !!retrying),
+        appStore: await appStore().offerFor(req.session.userId, req.session.email, shown.paid || stripePays || !!retrying || covered),
       });
     };
     const stripe = getStripe();

@@ -31,12 +31,14 @@ test('the email opens sign-up for a new person and the invite for a member', () 
 });
 
 test('a sender’s name can’t carry a link or a message', () => {
-  assert.equal(senderName('https://evil.example/win now'), 'httpsevilexamplewin');
+  for (const bad of ['https://evil.example/win now', 'evil\ua4f8com', 'evil\ua78fcom', 'evil\u1427com', '\u3164', 'x'.repeat(21), 'a’b’c']) assert.equal(senderName(bad), 'Someone');
+  assert.equal(senderName('Your-bank-is-locked-call-us'), 'Your');
+  assert.equal(senderName('Mary-Jane Lee'), 'Mary');
+  assert.equal(senderName('محمد'), 'محمد');
   assert.equal(senderName('Zoë Smith'), 'Zoë');
   assert.equal(senderName('O’Brien'), 'O’Brien');
   assert.equal(senderName('12345'), 'Someone');
   assert.equal(senderName(null), 'Someone');
-  assert.equal(senderName('x'.repeat(200)).length, 30);
 });
 
 test('it goes to the address as typed, and finds a login stored in the form sign-up uses', async () => {
@@ -49,9 +51,13 @@ test('it goes to the address as typed, and finds a login stored in the form sign
 test('one inbox gets two a day, one sender ten, and a failed send is reported', async () => {
   const from = { name: 'Sam', email: 'sam2@example.com' };
   for (const expected of [true, true, false]) assert.equal(await sendFamilyInvite({ from, to: 'target@example.com' }), expected);
-  for (let i = 0; i < 8; i++) assert.equal(await sendFamilyInvite({ from, to: `p${i}@example.com` }), true);
+  // The refused one counts towards the sender's ten too.
+  for (let i = 0; i < 7; i++) assert.equal(await sendFamilyInvite({ from, to: `p${i}@example.com` }), true);
   assert.equal(await sendFamilyInvite({ from, to: 'p9@example.com' }), false);
-  assert.equal(sent.length, 10);
+  assert.equal(sent.length, 9);
+  // A sender over their ten doesn't use up anyone's two.
+  assert.equal(await sendFamilyInvite({ from: { name: 'Ann', email: 'ann3@example.com' }, to: 'p9@example.com' }), true);
+  assert.equal(await sendFamilyInvite({ from: { name: 'Ann', email: 'ann3@example.com' }, to: 'p9@example.com' }), true);
 });
 
 test('a pending invite lets that address sign up while the waitlist is on, and a failed check lets nobody in', async (t) => {

@@ -16,10 +16,17 @@ const FAMILY_PATH = '/app/settings/family';
 const perRecipient = createRecipientThrottle({ max: 2 });
 const perSender = createRecipientThrottle({ max: 10 });
 
-/** A first name safe to put in someone else's inbox: letters only, so it can't carry a link or a message. */
+/**
+ * A first name safe to put in someone else's inbox. Only one plain word of up to
+ * 20 letters passes (O’Brien keeps its apostrophe, Mary-Jane is Mary), so it
+ * can't carry a link or a message. Scripts are listed, because some letters in
+ * others look like dots or like nothing at all.
+ */
+const LETTERS = '[\\p{Lu}\\p{Ll}\\p{M}[\\p{Lo}&&[\\p{Script=Arabic}\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}\\p{Script=Devanagari}\\p{Script=Bengali}\\p{Script=Tamil}\\p{Script=Thai}\\u{AC00}-\\u{D7A3}]]]';
+const ONE_NAME = new RegExp(`^${LETTERS}+(['’][\\p{Lu}\\p{Ll}]+)?$`, 'v');
 function senderName(name) {
-  const first = firstName(name).replace(/[^\p{L}\p{M}'’-]/gu, '').slice(0, 30);
-  return /\p{L}/u.test(first) ? first : 'Someone';
+  const first = firstName(name).split('-')[0];
+  return first.length <= 20 && ONE_NAME.test(first) ? first : 'Someone';
 }
 
 /** `member`: they already have a login, so the button opens the invite instead of sign-up. */
@@ -43,7 +50,7 @@ function familyInviteEmail({ from, member }) {
 /** True when the email went. The invite stands either way, and the sender is told. */
 async function sendFamilyInvite({ from, to }) {
   try {
-    if (!perRecipient.allow(to) || !perSender.allow(from.email)) return false;
+    if (!perSender.allow(from.email) || !perRecipient.allow(to)) return false;
     const user = await users.findUserByEmail(canonicalEmail(to)) || await users.findUserByEmail(to);
     const sent = await email.sendEmail({ to, ...familyInviteEmail({ from: from.name, member: !!(user && user.email_verified) }) });
     return !!sent;
