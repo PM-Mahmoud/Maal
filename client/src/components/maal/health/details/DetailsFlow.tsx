@@ -10,7 +10,7 @@ import { openAddAccount } from "@/components/maal/accounts/api";
 import type { FinancialProfile, SectionKey } from "@/components/maal/settings/api";
 import { askedFields } from "../../../../../../shared/profile-fields.mjs";
 import type { HealthData } from "../api";
-import { DetailFields, SECTION_META, useSectionForm } from "./fields";
+import { DetailFields, SECTION_LABEL, useSectionForm } from "./fields";
 
 export const questions = (n: number) => `${n} ${n === 1 ? "question" : "questions"}`;
 
@@ -92,10 +92,7 @@ function StepHead({ section }: { section: SectionKey }) {
   // Each new screen is announced, and starts at the top.
   useEffect(() => { ref.current?.focus(); ref.current?.closest(".fd-flow")?.scrollTo(0, 0); }, []);
   return (
-    <>
-      <Dialog.Title asChild><h1 ref={ref} tabIndex={-1}>{SECTION_META[section].label}</h1></Dialog.Title>
-      <p>{SECTION_META[section].lede}</p>
-    </>
+    <Dialog.Title asChild><h1 ref={ref} tabIndex={-1}>{SECTION_LABEL[section]}</h1></Dialog.Title>
   );
 }
 
@@ -118,7 +115,7 @@ function SectionStep({ fp, section, ask, onBack, onSkip, onSaved }: {
   const fields = askedFields(section, form.draft, form.ctx, ask);
   async function submit() {
     if (fields.every((f) => form.draft[f.key] === null || form.draft[f.key] === undefined || form.draft[f.key] === "")) {
-      form.setErrors({ form: "Answer at least one question, or skip this for now." });
+      form.setErrors({ form: "Answer one question, or skip for now." });
       return;
     }
     const saved = await form.save(fields);
@@ -148,7 +145,7 @@ function Finished({ before, added, result, onDone, onRisk }: {
     return (
       <div className="st-flow-form st-flow-done">
         <Dialog.Title asChild><h1 ref={ref} tabIndex={-1}>Your details are saved</h1></Dialog.Title>
-        <p>We couldn’t work out your score just now. Refresh Financial health in a moment to see it.</p>
+        <p>Your score isn’t ready. Refresh in a moment.</p>
         <div className="fd-actions"><button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onDone}>Back to Financial health</button></div>
       </div>
     );
@@ -166,13 +163,12 @@ function Finished({ before, added, result, onDone, onRisk }: {
       {score !== null && <p className="fd-score"><b>{score}</b><span>out of 100</span></p>}
       {score === null
         ? <><p>Your score still needs:</p><ul className="fd-needs">{needs.map((n) => <li key={n}>{n}</li>)}</ul></>
-        : <p>{moved ? `It was ${before} before you added these details.` : added ? "Your score, your steps and HelloMaal AI now use these details." : "You can add more details any time."}
-            {left > 0 && added ? ` You skipped ${questions(left)}, and you can answer ${left === 1 ? "it" : "them"} any time.` : ""}</p>}
+        : (moved || (left > 0 && added)) && <p>{[moved && `It was ${before}.`, left > 0 && added && `${questions(left)} left.`].filter(Boolean).join(" ")}</p>}
       <div className="fd-actions">
         <button type="button" className="st-btn st-btn--lg st-btn--block" onClick={onDone}>{score === null ? "Back to Financial health" : "See my score"}</button>
         {score === null
           ? <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={() => { onDone(); openAddAccount(); }}>Add an account</button>
-          : !result.details.done.risk && <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={onRisk}>Answer the risk questions (optional)</button>}
+          : !result.details.done.risk && <button type="button" className="st-btn st-btn--lg st-btn--block st-btn--secondary" onClick={onRisk}>Add your risk profile</button>}
       </div>
     </div>
   );

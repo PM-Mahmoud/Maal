@@ -103,17 +103,13 @@ function ScoreCard({ score, error }: { score: MaalScore | null; error?: boolean 
   );
 }
 
-function OverviewCard({ accountCount, name, profileComplete }: { accountCount: number; name: string; profileComplete: boolean | null }) {
+function OverviewCard({ accountCount, name }: { accountCount: number; name: string }) {
   return (
     <HomeCard label="Financial overview" labelId="hp-fo-label" icon={LayoutList}
       fold={{ id: "ask.overview", short: "Overview", open: true }}>
       <div className="hp-overview">
         <Link to="/app" search={{ tab: "accounts" }}>
           <span className="hp-stack"><span>Accounts</span><span className="hp-small hp-muted">{accountCount} added</span></span>
-          <ChevronRight aria-hidden />
-        </Link>
-        <Link to="/app/financial-health" search={{ view: "profile" }}>
-          <span className="hp-stack"><span>Financial profile</span><span className="hp-small hp-muted">{profileComplete === null ? "—" : profileComplete ? "Complete" : "In progress"}</span></span>
           <ChevronRight aria-hidden />
         </Link>
         <Link to="/app/settings/profile">
@@ -255,12 +251,11 @@ export function AskTab({ score, scoreError, accounts, name }: {
   accounts: HomeAccount[];
   name: string;
 }) {
-  const profileComplete = score ? score.hasData && !score.rules.some((r) => r.status === "needs_data") : null;
   return (
     <PanelLayout className="hp-over" label="Overview and score history" panel={(
       <>
         <HistoryCard score={score} />
-        <OverviewCard accountCount={accounts.length} name={name} profileComplete={profileComplete} />
+        <OverviewCard accountCount={accounts.length} name={name} />
       </>
     )}>
       <ScoreCard score={score} error={scoreError} />

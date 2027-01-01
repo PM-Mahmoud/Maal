@@ -47,7 +47,7 @@ public copy. The points marked "our judgement" are ours to change after testing.
 
 ## Typed amounts
 
-The Financial profile (in Financial health) asks for rough totals: cash, what a
+Financial health asks for rough totals: cash, what a
 home is worth, the home loan, and what is owed on cards and loans. Each one is
 used only while no account records the same thing. An account balance always
 wins, and a typed $0 is an answer. Repayments on typed amounts aren't known, so
