@@ -54,14 +54,20 @@ function useGoalHistory(goal: Goal | null, data: GoalsData) {
   }, [goal, data.transactions, key, accountTxns, accountHistory]);
 }
 
-function Insight({ goal, today, onMonthly, onEdit, onReachedArchive }: { goal: Goal; today: Date; onMonthly: () => void; onEdit: () => void; onReachedArchive: () => void }) {
+function Insight({ goal, today, onMonthly, onEdit, onReachedArchive, onNewTarget }: { goal: Goal; today: Date; onMonthly: () => void; onEdit: () => void; onReachedArchive: () => void; onNewTarget: () => void }) {
   const s = statusInfo(goal, today);
   const monthly = goal.monthly_amount && goal.monthly_amount > 0 ? goal.monthly_amount : null;
   let text: ReactNode;
   let action: ReactNode = <button type="button" className="hp-link hp-link--u" onClick={onMonthly}>Change monthly amount</button>;
   if (s.key === "reached") {
-    text = "You reached this goal. Archive it, or set a new target to keep going.";
-    action = <button type="button" className="hp-link hp-link--u" onClick={onReachedArchive}>Archive goal</button>;
+    // An archived goal keeps its result: take it out of the archive first to go again.
+    text = goal.archived ? "You reached this goal." : "You reached this goal. Archive it, or set a new target to keep going.";
+    action = goal.archived ? null : (
+      <span className="gl-insight-actions">
+        <button type="button" className="hp-link hp-link--u" onClick={onNewTarget}>Set a new target</button>
+        <button type="button" className="hp-link hp-link--u" onClick={onReachedArchive}>Archive goal</button>
+      </span>
+    );
   } else if (s.key === "missing") {
     text = "The account this goal follows was removed, so its progress has stopped. If you paid it off or got there, mark the goal as reached. If not, choose something else to track.";
     action = <button type="button" className="hp-link hp-link--u" onClick={onEdit}>Choose what to track</button>;
@@ -183,11 +189,18 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
   const h = useGoalHistory(goal, data);
   const series = useMemo(() => (goal ? progressSeries(goal, data.today, h.history) : null), [goal, data.today, h.history]);
   const Icon = goalIcon(goal?.category);
+  // Closing puts the keyboard back on the card that opened this.
+  const last = useRef<string | null>(null);
+  useEffect(() => { if (goal) last.current = goal.id; }, [goal]);
+  const backToCard = (e: Event) => {
+    const card = last.current && document.querySelector<HTMLElement>(`[data-goal="${CSS.escape(last.current)}"]`);
+    if (card) { e.preventDefault(); card.focus({ preventScroll: true }); }
+  };
   return (
     <Dialog.Root open={!!goal} onOpenChange={(v) => !v && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="gl-scrim gl-scrim--drawer" />
-        <Dialog.Content className="mh hp gl-drawer" aria-describedby={undefined}>
+        <Dialog.Content className="mh hp gl-drawer" aria-describedby={undefined} onCloseAutoFocus={backToCard}>
           {goal && series && (
             <>
               <span className="gl-grabber" aria-hidden />
@@ -207,7 +220,7 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
                   </div>
                 </div>
                 <Headline goal={goal} today={data.today} />
-                <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />
+                <Insight goal={goal} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} onNewTarget={() => onAction(goal, "new_target")} />
                 <div className="gl-section-head"><h3>Progress</h3><Legend goal={goal} /></div>
                 <GoalChart past={series.past} projected={series.projected} target={goal.target_amount} targetDate={goal.target_date} privacy={privacy} />
                 <Rows goal={goal} data={data} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} />
@@ -355,7 +368,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
             } : undefined} />
           {planning && <PlanRow key={goal.id} goal={goal} today={data.today} monthly={draft} finish={finish} onMonthly={setDraft} onDone={() => setDraft(null)} />}
           {/* The slider says the rest: words only when the plan runs late. */}
-          {(!planning || statusInfo(shown, data.today).key === "behind") && <Insight goal={shown} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} />}
+          {(!planning || statusInfo(shown, data.today).key === "behind") && <Insight goal={shown} today={data.today} onMonthly={() => onAction(goal, "monthly")} onEdit={() => onAction(goal, "edit")} onReachedArchive={() => onAction(goal, "archive")} onNewTarget={() => onAction(goal, "new_target")} />}
         </section>
         {h.supported && (
           <section className="mh-card gl-pad" aria-labelledby="gl-act-h">
