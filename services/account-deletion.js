@@ -38,7 +38,7 @@ async function defaultDeps() {
     try { stripe = require('stripe')(process.env.STRIPE_SECRET_KEY); } catch { stripe = null; }
   }
   const { revokeAllConsents, forgetMember } = require('./bankfeed-consents');
-  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember, appleMembership: (id) => require('./app-store').appStore().chargeablePurchase(id) };
+  return { pool, stripe, storage: storage.isConfigured() ? storage : null, revokeBankConsents: revokeAllConsents, forgetBankMember: forgetMember, leaveHouseholds: require('../db/collaboration').leaveAllHouseholds, appleMembership: (id) => require('./app-store').appStore().chargeablePurchase(id) };
 }
 
 /**
@@ -54,7 +54,7 @@ async function defaultDeps() {
  * All are safe to retry (each step is idempotent).
  */
 async function deleteAccount(userId, deps, { appStoreAcknowledged = false } = {}) {
-  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, appleMembership, log = console } = deps || (await defaultDeps());
+  const { pool, stripe, storage, revokeBankConsents, forgetBankMember, leaveHouseholds, appleMembership, log = console } = deps || (await defaultDeps());
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) throw new Error('Invalid user id');
 
@@ -134,6 +134,8 @@ async function deleteAccount(userId, deps, { appStoreAcknowledged = false } = {}
   // ── 3. Delete the user (cascades to every per-user table) ─────────────────
   // Last, because a kept account needs its record at the provider to connect again.
   if (forgetBankMember) await forgetBankMember(id);
+  // Hand any household on first, or the cascade would end it for everyone in it.
+  if (leaveHouseholds) await leaveHouseholds(id);
   await pool.query('DELETE FROM users WHERE id = $1', [id]);
 
   // ── 4. Sign out every other device ────────────────────────────────────────

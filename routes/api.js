@@ -200,7 +200,7 @@ async function gateMonthlyAiUsage(req, res, feature) {
     return null;
   }
   try {
-    const newCount = await usageDb.incrementIfUnder(req.session.userId, feature, limit);
+    const newCount = await usageDb.incrementIfUnder(access.usageOwner(acc, req.session.userId), feature, limit);
     if (newCount === null) {
       send402(res, plan, feature, limit, limit, trial);
       return null;
@@ -208,7 +208,7 @@ async function gateMonthlyAiUsage(req, res, feature) {
   } catch (e) {
     console.error('[usage] metering failed open for ' + feature + ':', safeError(e));
   }
-  return { user };
+  return { user, usageUserId: access.usageOwner(acc, req.session.userId) };
 }
 
 // The monthly allowance for asking Sonnet (HEL-412). Unlike the gate above, an
@@ -239,9 +239,11 @@ router.get('/v1/usage', async (req, res) => {
       usageDb.countActiveRadars(req.session.userId).catch(() => 0),
     ]);
     const plan = acc.plan;
+    // An invited member draws on the payer's allowance, so show that one.
+    const shared = acc.coveredByFamily ? await usageDb.getCounts(acc.usageUserId) : counts;
     const features = {};
     planLimits.MONTHLY_FEATURES.forEach((f) => {
-      features[f] = { used: counts[f] || 0, limit: planLimits.limitForAccess(acc, f) };
+      features[f] = { used: shared[f] || 0, limit: planLimits.limitForAccess(acc, f) };
     });
     features.market_briefs = { used: counts.market_briefs || 0, limit: null };
     features.active_radars = { used: activeRadars, limit: planLimits.limitFor(plan, 'active_radars') };
@@ -263,6 +265,8 @@ router.get('/v1/usage', async (req, res) => {
       basePlan: acc.basePlan,
       paid: acc.paid,
       paywalled: acc.paywalled,
+      // The first person in their household pays for them.
+      coveredByFamily: !!acc.coveredByFamily,
       trial: acc.trial && {
         active: acc.trial.active,
         endsAt: acc.trial.endsAt ? acc.trial.endsAt.toISOString() : null,
@@ -336,7 +340,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
       const meter = async () => {
         if (messageLimit <= 0) return false;
         try {
-          return (await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', messageLimit)) !== null;
+          return (await usageDb.incrementIfUnder(access.usageOwner(acc, req.session.userId), 'advisor_messages', messageLimit)) !== null;
         } catch (e) {
           console.error('[usage] metering failed open for advisor_messages:', safeError(e));
           return true;
@@ -476,7 +480,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
     // Rich web chat: reply text + generative-UI widgets (filled with the user's
     // real data server-side) + follow-up chips + internal-only citations.
     signal?.throwIfAborted();
-    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge, secondLooks: secondLooksFor(userId) });
+    const rich = await advisor.chatRich(user, profile, maal, clean, docs, extra, { signal, onStep, onDraft, requireVerification: stream, knowledge, secondLooks: secondLooksFor(gate.usageUserId) });
     const { reply, widgets, followUps, citations, live } = rich;
     // Replies that drew on Vault documents may quote them, so send no reply text.
     turn.end(true, { live: live !== false, output: docs.length ? '' : reply });
@@ -926,8 +930,8 @@ router.post('/v1/admin/purification-ratios', wealthServices.ratioDatasetHandler)
 router.post('/v1/admin/partners/:partnerKey/sandbox-certification', wealthServices.sandboxCertificationHandler);
 
 // ─── Collaboration and compliance (Build 8) ───────────────────────────────
-// Membership is metadata only: it never widens access to another user's
-// financial records. Shared reads require an explicit, active, scope-matched
+// Being in a household shows nothing by itself: people see only the accounts
+// their owners chose to share (household_account_shares). Accountant reads require an explicit, active, scope-matched
 // accountant/adviser grant and have no write endpoints.
 const collaboration = require('../services/collaboration');
 router.get('/v1/collaboration/households', collaboration.listHouseholdsHandler);
@@ -942,7 +946,9 @@ router.get('/v1/collaboration/household-invites', collaboration.listHouseholdInv
 router.post('/v1/collaboration/household-invites/:inviteId/accept', collaboration.acceptHouseholdInviteHandler);
 router.post('/v1/collaboration/household-invites/:inviteId/decline', collaboration.declineHouseholdInviteHandler);
 router.put('/v1/collaboration/households/:householdId/ownership', collaboration.replaceOwnershipHandler);
-router.get('/v1/collaboration/households/:householdId/wealth', collaboration.householdSnapshotHandler);
+router.get('/v1/collaboration/households/:householdId/wealth', collaboration.householdWealthHandler);
+router.get('/v1/collaboration/households/:householdId/shares', collaboration.listSharesHandler);
+router.put('/v1/collaboration/households/:householdId/shares/:table/:accountId', collaboration.setShareHandler);
 router.get('/v1/collaboration/grants', collaboration.listGrantsHandler);
 router.post('/v1/collaboration/grants', collaboration.createGrantHandler);
 router.post('/v1/collaboration/grants/:grantId/accept', collaboration.acceptGrantHandler);
@@ -1514,9 +1520,10 @@ router.get('/v1/budgets/suggestion', async (req, res) => {
       let allowed = true;
       try {
         const user = await findUserById(req.session.userId);
-        const limit = planLimits.limitForAccess(await access.forUser(user), 'advisor_messages');
+        const acc = await access.forUser(user);
+        const limit = planLimits.limitForAccess(acc, 'advisor_messages');
         if (limit <= 0) { allowed = false; wordingStatus = 'plan'; }
-        else if ((await usageDb.incrementIfUnder(req.session.userId, 'advisor_messages', limit)) === null) {
+        else if ((await usageDb.incrementIfUnder(access.usageOwner(acc, req.session.userId), 'advisor_messages', limit)) === null) {
           allowed = false; wordingStatus = 'limit';
         }
       } catch (e) {

@@ -2,17 +2,19 @@
 // services/access.js — "what can this user do right now?"
 //
 // Joins the user's stored plan (users.plan) with their 14-day trial
-// (user_trials) using the pure rules in lib/membership.js. Every usage gate
-// (routes/api.js) and the Plan & Usage endpoint ask here, so
+// (user_trials) and with the household that pays for them, using the pure rules
+// in lib/membership.js. Every usage gate (routes/api.js) and the Plan & Usage
+// endpoint ask here, so
 // trial users get member limits and expired trials hit the paywall.
 
 const { safeError } = require('../lib/safe-log');
 const membership = require('../lib/membership');
 const trialsDb = require('../db/trials');
+const householdShares = require('../db/household-shares');
 
 // user = row from db/users (needs id + plan). A row from findUserWithTrial also
-// carries `trial`, which saves the lookup. Never throws: if the trial
-// lookup fails we fall back to the stored plan alone (a paid user is
+// carries `trial` and `payers`, which saves the lookups. Never throws: if the trial
+// or household lookup fails we fall back to the stored plan alone (a paid user is
 // unaffected; an unpaid user is treated as trialing so an outage never locks
 // a new user out of the app they just joined). The failure is logged.
 async function forUser(user, now) {
@@ -31,13 +33,22 @@ async function planAccess(user, now) {
     return membership.accessFor(membership.MEMBERSHIP.key, null, now);
   }
   let trial = user.trial || null;
+  let family = null;
   try {
     if (!trial) trial = await trialsDb.getOrStartTrial(user.id);
+    const payers = user.payers !== undefined ? user.payers : await householdShares.listPayers(user.id);
+    family = membership.familyAccess(payers, process.env.PAYWALL_EXEMPT_EMAILS, now);
   } catch (e) {
-    console.error('[access] trial lookup failed, failing open:', safeError(e));
+    console.error('[access] trial or household lookup failed, failing open:', safeError(e));
     return membership.accessFor(user.plan, { ends_at: new Date(Date.now() + membership.DAY_MS) }, now);
   }
-  return membership.accessFor(user.plan, trial, now);
+  const own = membership.accessFor(user.plan, trial, now);
+  // A paying household beats the member's own trial; a household still on its
+  // trial only helps once their own has ended.
+  return family && (family.paid || own.paywalled) ? family : own;
 }
 
-module.exports = { forUser };
+/** Whose monthly AI allowance a use comes from: the payer's for an invited member. */
+const usageOwner = (acc, userId) => (acc && acc.usageUserId) || userId;
+
+module.exports = { forUser, usageOwner };

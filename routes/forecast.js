@@ -49,7 +49,7 @@ async function gateAdvisorUsage(req, res) {
   });
   if (limit <= 0) { deny(0); return false; }
   try {
-    if ((await usageDb.incrementIfUnder(req.session.userId, feature, limit)) === null) { deny(limit); return false; }
+    if ((await usageDb.incrementIfUnder(access.usageOwner(acc, req.session.userId), feature, limit)) === null) { deny(limit); return false; }
   } catch (e) {
     console.error('[forecast] metering failed open:', safeError(e));
   }

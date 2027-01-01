@@ -3,7 +3,11 @@
 const { safeError } = require('../lib/safe-log');
 const crypto = require('crypto');
 const collaborationDb = require('../db/collaboration');
-const { getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
+const householdShares = require('../db/household-shares');
+const access = require('./access');
+const { findUserById } = require('../db/users');
+const { ACCOUNT_TABLES, isShareable, normalizeShare, householdWealth } = require('../lib/household-shares');
+const { listAccountRows, getAssetSummary, wealthTotalsFromSummary } = require('../db/assets');
 const { loadTaxReadyExport } = require('../db/financial-export');
 const { serializeFinancialExport } = require('../lib/financial-export');
 const {
@@ -68,6 +72,10 @@ async function addMemberHandler(req, res) {
   const actorId = currentUserId(req, res); if (!actorId) return;
   try {
     const invite = normalizeHouseholdInvite(bodyData(req));
+    // The person who invites is the one who pays, so their access has to be live.
+    if ((await access.forUser(await findUserById(actorId))).paywalled) {
+      return res.status(402).json({ error: 'Join HelloMaal in Settings › Membership to invite someone.', code: 'membership_needed' });
+    }
     const row = await collaborationDb.inviteMember(
       positiveId(req.params.householdId, 'household id'), actorId, invite.email, invite.ownership
     );
@@ -116,7 +124,7 @@ async function leaveHouseholdHandler(req, res) {
   const userId = currentUserId(req, res); if (!userId) return;
   try {
     const row = await collaborationDb.leaveHousehold(positiveId(req.params.householdId, 'household id'), userId);
-    if (!row) return res.status(404).json({ error: 'Household membership not found. Owners cannot leave their own household.' });
+    if (!row) return res.status(404).json({ error: 'Household membership not found.' });
     res.json({ ok: true });
   } catch (error) { sendError(res, error, 'Could not leave the household.'); }
 }
@@ -164,15 +172,49 @@ async function replaceOwnershipHandler(req, res) {
   } catch (error) { sendError(res, error); }
 }
 
-async function householdSnapshotHandler(req, res) {
+/** The accounts people in the household share, and their total. */
+async function householdWealthHandler(req, res) {
   const userId = currentUserId(req, res); if (!userId) return;
   try {
-    const snapshot = await collaborationDb.getHouseholdCanonicalSnapshot(
-      positiveId(req.params.householdId, 'household id'), userId
-    );
-    if (!snapshot) return res.status(404).json({ error: 'Household not found.' });
-    res.json(snapshot);
+    const shares = await householdShares.listShared(positiveId(req.params.householdId, 'household id'), userId);
+    if (!shares) return res.status(404).json({ error: 'Household not found.' });
+    res.json(householdWealth(shares, userId));
   } catch (error) { sendError(res, error, 'Could not load household wealth.'); }
+}
+
+/** Every account the member has, with what their household sees of it. */
+async function listSharesHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try {
+    const shares = await householdShares.listOwnShares(positiveId(req.params.householdId, 'household id'), userId);
+    if (!shares) return res.status(404).json({ error: 'Household not found.' });
+    const saved = new Map(shares.map((s) => [`${s.account_table}:${s.account_id}`, s]));
+    const rows = await listAccountRows(userId);
+    res.json({
+      accounts: Object.entries(ACCOUNT_TABLES).flatMap(([table, [kind, list]]) => (rows[list] || []).map((row) => {
+        const canShare = isShareable(row);
+        const share = canShare ? saved.get(`${table}:${row.id}`) : null;
+        return {
+          table, id: String(row.id), kind, name: row.name || row.label, canShare,
+          level: share ? share.level : 'private',
+          shareId: share ? String(share.id) : null,
+          sameAs: share && share.same_as !== null ? String(share.same_as) : null,
+        };
+      })),
+    });
+  } catch (error) { sendError(res, error, 'Could not load what you share.'); }
+}
+
+async function setShareHandler(req, res) {
+  const userId = currentUserId(req, res); if (!userId) return;
+  try {
+    const share = normalizeShare(req.params.table, req.params.accountId, bodyData(req));
+    const result = await householdShares.setShare(positiveId(req.params.householdId, 'household id'), userId, share);
+    if (result === 'not_found') return res.status(404).json({ error: 'Account not found.' });
+    if (result === 'connected') return res.status(409).json({ error: 'Connected accounts can’t be shared yet.', code: 'connected_account' });
+    if (result === 'bad_joint') return res.status(409).json({ error: 'That account can’t be matched with this one.', code: 'bad_joint' });
+    res.json({ level: share.level });
+  } catch (error) { sendError(res, error, 'Could not save what you share.'); }
 }
 
 async function listGrantsHandler(req, res) {
@@ -368,7 +410,7 @@ module.exports = {
   addMemberHandler, updateMemberHandler, removeMemberHandler,
   revokeHouseholdInviteHandler, listHouseholdInvitesHandler,
   acceptHouseholdInviteHandler, declineHouseholdInviteHandler, leaveHouseholdHandler,
-  replaceOwnershipHandler, householdSnapshotHandler,
+  replaceOwnershipHandler, householdWealthHandler, listSharesHandler, setShareHandler,
   listGrantsHandler, createGrantHandler, acceptGrantHandler, revokeGrantHandler,
   listDocumentsHandler, linkDocumentHandler, unlinkDocumentHandler,
   sharedReadHandler, sharedDocumentHandler, taxExportHandler,
