@@ -7,7 +7,7 @@ import {
   Search, Sprout, Umbrella, Upload, X, type LucideIcon,
 } from "lucide-react";
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
-import { INSTITUTIONS } from "@/lib/institutions";
+import { INSTITUTIONS, resolveInstitution } from "@/lib/institutions";
 import { internalPath } from "@/lib/app-url";
 import { NumberField } from "@/components/maal/form/Field";
 import { TextField, SelectField } from "@/components/maal/settings/ui";
@@ -24,6 +24,8 @@ import {
 import { useHomeLoanNote } from "./homeLoanNote";
 import { ConnectResult, ConnectStep } from "./ConnectBank";
 import { readOutcome, useBankFeeds, type ConnectOutcome } from "./bankFeeds";
+import { BrokerStep, BrokerWarning, SharesResult } from "./ShareAccounts";
+import { readSharesOutcome, useShareAccounts, type Broker, type SharesOutcome } from "./shareAccounts";
 import "./accounts.css";
 
 /* ------------------------------------------------------------------
@@ -32,8 +34,9 @@ import "./accounts.css";
      "Add an account or asset manually".
    Banks: where a feed is open to this member (bankFeeds.ts) the bank
    path explains sharing and leaves for the bank; ?bankfeed= brings
-   them back to a result step. For everyone else, and for super and
-   brokers, "Connect" lands on an honest Coming soon step that offers
+   them back to a result step. Brokers work the same way through
+   SnapTrade (shareAccounts.ts, ?shares=). For everyone else, and for
+   super, "Connect" lands on an honest Coming soon step that offers
    the manual form instead (prefilled with the bank when one was picked).
    2 Add manually → 3–5 Bank account form → 6 toast.
    ------------------------------------------------------------------ */
@@ -45,6 +48,9 @@ type Step =
   | { id: "soon"; what: "bank" | "super" | "investment"; institution?: string }
   | { id: "connect"; institution?: string }
   | { id: "result"; outcome: ConnectOutcome }
+  | { id: "brokers"; search?: string }
+  | { id: "broker-warning"; broker: Broker }
+  | { id: "shares-result"; outcome: SharesOutcome }
   | { id: "manual" }
   | { id: "form"; kind: ManualKind; institution?: string };
 
@@ -87,15 +93,17 @@ const SOON_COPY = {
 };
 
 /** The Add account dialog. Mounted once in the app shell (AddAccountHost). */
-export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = null }: {
-  open: boolean; onOpenChange: (o: boolean) => void; start?: "add" | "manual"; outcome?: ConnectOutcome | null;
+export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = null, sharesOutcome = null }: {
+  open: boolean; onOpenChange: (o: boolean) => void; start?: "add" | "manual" | "brokers"; outcome?: ConnectOutcome | null; sharesOutcome?: SharesOutcome | null;
 }) {
   const [step, setStep] = useState<Step>({ id: start });
   const feeds = useBankFeeds(open);
   const provider = feeds?.available ? feeds.provider : null;
+  const shares = useShareAccounts(open);
+  const brokers = shares?.available ? shares.brokers : [];
   const [history, setHistory] = useState<Step[]>([]);
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (open) { setStep(outcome ? { id: "result", outcome } : { id: start }); setHistory([]); } }, [open, start, outcome]);
+  useEffect(() => { if (open) { setStep(sharesOutcome ? { id: "shares-result", outcome: sharesOutcome } : outcome ? { id: "result", outcome } : { id: start }); setHistory([]); } }, [open, start, outcome, sharesOutcome]);
 
   const go = (next: Step) => { setHistory((h) => [...h, step]); setStep(next); };
   const back = () => setHistory((h) => { const prev = h[h.length - 1]; if (prev) setStep(prev); return h.slice(0, -1); });
@@ -105,6 +113,9 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
   if (step.id === "soon") title = step.institution || (step.what === "bank" ? "Bank accounts" : step.what === "super" ? "Super" : "Investments");
   if (step.id === "connect") title = step.institution ? `Connect ${step.institution}` : "Connect your bank";
   if (step.id === "result") title = "Bank connection";
+  if (step.id === "brokers") title = step.search === undefined ? "Connect your investments" : "Brokers and exchanges";
+  if (step.id === "broker-warning") title = step.broker.name;
+  if (step.id === "shares-result") title = "Broker connection";
   if (step.id === "form") title = FORM_COPY[step.kind].title;
 
   return (
@@ -121,13 +132,22 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
             <DialogPrimitive.Close className="ac-iconbtn" aria-label="Close"><X aria-hidden /></DialogPrimitive.Close>
           </div>
           <div className="ac-dbody">
-            {step.id === "add" && <AddStep go={go} canConnectBank={!!provider} />}
+            {step.id === "add" && <AddStep go={go} canConnectBank={!!provider} brokers={brokers} />}
             {step.id === "connect" && provider && (
               <ConnectStep provider={provider} institution={step.institution} onManual={() => go({ id: "form", kind: "bank", institution: step.institution })} />
             )}
             {step.id === "result" && (
               <ConnectResult outcome={step.outcome} onRetry={() => go(provider ? { id: "connect" } : { id: "add" })}
                 onManual={() => go({ id: "form", kind: "bank" })} onDone={() => onOpenChange(false)} />
+            )}
+            {step.id === "brokers" && brokers.length > 0 && (
+              <BrokerStep key={step.search ?? "start"} brokers={brokers} search={step.search} onSearch={() => go({ id: "brokers", search: "" })}
+                onWarn={(broker) => go({ id: "broker-warning", broker })} onManual={() => go({ id: "form", kind: "shares" })} />
+            )}
+            {step.id === "broker-warning" && <BrokerWarning broker={step.broker} onManual={() => go({ id: "form", kind: "shares" })} />}
+            {step.id === "shares-result" && (
+              <SharesResult outcome={step.outcome} onRetry={() => go({ id: brokers.length ? "brokers" : "add" })}
+                onManual={() => go({ id: "form", kind: "shares" })} onDone={() => onOpenChange(false)} />
             )}
             {step.id === "soon" && <SoonStep step={step} go={go} />}
             {step.id === "manual" && <ManualStep go={go} close={() => onOpenChange(false)} />}
@@ -141,15 +161,22 @@ export function AddAccountDialog({ open, onOpenChange, start = "add", outcome = 
   );
 }
 
-function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank: boolean }) {
-  const pick = (what: "bank" | "super" | "investment", institution?: string) =>
-    go(what === "bank" && canConnectBank ? { id: "connect", institution } : { id: "soon", what, institution });
+function AddStep({ go, canConnectBank, brokers }: { go: (s: Step) => void; canConnectBank: boolean; brokers: Broker[] }) {
+  const pick = (what: "bank" | "super" | "investment", institution?: string) => {
+    if (what === "bank" && canConnectBank) return go({ id: "connect", institution });
+    // A broker picked by name that can't be connected yet still gets its own "coming" step.
+    if (what === "investment" && brokers.some((b) => !institution || b.name === institution)) {
+      return go({ id: "brokers", search: brokers.some((b) => b.name === institution && !b.featured) ? institution : undefined });
+    }
+    return go({ id: "soon", what, institution });
+  };
   const [query, setQuery] = useState("");
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return Object.values(INSTITUTIONS).filter((i) => i.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query]);
+    const more = brokers.filter((b) => !resolveInstitution(b.name)).map((b) => ({ slug: b.id, name: b.name, category: "investment" as const }));
+    return [...more, ...Object.values(INSTITUTIONS)].filter((i) => i.name.toLowerCase().includes(q)).slice(0, 8);
+  }, [query, brokers]);
   return (
     <>
       <p className="ac-trust"><Lock aria-hidden />Read-only. HelloMaal can’t move your money.</p>
@@ -204,7 +231,7 @@ function AddStep({ go, canConnectBank }: { go: (s: Step) => void; canConnectBank
             <button type="button" className="ac-option" onClick={() => pick("investment")}>
               <span className="ac-lead"><span className="ac-lead-icon"><ChartLine aria-hidden /></span></span>
               <span className="ac-option-title">Connect investment accounts</span>
-              {canConnectBank && <span className="ac-soon-badge">Soon</span>}
+              {canConnectBank && !brokers.length && <span className="ac-soon-badge">Soon</span>}
               <ChevronRight aria-hidden />
             </button>
             <button type="button" className="ac-option" onClick={() => go({ id: "manual" })}>
@@ -401,17 +428,19 @@ function ManualForm({ kind, institution, onSaved }: { kind: ManualKind; institut
  */
 export function AddAccountHost(): ReactNode {
   const [open, setOpen] = useState(false);
-  const [start, setStart] = useState<"add" | "manual">("add");
+  const [start, setStart] = useState<"add" | "manual" | "brokers">("add");
   const [outcome, setOutcome] = useState<ConnectOutcome | null>(null);
+  const [sharesOutcome, setSharesOutcome] = useState<SharesOutcome | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const onConnectRoute = location.pathname === "/app/accounts/connect";
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      const s = (e as CustomEvent<{ start?: "add" | "manual" }>).detail?.start;
-      setStart(s === "manual" ? "manual" : "add");
+      const s = (e as CustomEvent<{ start?: "add" | "manual" | "brokers" }>).detail?.start;
+      setStart(s ?? "add");
       setOutcome(null);
+      setSharesOutcome(null);
       setOpen(true);
     };
     const onClick = (e: MouseEvent) => {
@@ -424,6 +453,7 @@ export function AddAccountHost(): ReactNode {
       e.stopPropagation();
       setStart(url.searchParams.get("start") === "manual" ? "manual" : "add");
       setOutcome(null);
+      setSharesOutcome(null);
       setOpen(true);
     };
     window.addEventListener(OPEN_ADD_ACCOUNT_EVENT, onOpen);
@@ -440,6 +470,7 @@ export function AddAccountHost(): ReactNode {
     const params = new URLSearchParams(location.searchStr ?? "");
     setStart(params.get("start") === "manual" ? "manual" : "add");
     setOutcome(readOutcome(params.get("bankfeed")));
+    setSharesOutcome(readSharesOutcome(params.get("shares")));
     setOpen(true);
   }, [onConnectRoute, location.searchStr]);
 
@@ -448,5 +479,5 @@ export function AddAccountHost(): ReactNode {
     if (!o && onConnectRoute) navigate({ to: "/app", search: { tab: "accounts" }, replace: true });
   };
 
-  return <AddAccountDialog open={open} onOpenChange={change} start={start} outcome={outcome} />;
+  return <AddAccountDialog open={open} onOpenChange={change} start={start} outcome={outcome} sharesOutcome={sharesOutcome} />;
 }

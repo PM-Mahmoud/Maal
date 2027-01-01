@@ -279,6 +279,7 @@ app.use('/dashboard', require('./routes/dashboard-redirect'));
 
 app.use('/billing', require('./routes/billing'));
 app.use(require('./routes/bank-feeds'));
+app.use(require('./routes/share-accounts'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));

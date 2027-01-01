@@ -84,6 +84,11 @@ async function saveProviderUserId(userId, provider, providerUserId) {
   );
 }
 
+/** Drops that id, once the provider has deleted the member. */
+async function forgetProviderUser(userId, provider) {
+  await pool.query('DELETE FROM provider_end_users WHERE user_id = $1 AND provider = $2', [userId, provider]);
+}
+
 /** Whether the provider user id belongs to another member. */
 async function isLinkedToAnotherUser(userId, provider, providerUserId) {
   const { rows } = await pool.query(
@@ -166,5 +171,5 @@ async function deleteConnection(userId, provider) {
 
 module.exports = {
   upsertConnection, getConnection, getConnectionMetadata, findUserIdByProviderUser,
-  getProviderUserId, saveProviderUserId, isLinkedToAnotherUser, listProviderUsers, updateTokens, listDueForRefresh, recordEvent, deleteConnection,
+  getProviderUserId, saveProviderUserId, forgetProviderUser, isLinkedToAnotherUser, listProviderUsers, updateTokens, listDueForRefresh, recordEvent, deleteConnection,
 };
