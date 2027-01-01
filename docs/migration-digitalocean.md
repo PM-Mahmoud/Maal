@@ -1,8 +1,19 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** planned · **Written:** 2026-09-29 · **Updated:** 2026-12-31 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** moved on 2 January 2027 · **Written:** 2026-09-29 · **Updated:** 2027-01-02 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
 
-## 31 December 2026 plan (read this first)
+## Where it stands (2 January 2027)
+
+- `app`, `www`, `admin` and the bare domain run on DigitalOcean through four
+  routes to the Worker `hellomaal-digitalocean`. The practice address is gone.
+- Passed on the live addresses: public pages, app pages, a Google sign-in, admin
+  through Access, and refusals of unsigned Stripe and bank feed webhooks.
+- Passed on the practice address: emailed-code sign-in and Vault files.
+- Admin needed two fixes: the Access token under our own header name, and a
+  saved admin password that had changed in the bulk paste.
+- Not seen yet: a real Stripe event.
+
+## 31 December 2026 plan (what we followed)
 
 It replaces the December plan and steps 1 to 6 below wherever they differ.
 Deadline: Render charges again on 1 January 2027.

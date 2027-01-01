@@ -10,7 +10,7 @@ Node.js + Express + EJS server-rendered dashboard, a small React/Vite SPA mounte
 (built to `public/app/`), PostgreSQL on Neon accessed via a single shared `pg.Pool`
 (`db/pool.js`, `max: 10`, idle connections kept for 5 minutes). No Supabase, no Next.js, no ORM — plain SQL in `db/*.js` query
 modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, table
-`session`). Hosting on Render.
+`session`). Hosting on DigitalOcean App Platform in Sydney, behind a Cloudflare Worker.
 
 ## Auth model
 
