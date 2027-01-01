@@ -13,6 +13,7 @@ npm-debug.log*
 !package-lock.json
 !evals/*.json
 !evals/benchmark/*.json
+!evals/golden/*.json
 !evals/code-review/cases.json
 !shared/au-constants.json
 !shared/institutions.json

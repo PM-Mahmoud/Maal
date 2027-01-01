@@ -15,6 +15,9 @@
 //              then Azure's strong deployment, so answers are still checked
 //              when Claude is down or out of credit. No provider → the verify
 //              pass is skipped, never an error.
+//   judge    — marks eval answers (evals/harness). Claude Opus only, on its
+//              own key when ANTHROPIC_EVAL_API_KEY is set, with no failover.
+//              No member request uses it.
 //
 // Spend limits: when Anthropic answers that the account's spend limit or
 // credit balance is used up, every Claude candidate is skipped for
@@ -124,6 +127,23 @@ function anthropicCheapConfig() {
   return { kind: 'anthropic', apiKey, model, effort: 'low', thinks: true, label: 'anthropic/' + model };
 }
 
+// The judge that marks eval answers (HEL-450, evals/harness/judge.js). It is a
+// stronger model than the one it marks, and it has no failover: marks from a
+// different judge can't be compared with the last run's.
+// ANTHROPIC_EVAL_API_KEY keeps eval spend on its own key; without it the judge
+// uses ANTHROPIC_API_KEY. ANTHROPIC_JUDGE_MODEL defaults to claude-opus-5-6.
+// Nothing a member does reaches this role.
+const DEFAULT_JUDGE_MODEL = 'claude-opus-5-6';
+function anthropicJudgeConfig() {
+  const evalKey = (process.env.ANTHROPIC_EVAL_API_KEY || '').trim();
+  const apiKey = evalKey || (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const model = (process.env.ANTHROPIC_JUDGE_MODEL || DEFAULT_JUDGE_MODEL).trim();
+  // ownKey: this key's spend limit is not the app's, so reaching it must not
+  // send the answers being marked to the failover provider.
+  return { kind: 'anthropic', apiKey, model, ownKey: !!evalKey, label: 'anthropic/' + model };
+}
+
 // A stronger Claude the reasoner may ask once, on a hard question, through
 // Anthropic's advisor tool (HEL-412). The reasoner still writes the answer; the
 // advice comes back encrypted, so nobody can read or show it. Off unless
@@ -171,6 +191,13 @@ function gatewayOverride(role) {
 // Ordered list of provider candidates for a role, best first. completeAs tries
 // each in turn on retryable failures (see specs decision 2/3: fallback chains).
 function resolveRoleCandidates(role) {
+  if (role === 'judge') {
+    // A model tried behind the proxy is still marked by the direct judge,
+    // unless the proxy names a judge of its own (GATEWAY_MODEL_JUDGE).
+    if (gatewayProxyEnabled() && (process.env.GATEWAY_MODEL_JUDGE || '').trim()) return [gatewayOverride(role)];
+    const judge = anthropicJudgeConfig();
+    return judge && (judge.ownKey || !anthropicPaused()) ? [judge] : [];
+  }
   if (gatewayProxyEnabled()) return [gatewayOverride(role)]; // proxy owns routing; no direct fallback
   const claude = (cfg) => (cfg && !anthropicPaused() ? cfg : null);
   if (role === 'verifier') return [claude(anthropicConfig()), azureConfig('strong')].filter(Boolean);
@@ -558,7 +585,7 @@ async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText,
     } catch { /* not JSON */ }
     if ((res.status === 400 || res.status === 429) && ANTHROPIC_BILLING_STOP.test(detail)) {
       err.billingStop = true;
-      pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
+      if (!cfg.ownKey) pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
     }
     throw err;
   }
