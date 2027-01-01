@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 
 const { computeMaalScore } = require('../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../lib/au-constants');
-const { buildSteps, buildParts, scoreDelta, partLift, _internal } = require('../lib/health-steps');
+const { buildSteps, buildParts, buildAbout, scoreDelta, partLift, _internal } = require('../lib/health-steps');
 const { rankActions } = require('../lib/recommendation-actions');
 const { createFinancialHealthService, outcomeFor } = require('../services/financial-health');
 
@@ -158,6 +158,30 @@ test('investments step compares growth assets with the chosen risk profile', () 
   assert.ok(!keys(buildSteps(alex({ risk: { profile: 'high-growth', label: 'High Growth' } }))).includes('investments-risk'));
   assert.ok(keys(buildSteps(alex({ risk: null }))).includes('data-risk'));
   assert.ok(!keys(buildSteps(alex({ investments: [] }))).some((k) => k.startsWith('investments') || k === 'data-risk'));
+});
+
+test('the parts and About you open every section of answers, and hold every open question', () => {
+  const { readModel, SECTIONS } = require('../lib/financial-profile');
+  const ctx = alex({ profile: { onboarding_data: {} } });
+  const lists = { ...Object.fromEntries(buildParts(ctx).map((p) => [p.key, p.inputs])), about: buildAbout(ctx) };
+  const opened = new Set(Object.values(lists).flat().map((i) => i.edit));
+  assert.deepEqual(SECTIONS.filter((s) => !opened.has(s)), []);
+
+  // Nothing answered: each question is counted once, under a list that opens it.
+  const model = readModel({ onboarding_data: {} });
+  assert.equal(Object.values(model.openByPart).reduce((a, b) => a + b, 0), model.missingCount);
+  assert.deepEqual(model.openByPart, { savings: 2, debt: 6, super: 1, wealth: 0, protection: 3, about: 4 });
+  const owner = readModel({ onboarding_data: { financial_profile: { housing: 'own_outright' } } });
+  assert.equal(owner.openByPart.wealth, 1);
+});
+
+test('About you shows what was answered, and marks what the score still needs', () => {
+  const text = (od) => Object.fromEntries(buildAbout(alex({ profile: { age: null, onboarding_data: od }, risk: null })).map((i) => [i.key, i.text ?? (i.needed ? 'needed' : 'optional')]));
+  assert.deepEqual(text({}), { age: 'needed', partner: 'needed', dependants: 'needed', work: 'needed', residency: 'optional', risk: 'optional' });
+  const full = text({ employment_status: 'part_time', tax_residency: 'resident', dependants: 2, partner: { name: 'Sam Morgan' }, financial_profile: { has_dependants: true } });
+  assert.deepEqual([full.partner, full.dependants, full.work, full.residency], ['Sam', '2', 'Part time', 'Australian resident']);
+  const single = text({ dependants: 0, financial_profile: { has_partner: false, has_dependants: false } });
+  assert.deepEqual([single.partner, single.dependants], ['None', 'None']);
 });
 
 test('protection and estate steps follow the Financial profile answers', () => {

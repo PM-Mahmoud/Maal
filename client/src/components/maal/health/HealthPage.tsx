@@ -1,6 +1,7 @@
 // Financial health (/app/financial-health, Figma page 26 "Financial health"):
-// overview 333:4557 (HelloMaal Score, Action plan, Financial
-// profile, whose details are edited here: ?view=profile, ?edit=<section|all>), Score factors 334:5357 (?part=), all steps 325:31 with tabs
+// overview 333:4557 (HelloMaal Score, its parts, About you, steps). A part, or
+// About you (?part=about), shows its figures and answers and is where they
+// change (?edit=<section|all>); there is no separate profile. All steps 325:31 with tabs
 // (?view=steps&tab=), step panel 328:711 (?step=), How the score works
 // 337:5662, locked 339:6591; mobile frames
 // 554:72633 and 583:224660… (same components, one column).
@@ -28,11 +29,10 @@ import {
 import type { SectionKey } from "@/components/maal/settings/api";
 import { DetailsDrawer } from "./details/DetailsDrawer";
 import { DetailsFlow, questions } from "./details/DetailsFlow";
-import { DetailsSection } from "./details/DetailsSection";
 import { askAboutStep, StepPanel, useStepActions, type StepActions } from "./StepPanel";
 import { FH_TOASTER, FhDialog, HealthToaster, PART_ICONS, PART_TERMS, SegBar, StepCard, maskMoney, money } from "./ui";
 
-export type HealthView = "overview" | "steps" | "profile";
+export type HealthView = "overview" | "steps";
 /** One section's edit panel, or "all" for the guided flow. */
 export type EditTarget = SectionKey | "all";
 export type StepTab = "todo" | "progress" | "done" | "dismissed";
@@ -41,10 +41,9 @@ const TABS: { key: StepTab; label: string }[] = [
 ];
 /** Set once this browser has shown the score reveal; later visits show the score straight away. */
 const REVEAL_KEY = "maal.score.revealed";
-const BANNER_KEY = "maal.health.profileBanner";
 
-type PartKey = "savings" | "debt" | "super" | "wealth" | "protection";
-type Search = { view?: "steps" | "profile"; part?: PartKey; step?: string; tab?: StepTab; edit?: EditTarget };
+type PartKey = "savings" | "debt" | "super" | "wealth" | "protection" | "about";
+type Search = { view?: "steps"; part?: PartKey; step?: string; tab?: StepTab; edit?: EditTarget };
 
 /** What this page adds to the disclaimer. It joins the app footer, so there is one note at the bottom. */
 function HealthFootnote({ steps }: { steps?: boolean }) {
@@ -61,7 +60,7 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
   const { data, error, busy, reload, patchStep } = useHealth();
   const navigate = useNavigate();
   const go = (s: Search, replace = false) => navigate({ to: "/app/financial-health", search: s, replace });
-  const here: Search = { ...(view === "steps" ? { view, tab } : view === "profile" ? { view } : {}), ...(part ? { part: part as PartKey } : {}) };
+  const here: Search = { ...(view === "steps" ? { view, tab } : {}), ...(part ? { part: part as PartKey } : {}) };
   const openStep = (id: string | undefined) => go({ ...here, ...(id ? { step: id } : {}) }, true);
   // Closing a panel puts focus back on what opened it.
   const opener = useRef<HTMLElement | null>(null);
@@ -102,7 +101,7 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
   const ask = view === "steps"
     ? { label: "Ask about my plan", q: "Which of my steps to consider would make the biggest difference, and why?" }
     : { label: "Ask about my health", q: "Can you explain my HelloMaal Score and what would lift it the most?" };
-  const header = view === "profile" || (part && view !== "steps") ? null : (
+  const header = part && view !== "steps" ? null : (
     <div className={view === "steps" ? "fh-head" : "fh-head as-phone-only"}>
       <div className="fh-head-actions">
         <button type="button" className="hp-btn as-phone-only" onClick={() => openAdvisorPopup({ question: ask.q })}>{ask.label}</button>
@@ -120,18 +119,16 @@ export function HealthPage({ view, part, stepId, tab, edit }: { view: HealthView
     body = <div className="mh-card fh-pad"><p className="fh-muted">{error} <button type="button" className="hp-link hp-link--u" onClick={() => void reload()}>Try again</button></p></div>;
   } else if (!data) {
     body = <Calculating />;
-  } else if (view === "profile") {
-    body = <ProfileView data={data} onEdit={onEdit} onBack={() => go({})} />;
   } else if (!data.score.started) {
     body = <Locked onEdit={onEdit} />;
   } else if (!data.score.hasData && !part && view !== "steps") {
-    body = <NotYet data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onSteps={() => go({ view: "steps" })} onProfile={() => go({ view: "profile" })} />;
+    body = <NotYet data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onSteps={() => go({ view: "steps" })} />;
   } else if (view === "steps") {
     body = <StepsView data={data} tab={tab} onTab={(t) => go({ view: "steps", tab: t }, true)} onOpen={openStep} onStart={start} actions={actions} />;
   } else if (part) {
     body = <FactorsView data={data} part={part} onPart={(p) => go({ part: p as PartKey }, true)} onBack={() => go({})} onOpen={openStep} actions={actions} onEdit={onEdit} />;
   } else {
-    body = <Overview data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onOpen={openStep} onStart={start} actions={actions} onProfile={() => go({ view: "profile" })} />;
+    body = <Overview data={data} onEdit={onEdit} onPart={(p) => go({ part: p as PartKey })} onOpen={openStep} onStart={start} actions={actions} />;
   }
 
   return (
@@ -182,7 +179,7 @@ function Locked({ onEdit }: { onEdit: (t: EditTarget) => void }) {
 }
 
 /** Some details are in, but not enough for a score: say exactly what's missing. */
-function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onSteps: () => void; onProfile: () => void }) {
+function NotYet({ data, onEdit, onPart, onSteps }: { data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onSteps: () => void }) {
   const need = new Map(data.score.needs.map((n) => [n.key, n.add]));
   return (
     <div className="fh-stack fh-gap-lg">
@@ -206,6 +203,7 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
             </li>
           );
         })}
+        <AboutRow data={data} onOpen={() => onPart("about")} notes />
       </ul>
       <div className="fh-row-btns fh-mt">
         <button type="button" className="hp-btn" onClick={onSteps}>See my steps</button>
@@ -214,8 +212,6 @@ function NotYet({ data, onEdit, onPart, onSteps, onProfile }: { data: HealthData
           : <button type="button" className="hp-btn hp-btn--ink" onClick={() => openAddAccount()}>Add an account</button>}
       </div>
     </section>
-    {/* While questions are open, the button above is the way in. The profile stays in the settings menu. */}
-    {data.details.missingCount === 0 && <MoreCard onProfile={onProfile} />}
     </div>
   );
 }
@@ -247,8 +243,8 @@ function SectionHead({ title, sub, action, id }: { title: string; sub?: string; 
   );
 }
 
-function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }: {
-  data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onOpen: (id: string) => void; onStart: (s: RecommendationAction) => void; actions: StepActions; onProfile: () => void;
+function Overview({ data, onEdit, onPart, onOpen, onStart, actions }: {
+  data: HealthData; onEdit: (t: EditTarget) => void; onPart: (p: string) => void; onOpen: (id: string) => void; onStart: (s: RecommendationAction) => void; actions: StepActions;
 }) {
   const open = openSteps(data.steps);
   // Simple view leaves out how the score and the steps are worked out.
@@ -257,16 +253,11 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
     <PanelLayout label="Behind your score" panel={(
       <>
         <ScoreHistory history={data.score.history} />
-        <PanelSection id="health.profile" title="Financial profile" short="Details" icon={CircleUserRound} figure={data.details.completedCount} figureNote={`of ${data.details.total} complete`} privateFigure={false} open>
-          <p className="fh-muted">What your score uses.</p>
-          <button type="button" className="hp-link" onClick={onProfile}>See or change your details<ChevronRight aria-hidden /></button>
-        </PanelSection>
         {!simple && <HowRanked />}
       </>
     )}>
       <PreviousNote data={data} />
-      <OpenQuestions data={data} onEdit={onEdit} />
-      <ScoreCard data={data} onPart={onPart} />
+      <ScoreCard data={data} onPart={onPart} onEdit={onEdit} />
       <section aria-labelledby="fh-plan-h">
         <SectionHead id="fh-plan-h" title="Steps to consider"
           action={<Link to="/app/financial-health" search={{ view: "steps" }} className="hp-link">{open.length > 3 ? `See all ${open.length} steps` : "See all steps"} <ChevronRight aria-hidden /></Link>} />
@@ -282,56 +273,27 @@ function Overview({ data, onEdit, onPart, onOpen, onStart, actions, onProfile }:
   );
 }
 
-/** The last row of the page: the full Financial profile. */
-function MoreCard({ onProfile }: { onProfile: () => void }) {
+/** How many questions show under a part, or under About you. */
+const leftIn = (data: HealthData, key: string) => data.details.openByPart[key as PartKey] ?? 0;
+
+/** The last row under the parts: age, partner, work and the rest that shapes every part. */
+function AboutRow({ data, onOpen, notes }: { data: HealthData; onOpen: () => void; notes?: boolean }) {
+  const n = leftIn(data, "about");
+  const Icon = PART_ICONS.about;
   return (
-    <ul className="mh-card fh-more">
-      <li>
-        <button type="button" onClick={onProfile}>
-          <span className="fh-tile fh-tile--sm"><CircleUserRound aria-hidden /></span>
-          <span className="fh-more-text"><b>Financial profile</b><small>See or change all your details.</small></span>
-          <ChevronRight aria-hidden className="fh-chev" />
-        </button>
-      </li>
-    </ul>
+    <li>
+      <button type="button" onClick={onOpen}>
+        <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
+        <span className="fh-part-name">About you</span>
+        {notes && <span className="fh-part-weight">{n ? `${questions(n)} left` : "Ready"}</span>}
+        {n && !notes ? <span className="fh-part-num fh-part-out">{n} left</span> : <span className="fh-part-num">{!n && <CircleCheck className="fh-part-done" role="img" aria-label="Complete" />}</span>}
+        <ChevronRight aria-hidden className="fh-chev" />
+      </button>
+    </li>
   );
 }
 
-function ProfileSection({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
-  return (
-    <section aria-label="Financial profile">
-      <SectionHead title="Financial profile" />
-      <DetailsSection data={data} onEdit={onEdit} />
-    </section>
-  );
-}
-
-/** ?view=profile: the details on their own, for links from Settings, Home and HelloMaal AI. */
-function ProfileView({ data, onEdit, onBack }: { data: HealthData; onEdit: (t: EditTarget) => void; onBack: () => void }) {
-  return (
-    <div className="fh-stack">
-      <button type="button" className="hp-link fd-back" onClick={onBack}><ArrowLeft aria-hidden />Back to my score</button>
-      <ProfileSection data={data} onEdit={onEdit} />
-    </div>
-  );
-}
-
-/** Points to the questions still open, until it's hidden or they're answered. */
-function OpenQuestions({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
-  const [open, setOpen] = useState(() => { try { return localStorage.getItem(BANNER_KEY) !== "off"; } catch { return true; } });
-  const n = data.details.missingCount;
-  if (!open || !n) return null;
-  return (
-    <div className="fh-banner" role="status">
-      <CircleUserRound aria-hidden />
-      <div><b>{questions(n)} left</b><small>Your answers go straight into your score and steps.</small></div>
-      <button type="button" className="hp-link" onClick={() => onEdit("all")}>Answer {n === 1 ? "it" : "them"} now <ChevronRight aria-hidden /></button>
-      <button type="button" className="fh-iconbtn" aria-label="Hide this message" onClick={() => { setOpen(false); try { localStorage.setItem(BANNER_KEY, "off"); } catch { /* ignore */ } }}><X aria-hidden /></button>
-    </div>
-  );
-}
-
-function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => void }) {
+function ScoreCard({ data, onPart, onEdit }: { data: HealthData; onPart: (p: string) => void; onEdit: (t: EditTarget) => void }) {
   const [how, setHow] = useState(false);
   const simple = useView() === "simple";
   const s = data.score;
@@ -369,6 +331,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
             : `Mostly ${why.label}, ${(why.delta ?? 0) > 0 ? "up" : "down"} ${Math.abs(why.delta ?? 0)}.`}</p>
         )}
         {summary && <p className="fh-muted fh-mt">{summary}</p>}
+        {data.details.missingCount > 0 && <button type="button" className="hp-btn hp-btn--ink fh-answer" onClick={() => onEdit("all")}>Answer {questions(data.details.missingCount)}</button>}
       </div>
       <ul className="fh-parts">
         {data.parts.map((p, i) => {
@@ -377,7 +340,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
             <li key={p.key}>
               <button type="button" onClick={() => onPart(p.key)} aria-label={`${p.label}: ${p.score === null ? "not included yet" : `${p.score} out of 100`}${simple ? "" : `, ${Math.round(p.weight * 100)}% weight`}. See factors`}>
                 <span className="fh-tile fh-tile--xs"><Icon aria-hidden /></span>
-                <span className="fh-part-name">{p.label}</span>
+                <span className="fh-part-name">{p.label}{p.score !== null && leftIn(data, p.key) > 0 && <small>{leftIn(data, p.key)} left</small>}</span>
                 {p.score === null ? <span className="fh-part-num fh-part-out">Add details</span> : <b className="fh-part-num">{Math.round(p.score * partIn(i))}</b>}
                 <ChevronRight aria-hidden className="fh-chev" />
                 <span className="hp-bar hp-bar--6 fh-part-bar" aria-hidden><i style={{ width: `${(p.score ?? 0) * partIn(i)}%` }} /></span>
@@ -385,6 +348,7 @@ function ScoreCard({ data, onPart }: { data: HealthData; onPart: (p: string) => 
             </li>
           );
         })}
+        <AboutRow data={data} onOpen={() => onPart("about")} />
       </ul>
       <HowScoreWorks open={how} onOpenChange={setHow} />
     </section>
@@ -559,11 +523,11 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onEdit }: {
     const on = tiles.current?.querySelector<HTMLElement>("[aria-pressed=true]");
     if (on && tiles.current) tiles.current.scrollLeft = on.offsetLeft - tiles.current.offsetLeft - 16;
   }, [part]);
+  const about = part === "about";
   const current = data.parts.find((p) => p.key === part) ?? data.parts[0];
   const stepsFor = (key: string) => openSteps(data.steps).filter((s) => s.part === key);
   return (
     <div className="fh-stack">
-      <OpenQuestions data={data} onEdit={onEdit} />
       <div className="fh-grid fh-grid--even">
         <section className="mh-card fh-pad fh-partnav" aria-labelledby="fh-factors-h">
           <div className="fh-card-top">
@@ -574,10 +538,11 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onEdit }: {
             {data.parts.map((x) => {
               const Icon = PART_ICONS[x.key] ?? Gauge;
               const n = stepsFor(x.key).length;
-              const status = x.score === null ? "Add details" : n ? `${n} ${n === 1 ? "step" : "steps"}` : x.lift ? `Up to +${x.lift}` : "On track";
+              const left = leftIn(data, x.key);
+              const status = x.score === null ? "Add details" : left ? `${left} left` : n ? `${n} ${n === 1 ? "step" : "steps"}` : x.lift ? `Up to +${x.lift}` : "On track";
               return (
                 <li key={x.key}>
-                  <button type="button" aria-pressed={x.key === current.key} onClick={() => onPart(x.key)}>
+                  <button type="button" aria-pressed={!about && x.key === current.key} onClick={() => onPart(x.key)}>
                     <span className="fh-ptile-top"><Icon aria-hidden />{x.label}<ChevronRight aria-hidden /></span>
                     <SegBar value={x.score ?? 0} label={x.score === null ? `${x.label} not included yet` : `${x.label} ${x.score} out of 100`} />
                     <span className="fh-ptile-foot"><b>{x.score ?? "–"}</b><small>{status}</small></span>
@@ -585,12 +550,30 @@ function FactorsView({ data, part, onPart, onBack, onOpen, actions, onEdit }: {
                 </li>
               );
             })}
+            <li>
+              <button type="button" aria-pressed={about} onClick={() => onPart("about")}>
+                <span className="fh-ptile-top"><PART_ICONS.about aria-hidden />About you<ChevronRight aria-hidden /></span>
+                <span className="fh-ptile-foot"><small>{leftIn(data, "about") ? `${leftIn(data, "about")} left` : "Complete"}</small></span>
+              </button>
+            </li>
           </ul>
         </section>
-        <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} onEdit={onEdit} />
+        {about ? <AboutDetail data={data} onEdit={onEdit} /> : <PartDetail part={current} steps={stepsFor(current.key)} onHow={() => setHow(true)} onOpen={onOpen} actions={actions} onEdit={onEdit} />}
       </div>
       <HowScoreWorks open={how} onOpenChange={setHow} />
     </div>
+  );
+}
+
+/** The answers that shape every part, each one opening where it changes. */
+function AboutDetail({ data, onEdit }: { data: HealthData; onEdit: (t: EditTarget) => void }) {
+  return (
+    <section className="mh-card fh-pad fh-detail" aria-labelledby="fh-detail-h">
+      <h2 className="fh-h3 fh-iconhead" id="fh-detail-h"><span className="fh-tile fh-tile--sm"><PART_ICONS.about aria-hidden /></span>About you</h2>
+      <ul className="fh-inputs">
+        {data.about.map((i) => <InputRow key={i.key} input={i} onEdit={onEdit} />)}
+      </ul>
+    </section>
   );
 }
 

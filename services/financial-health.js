@@ -159,6 +159,7 @@ function createFinancialHealthService(deps = {}) {
         change: steps.scoreDelta(history, ctx.score.score, today, 31, ctx.score.pillars),
       },
       parts: steps.buildParts(ctx),
+      about: steps.buildAbout(ctx),
       steps: list,
       details: model,
       profile: {

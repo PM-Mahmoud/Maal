@@ -394,7 +394,7 @@ function ResetCard() {
         open={open}
         onOpenChange={(o) => { if (!busy) setOpen(o); }}
         title="Reset all your data?"
-        description="This permanently removes your accounts, holdings, transactions, goals, budgets, chats, Vault files and financial profile. Your login, membership and security history stay, and you’ll set up HelloMaal again from the start. You can’t undo this."
+        description="This permanently removes your accounts, holdings, transactions, goals, budgets, chats, Vault files and Financial health answers. Your login, membership and security history stay, and you’ll set up HelloMaal again from the start. You can’t undo this."
         actions={(
           <>
             <button type="button" className="st-btn st-btn--secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>

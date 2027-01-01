@@ -109,7 +109,7 @@ export async function call<T>(url: string, method = "GET", body?: unknown): Prom
 export const getSettingsProfile = () => call<SettingsProfile>("/api/v1/profile");
 export const patchSettingsProfile = (patch: ProfilePatch) => call<SettingsProfile>("/api/v1/profile", "PATCH", patch);
 
-// Financial profile (shown in Financial health, components/maal/health/details)
+// The member's answers (shown in Financial health, components/maal/health/details)
 export type SectionKey = ProfileSection;
 export type YesNo = boolean | null;
 export type FinancialProfile = {
@@ -132,6 +132,8 @@ export type FinancialProfile = {
   /** Questions still open in each section. */
   missing: Record<SectionKey, string[]>;
   missingCount: number;
+  /** How many of them show under each part of the score, and under About you. */
+  openByPart: Record<"savings" | "debt" | "super" | "wealth" | "protection" | "about", number>;
   done: Record<SectionKey, boolean>;
   completedCount: number;
   total: number;

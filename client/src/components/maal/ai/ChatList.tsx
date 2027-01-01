@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, EllipsisVertical, MessageSquare, Plus, ScanFace } from "lucide-react";
+import { ChevronRight, EllipsisVertical, MessageSquare, Plus, SlidersHorizontal } from "lucide-react";
 import { groupThreads } from "../../../../../shared/ai-chats.mjs";
 import { threads as store, useThreads } from "./api";
 import { ChatMenu } from "./menus";
 
 /**
  * More options + Recent chats (Figma 370:4387 drawer, 372:1130 page column):
- * New chat, Financial profile, then Favourites / Today / … groups with a ⋯
+ * New chat, Personalise, then Favourites / Today / … groups with a ⋯
  * menu on every row.
  */
 export function ChatList(props: ChatListProps) {
@@ -18,8 +18,8 @@ export function ChatList(props: ChatListProps) {
           <button type="button" className="ai-row ai-row--link" onClick={props.onNew}>
             <Plus aria-hidden /><span>New chat</span><ChevronRight aria-hidden className="ai-row-end" />
           </button>
-          <Link to="/app/financial-health" search={{ view: "profile" }} className="ai-row ai-row--link">
-            <ScanFace aria-hidden /><span>Financial profile</span><ChevronRight aria-hidden className="ai-row-end" />
+          <Link to="/app/advisor/personalise" className="ai-row ai-row--link">
+            <SlidersHorizontal aria-hidden /><span>Personalise</span><ChevronRight aria-hidden className="ai-row-end" />
           </Link>
         </div>
       </section>

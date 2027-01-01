@@ -12,7 +12,7 @@ const { computeMaalScore } = require('../../lib/maal-score');
 const { getConstants, computeHecsRepayment } = require('../../lib/au-constants');
 const { readModel, validateSection, mergeSection } = require('../../lib/financial-profile');
 const risk = require('../../lib/risk-profile');
-const { buildSteps, buildParts, scoreDelta } = require('../../lib/health-steps');
+const { buildSteps, buildParts, buildAbout, scoreDelta } = require('../../lib/health-steps');
 
 const PROFILE = {
   annual_income: 95000, super_balance: 79228, investment_portfolio: 80082, property_value: 0, hecs_balance: 18200,
@@ -102,7 +102,7 @@ module.exports = function registerHealthMocks(app) {
     res.json({
       updated_at: new Date().toISOString(),
       score: { ...c.score, history, change: scoreDelta(history, c.score.score, c.today, 31, c.score.pillars), previous: current !== 'full' ? null : { score: 64, at: ago(29) } },
-      parts: buildParts(c), steps: steps(),
+      parts: buildParts(c), about: buildAbout(c), steps: steps(),
       details: model,
       profile: { completed: model.completedCount, total: model.total, missing: model.sections.filter((s) => !model.done[s]), partner: model.partner && model.partner.name, suburb: p.annual_income ? 'Surry Hills NSW' : null, retirement_age: 67, expenses: Number(c.profile.monthly_expenses) || null, expenses_source: Number(c.profile.monthly_expenses) ? 'stated' : null },
     });

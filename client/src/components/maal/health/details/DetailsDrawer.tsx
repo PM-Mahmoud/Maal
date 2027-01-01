@@ -1,4 +1,4 @@
-// Edit one section of the Financial profile without leaving Financial health.
+// Edit one section of answers without leaving Financial health.
 import { useState } from "react";
 import { ConfirmDialog, Drawer } from "@/components/maal/settings/ui";
 import { isoToAu, type FinancialProfile, type SectionKey } from "@/components/maal/settings/api";

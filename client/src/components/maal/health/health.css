@@ -64,7 +64,7 @@
 .fh-info { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--mh-radius-control); background: none; color: var(--mh-muted); cursor: pointer; }
 .fh-info:hover { background: var(--mh-chip); color: var(--mh-ink); }
 .fh-info svg { width: 16px; height: 16px; }
-:is(.fh-iconbtn, .fh-info, .fh-more button, .fh-inputs button, .fh-inputs a, .fh-dots, .fh-step-cat, .fh-step-title, .fh-parts button, .fh-ptiles button, .fh-check > button, .fh-tabs button, .fh-back, .fh-options button):focus-visible {
+:is(.fh-iconbtn, .fh-info, .fh-inputs button, .fh-inputs a, .fh-dots, .fh-step-cat, .fh-step-title, .fh-parts button, .fh-ptiles button, .fh-check > button, .fh-tabs button, .fh-back, .fh-options button):focus-visible {
   outline: 2px solid var(--mh-focus); outline-offset: 2px;
 }
 
@@ -107,6 +107,9 @@
 .fh-part-weight { color: var(--mh-muted); font-size: 13px; }
 .fh-part-num { font-weight: 500; font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
 .fh-chev { width: 16px; height: 16px; color: var(--mh-muted); }
+.fh-part-name small { margin-left: 8px; color: var(--mh-muted); font-size: 13px; }
+.fh-part-num svg.fh-part-done { width: 18px; height: 18px; color: var(--mh-good); stroke-width: 1.75; }
+.fh-answer { margin-top: 16px; }
 .fh-part-bar { grid-column: 2 / 5; }
 .fh-part-out { text-align: right; color: var(--mh-muted); font-size: 13px; font-weight: 400; white-space: nowrap; }
 /* Before there's a score: each part says what to add, so the text can wrap. */
@@ -124,18 +127,6 @@
 .fh-bars .hp-history-bar { width: min(76%, 48px); height: 120px; border-radius: 0; background: none; }
 .fh-bars .hp-history-bar i { border-radius: var(--mh-radius-cell); background: var(--mh-heat-2); }
 .fh-bars [data-last] .hp-history-bar i { background: var(--mh-accent); }
-
-/* Financial profile row */
-.fh-more { margin: 0; padding: 4px clamp(8px, 2cqi, 16px); list-style: none; }
-.fh-more button {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 4px; border: 0; border-radius: var(--mh-radius-sm);
-  background: none; color: var(--mh-ink); font: 400 15px/20px var(--mh-sans); text-align: left;
-}
-.fh-more button { cursor: pointer; }
-.fh-more button:hover { background: var(--mh-chip); }
-.fh-more-text { flex: 1; min-width: 0; }
-.fh-more-text b { display: block; font-weight: 500; }
-.fh-more-text small { display: block; margin-top: 2px; color: var(--mh-muted); font-size: 13px; line-height: 18px; }
 
 /* Step cards (Figma step row 112:2120 + card 01 top-step border) */
 .fh-steps { display: flex; flex-direction: column; gap: 24px; margin: 0; padding: 0; list-style: none; }
@@ -244,6 +235,7 @@
 .fh-ptile-top svg { width: 16px; height: 16px; color: var(--mh-accent); }
 .fh-ptile-top svg:last-child { margin-left: auto; color: var(--mh-muted); }
 .fh-ptile-foot { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fh-ptile-foot:has(> small:only-child) { margin-top: auto; }
 .fh-ptile-foot b { font: 500 15px/20px var(--mh-sans); font-variant-numeric: tabular-nums; }
 .fh-ptile-foot small { color: var(--mh-muted); font-size: 13px; text-align: right; }
 /* One column: the parts become a scrolling row, so the open part starts near the top. */

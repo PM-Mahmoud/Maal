@@ -1,4 +1,4 @@
-// Financial profile fields, shared by the edit panel and the guided flow.
+// The fields for the member's answers, shared by the edit panel and the guided flow.
 // What to ask and when: shared/profile-fields.mjs. Rules: lib/financial-profile.js.
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";

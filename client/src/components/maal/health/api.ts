@@ -29,8 +29,10 @@ export type HealthData = {
     previous: { score: number; at: string } | null;
   };
   parts: Part[];
+  /** About you: the answers that shape every part, in the same shape as a part's figures. */
+  about: PartInput[];
   steps: RecommendationAction[];
-  /** The Financial profile: answers, what is already known and what is still open. */
+  /** The member's answers: what they gave, what is already known and what is still open. */
   details: FinancialProfile;
   profile: { completed: number; total: number; missing: string[]; partner: string | null; suburb: string | null; retirement_age: number | null; expenses: number | null; expenses_source: "transactions" | "stated" | "budget" | null };
 };

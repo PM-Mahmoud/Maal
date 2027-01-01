@@ -5,6 +5,6 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 // bookmarks land there.
 export const Route = createFileRoute("/_authenticated/app/onboarding")({
   beforeLoad: () => {
-    throw redirect({ to: "/app/financial-health", search: { view: "profile" }, replace: true });
+    throw redirect({ to: "/app/financial-health", search: {}, replace: true });
   },
 });

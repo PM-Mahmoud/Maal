@@ -24,7 +24,7 @@ export const PART_TERMS: Record<string, string> = {
   savings: "liquidity", debt: "debt-to-income", super: "super adequacy", wealth: "wealth accumulation", protection: "risk protection",
 };
 export const PART_ICONS: Record<string, LucideIcon> = {
-  savings: PiggyBank, debt: Scale, super: Sprout, wealth: ChartLine, protection: Umbrella,
+  savings: PiggyBank, debt: Scale, super: Sprout, wealth: ChartLine, protection: Umbrella, about: CircleUserRound,
 };
 
 const CATEGORY: Record<string, { label: string; icon: LucideIcon }> = {
