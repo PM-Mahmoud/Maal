@@ -144,7 +144,8 @@ test('a token sent on by our Worker gets the same full check, and the log says w
   assert.equal(await runGate(gate, { header, token: sign({ email: 'someone@gmail.com' }) }), 404);
   assert.equal(await runGate(gate, { header }), 404);
   const lines = warn.mock.calls.map((c) => c.arguments.join(' '));
-  assert.match(lines[0], /failed its check/);
+  assert.match(lines[0], /signature is wrong/);
+  assert.match(lines[1], /not in ADMIN_EMAILS/);
   assert.match(lines[2], /no Access token arrived/);
   assert.ok(!lines.join().includes(forged) && !lines.join().includes('@'), 'no token or email in the log');
 });

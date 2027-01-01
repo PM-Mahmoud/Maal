@@ -51,7 +51,7 @@ Done on 31 December at `do-test.hellomaal.com`. What it showed:
   one host and opened on the other.
 - Failed on 2 January: admin answered 404 after an Access sign-in, so its route
   was deleted. The token is now also sent under our own header name, and the log
-  says why `/admin` refuses a request.
+  says which Access check refused a request.
 - Not tried yet: finishing a Google sign-in (Google doesn't know the practice
   hostname) and a real Stripe event.
 
@@ -70,7 +70,7 @@ or delete the routes while Render still runs.
    off. Leave DNS alone.
 3. Add the fail-closed route `admin.hellomaal.com/*` first and open admin through
    Access. If it answers 404, delete the route, read the `[admin-gate]` line in the
-   Runtime Logs for the reason, and don't loosen the admin check. Then add `app.hellomaal.com/*`,
+   Runtime Logs for the reason (no line means the hostname or an IP limit), and don't loosen the admin check. Then add `app.hellomaal.com/*`,
    `www.hellomaal.com/*` and `hellomaal.com/*`. Traffic moves when each route is
    saved. Don't add `help.hellomaal.com`.
 4. Check: `hellomaal.com` goes to `www`, `app` signs in with Google and an email
