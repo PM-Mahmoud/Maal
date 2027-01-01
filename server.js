@@ -281,6 +281,7 @@ app.use('/billing', require('./routes/billing'));
 // Memberships bought in the iPhone app (off unless APP_STORE_BILLING=on).
 app.use('/app-store', require('./routes/app-store').webhook);
 app.use(require('./routes/bank-feeds'));
+app.use(require('./routes/share-accounts'));
 app.use('/onboarding', require('./routes/onboarding-redirect'));
 app.use('/score', require('./routes/score'));
 app.use('/api/waitlist', require('./routes/waitlist'));

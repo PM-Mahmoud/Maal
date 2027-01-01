@@ -188,6 +188,7 @@ test('every call site still records its event', () => {
     'routes/reset.js': ["'password_reset', { userId: user.id }"],
     'routes/admin.js': ["'admin_sign_in')", "'admin_sign_in_failed')", "'admin_sign_out')", "'admin_members_viewed')", "'admin_waitlist_exported')", "'admin_waitlist_invited')", "'admin_waitlist_email_tested')", "'admin_waitlist_emailed')"],
     'routes/bank-feeds.js': ["'bank_connection_added', { userId }", "'bank_connection_removed', { userId }"],
+    'routes/share-accounts.js': ["'share_account_added', { userId }", "'share_account_removed', { userId }"],
   };
   for (const [file, needles] of Object.entries(expected)) {
     const source = read(file);
