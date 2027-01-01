@@ -48,4 +48,15 @@ async function planAccess(user, now) {
 /** Whose monthly AI allowance a use comes from: the payer's for an invited member. */
 const usageOwner = (acc, userId) => (acc && acc.usageUserId) || userId;
 
-module.exports = { forUser, usageOwner };
+/** Does someone else's membership cover this person? Only reads, unlike forUser, which can start a trial. */
+async function isCovered(userId, plan) {
+  if (membership.isPaidPlan(plan)) return false;
+  try {
+    return !!membership.familyAccess(await householdShares.listPayers(userId), process.env.PAYWALL_EXEMPT_EMAILS);
+  } catch (e) {
+    console.error('[access] household lookup failed:', safeError(e));
+    return false;
+  }
+}
+
+module.exports = { forUser, usageOwner, isCovered };

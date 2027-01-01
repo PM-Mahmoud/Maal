@@ -1,8 +1,9 @@
 // Settings → Profile (Figma 124:388 desktop, 554:158226 mobile): personal
-// details, goals (first asked on /welcome), partner details and the partner invite band. Saved through
+// details, goals (first asked on /welcome), partner details and a link to Family. Saved through
 // PATCH /api/v1/profile; validated server-side in lib/profile-details.js.
 import { useEffect, useMemo, useState } from "react";
-import { useBlocker } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
+import { Users } from "lucide-react";
 import { toast } from "sonner";
 import { hasLoggedOut } from "@/components/maal/app/Logout";
 import {
@@ -217,13 +218,9 @@ export function ProfileTab() {
               <TextField label="Mobile (optional)" value={partner.mobile} onChange={(v) => setPartner("mobile", v)} type="tel"
                 only={/[\d+()-]/} inputMode="tel" error={errors.partner_mobile} />
             </div>
-            <div className="st-forest st-invite">
-              <div>
-                <h3>Track your money together</h3>
-                <p>Invite {partnerFirst} to log in with their own details and see the accounts you share.</p>
-              </div>
-              <span className="st-soon" title="Partner invites are coming soon">Coming soon</span>
-            </div>
+            <Link to="/app/settings/family" className="st-btn st-btn--secondary" style={{ marginTop: 20 }}>
+              <Users aria-hidden />Share with {partnerFirst}
+            </Link>
           </>
         )}
       </Card>

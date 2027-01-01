@@ -4,7 +4,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   ALargeSmall, Award, Bell, ChevronDown, ChevronRight, CircleDollarSign, Gift, Headphones, Landmark,
-  Lock, LogOut, MessageSquare, Monitor, Moon, Settings, SlidersHorizontal, Sun, User, type LucideIcon,
+  Lock, LogOut, MessageSquare, Monitor, Moon, Settings, SlidersHorizontal, Sun, User, Users, type LucideIcon,
 } from "lucide-react";
 import { MaalMark } from "@/components/maal/MaalMark";
 import { setView, useView } from "@/components/maal/home/prefs";
@@ -24,6 +24,7 @@ type Row = { label: string; icon: LucideIcon; to?: string; hash?: string; search
 
 const ACCOUNT: Row[] = [
   { label: "Profile", icon: User, to: "/app/settings/profile" },
+  { label: "Family", icon: Users, to: "/app/settings/family" },
   { label: "Notifications", icon: Bell, event: OPEN_NOTIFICATIONS_EVENT },
   { label: "Membership", icon: Award, to: "/app/settings/membership" },
   { label: "Privacy & Security", icon: Lock, to: "/app/settings/security" },

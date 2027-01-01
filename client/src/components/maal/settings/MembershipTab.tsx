@@ -63,7 +63,7 @@ function useIsPhone() {
   return phone;
 }
 
-type State = "active" | "cancelled" | "trial" | "ended";
+type State = "active" | "cancelled" | "trial" | "ended" | "covered";
 
 export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner?: BillingBanner; onBannerShown?: () => void }) {
   const [m, setM] = useState<MembershipSummary | null>(null);
@@ -103,7 +103,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
   }
 
   const trial = usage.trial;
-  const state: State = m.paid ? (m.endsOn ? "cancelled" : "active") : trial?.active ? "trial" : "ended";
+  const state: State = m.paid ? (m.endsOn ? "cancelled" : "active") : usage.coveredByFamily ? "covered" : trial?.active ? "trial" : "ended";
   const ai = usage.features.advisor_messages;
   const renewsOn = m.renewsOn;
   // Bought in the iPhone app: only Apple can change or cancel it.
@@ -178,6 +178,10 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
       ...(trial?.endsAt ? [{ label: "Trial ends", value: longDate(trial.endsAt)! }] : []),
       { label: "Payment", value: "No card needed" },
     ]
+    : state === "covered" ? [
+      { label: "Plan", value: "HelloMaal Membership" },
+      { label: "Paid by", value: "Your partner" },
+    ]
     : state === "ended"
       ? [
         { label: "Plan", value: "No active membership" },
@@ -195,7 +199,7 @@ export function MembershipTab({ banner: initialBanner, onBannerShown }: { banner
         ...(m.paymentMethod ? [{ label: "Payment method", value: m.paymentMethod }] : []),
       ];
 
-  const badge = state === "active" ? { icon: <CircleCheck aria-hidden />, label: "Active", tone: "good" }
+  const badge = state === "active" || state === "covered" ? { icon: <CircleCheck aria-hidden />, label: "Active", tone: "good" }
     : state === "cancelled" ? { icon: <X aria-hidden />, label: "Cancelled", tone: "quiet" }
       : state === "trial" ? { icon: <Clock aria-hidden />, label: `Trial · ${trial!.daysLeft} day${trial!.daysLeft === 1 ? "" : "s"} left`, tone: "good" }
         : { icon: <Hourglass aria-hidden />, label: endedOn ? "Ended" : "Trial ended", tone: "quiet" };

@@ -91,7 +91,7 @@ test('membership: the app and the website get the same answer, with the fields t
   assert.deepEqual(inApp, onWebsite);
   // Buying in the app is off unless APP_STORE_BILLING=on.
   assert.deepEqual(inApp.appStore, { available: false, canBuy: false, accountToken: null, productIds: null });
-  assert.deepEqual(Object.keys(inApp).sort(), ['appStore', 'endedOn', 'endsOn', 'hasBilling', 'interval', 'legacy', 'managedBy', 'memberSince', 'paid', 'pastDue', 'paymentMethod', 'plan', 'price', 'renewsOn', 'switchTo', 'switchingTo']);
+  assert.deepEqual(Object.keys(inApp).sort(), ['appStore', 'coveredByFamily', 'endedOn', 'endsOn', 'hasBilling', 'interval', 'legacy', 'managedBy', 'memberSince', 'paid', 'pastDue', 'paymentMethod', 'plan', 'price', 'renewsOn', 'switchTo', 'switchingTo']);
 });
 
 test('feedback: saved for the key’s own member, with the website’s checks', async () => {

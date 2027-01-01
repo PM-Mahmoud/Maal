@@ -66,6 +66,7 @@ const SECTIONS = {
     .normaliseSettings(await require('../db/budgets').getSettings(userId)),
   goals: (userId) => require('../db/goals').listGoals(userId),
   recurring: async (userId) => (await require('./member-reads').recurring(userId)).recurring,
+  family: (userId) => require('../db/collaboration').homeFamily(userId),
 };
 
 /** Every section for one member. `from` is the first day of transactions to send. */
