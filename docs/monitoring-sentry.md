@@ -80,11 +80,9 @@ second project and set `SENTRY_BROWSER_DSN`.)
 
 ### 4. Set the environment variable
 
-Set `SENTRY_DSN` on the web service (Render today; DigitalOcean after the
-move: App → Settings → App-Level Environment Variables, encrypted). The app
+Set `SENTRY_DSN` on the web service (DigitalOcean: App → Settings → App-Level Environment Variables, encrypted). The app
 then also allows the Sentry ingest host in the browser's Content Security
-Policy. `COMMIT_HASH` is already bound in `.do/app.yaml`; Render sets
-`RENDER_GIT_COMMIT` itself.
+Policy. `COMMIT_HASH` is already bound in `.do/app.yaml`.
 
 ### 5. Alerts (email)
 
@@ -100,10 +98,11 @@ Create these under **Alerts → Create Alert → Issues**:
 
 Also:
 
-- **Uptime monitor** (one free): `https://hellomaal.com/health` (move it to
-  `https://app.hellomaal.com/health` with the app), every minute.
+- **Uptime monitor** (one free): `https://app.hellomaal.com/internal/health`,
+  every minute, with the header `Authorization: Bearer <HEALTH_CHECK_SECRET>`.
+  `/health` answers 404 on the public hostnames.
 - **DigitalOcean**: App → Settings → Alerts → turn on *Deployment failed*.
-  Render and DigitalOcean both keep the old release serving when a new one
+  DigitalOcean keeps the old release serving when a new one
   fails its health check, so the uptime monitor stays green; alert 2 and this
   one catch it.
 

@@ -1,7 +1,7 @@
 # Express + EJS + Postgres Starter
 
 Minimal Node.js web app: Express server, EJS templates, PostgreSQL connection,
-migration runner, Render deployment config.
+migration runner, DigitalOcean deployment config.
 
 ## Requirements
 
@@ -64,7 +64,6 @@ development keys.
 
 ## Deployment
 
-Render today, moving to DigitalOcean (`.do/app.yaml`,
-`docs/migration-digitalocean.md`). `npm run migrate` runs migrations on deploy.
+DigitalOcean App Platform (`.do/app.yaml`, `DEPLOY.md`). `npm run migrate` runs migrations on deploy.
 `npm run build` does nothing on purpose: DigitalOcean calls it on every build,
 where there is no database, and the client bundle is committed.
