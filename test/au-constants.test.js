@@ -865,6 +865,20 @@ test('HEL-417: supported place fees are never deductible; full fees with FEE-HEL
   assert.match(t, /Commonwealth supported place[\s\S]*NEVER be claimed, whether paid upfront or with HECS-HELP[\s\S]*FULL-FEE course fees can be claimed, including fees paid with FEE-HELP[\s\S]*current job[\s\S]*Loan repayments of any kind are never deductible/);
 });
 
+test('HEL-466: the eight rules from the 1 January benchmark reach the advisor', () => {
+  const lines = buildConstantsPrompt('2027-01-02').split('\n');
+  const rule = (topic) => lines.find((l) => l.startsWith('- ' + topic + ': ')) || '';
+  assert.match(rule('Downsizer contribution'), /ONCE IN A LIFETIME[\s\S]*NEVER make one from another home[\s\S]*spouse who has never made one still can[\s\S]*\$300,000 each[\s\S]*10 years or more, within 90 days/);
+  assert.equal(lines.filter((l) => /^- Downsizer/.test(l)).length, 1, 'one downsizer rule');
+  assert.match(rule('Travel to a residential rental property'), /CANNOT be claimed[\s\S]*since 1 July 2017[\s\S]*BUSINESS of letting[\s\S]*commercial property can be claimed/);
+  assert.match(rule('Lost crypto keys or stolen crypto'), /CAN be a capital loss[\s\S]*can still be recovered, it is not lost yet[\s\S]*proof the wallet was theirs[\s\S]*only reduces capital gains/);
+  assert.match(rule('Child Care Subsidy for care by a grandparent or relative'), /NOT paid for informal care by a grandparent[\s\S]*In Home Care is not a way around it/);
+  assert.match(rule('Adding a newborn to private hospital cover'), /Do NOT wait for the birth[\s\S]*one to three months BEFORE the birth, and some as early as 12 months/);
+  assert.match(rule('Sharing the cost of a dividing fence (NSW)'), /share the cost of a SUFFICIENT dividing fence equally[\s\S]*after a month, either can ask NCAT or the Local Court/);
+  assert.match(rule('Medical bills on tax'), /CANNOT be claimed[\s\S]*caused by WORK is still private/);
+  assert.match(rule('Making a will under 18 (NSW)'), /NOT valid[\s\S]*they are married[\s\S]*about to marry[\s\S]*COURT approves[\s\S]*no exception for the armed forces/);
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

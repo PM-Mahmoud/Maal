@@ -287,6 +287,41 @@ test('each 31 Dec benchmark topic leads with its own official page (HEL-425)', (
   }
 });
 
+test('each 1 Jan benchmark topic leads with its own official page (HEL-466)', () => {
+  const expected = [
+    ['We used the downsizer rule in 2021. Can we do it again on this house?', 'downsizer-super-contributions'],
+    ["We're selling the house. Can some of it go into super?", 'downsizer-super-contributions'],
+    ['Are flights to inspect my investment property tax deductible?', 'rental-properties-and-travel-expenses'],
+    ['Can I claim a hotel when I visit my rental in Perth?', 'rental-properties-and-travel-expenses'],
+    ['I forgot my password and can’t get into my bitcoin. Is it a tax loss?', 'loss-or-theft-of-crypto-assets'],
+    ['My crypto was stolen. Can I claim it?', 'loss-or-theft-of-crypto-assets'],
+    ['Can grandma get paid through the childcare subsidy?', 'providing-care-relatives'],
+    ['Does CCS cover my sister minding the kids?', 'providing-care-relatives'],
+    ["I'm pregnant. Does our health insurance cover the baby?", 'obstetrics-and-pregnancy'],
+    ['Who pays for a fence between neighbours in NSW?', 'fences/your-rights-and-obligations'],
+    ['Is my physio tax deductible? I hurt my back at work.', 'medical-and-dental-expenses'],
+    ['Can I put hospital bills on my tax return?', 'medical-and-dental-expenses'],
+    ['Can a 17 year old make a will in NSW?', 'sa2006138/s5'],
+    ['My daughter is 16. Can she make a will?', 'sa2006138/s5'],
+    ["I'm 60 and selling my house. Can I contribute $300,000 to super?", 'downsizer-super-contributions'],
+    ['Can I claim my medical bills?', 'medical-and-dental-expenses'],
+    ['How do I add my newborn to our private hospital insurance?', 'obstetrics-and-pregnancy'],
+    ['I lost my ledger with two bitcoin on it. Can I claim that?', 'loss-or-theft-of-crypto-assets'],
+  ];
+  for (const [q, page] of expected) {
+    const chips = ruleSources(q, D).slice(0, MAX_CHIPS);
+    assert.ok(chips.some((c) => c.url.includes(page)), q + ' -> ' + JSON.stringify(chips));
+  }
+  for (const q of ['Should I sell my house and rent?', 'How much super do I need?', 'Can I claim interest on my investment property loan?', 'How much did I spend on flights last month?',
+    'Can I claim travel to a second job?', 'How is crypto taxed when I sell it?', 'How much child care subsidy will I get?', 'My mum wants to give me $20,000. Is it taxed?',
+    'How much does a baby cost in the first year?', 'What does hospital cover cost?', 'How much should I budget for a fence?', 'How much did I spend on physio last month?',
+    "I'm 17. Do I pay tax on my wages?", 'I am 17 and have a job. Will I get super?', 'How do I make a will in NSW?', 'What is the Medicare levy?', 'I want to leave money to a minor in my will', 'Can I leave my house to my 17 year old in my will?',
+    'Is rental car travel tax deductible for work trips?', "I've forgotten how crypto tax works", 'How do I keep my crypto private key safe?', "Does my mother's income count for childcare subsidy?",
+    'I run a physio clinic. Is rent deductible?', 'Can I claim my surgery on my health insurance?', 'We have a relatively low income. What child care subsidy do we get?']) {
+    assert.ok(!ruleSources(q, D).some((c) => expected.some(([, p]) => c.url.includes(p))), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
+  }
+});
+
 test('questions that match no rule, or only part of a keyword pair, get no rule chip', () => {
   assert.deepEqual(ruleSources('How does salary sacrifice work?', D), []);
   // "hardship" alone is a loan question, not early super release.

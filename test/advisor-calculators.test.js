@@ -146,6 +146,38 @@ test('a calculator call with no result tells the model to keep the failure to it
   assert.equal(response.reply, 'Your net worth is $1,000.');
 });
 
+test('an answer written before a calculator call is kept when only a closing paragraph follows (HEL-466)', async (t) => {
+  t.mock.method(require('../services/embeddings'), 'hasEmbeddings', () => false);
+  t.mock.method(gateway, 'hasAnyProvider', () => true);
+  t.mock.method(gateway, 'verifyAndRevise', async ({ draft }) => ({ text: draft, accepted: true, revised: false, issues: [] }));
+  const { chatRich } = require('../services/advisor');
+  const whole = 'The will decides, so your uncle inherits the ring unless he chooses to give it to you. '.repeat(5).trim();
+  const tail = 'A solicitor can read the will and explain your options.';
+  const call = { id: 'c1', type: 'function', function: { name: 'tax_brackets', arguments: '{}' } };
+  const answer = async (before, after) => {
+    const replies = [{ text: before, toolCalls: [call] }, after];
+    const stream = [];
+    const completeAs = t.mock.method(gateway, 'completeAs', async (_role, _messages, opts) => {
+      const next = replies.shift();
+      opts.onText?.(next.text ?? next);
+      return next;
+    });
+    const { reply } = await chatRich({ id: 45 }, {}, null, [{ role: 'user', content: 'Can I still get the ring?' }], [], {}, { onDraft: (e) => stream.push(e) });
+    completeAs.mock.restore();
+    const last = stream.map((e) => e.type).lastIndexOf('reset');
+    return { reply, shown: stream.slice(last + 1).map((e) => e.text || '').join('') };
+  };
+  const joined = whole + '\n\n' + tail;
+  assert.deepEqual(await answer(whole, tail), { reply: joined, shown: joined });
+  // A short answer with the calculator's own figure stands alone, not after a guess.
+  const figured = 'You would pay $19,588, as the card shows.';
+  assert.equal((await answer('On $90,000 you would pay roughly $21,000. '.repeat(10), figured)).reply, figured);
+  assert.match((await answer(whole, '')).reply, /couldn’t run that calculation/);
+  // A short lead-in still goes, and so does a first try that was written again in full.
+  assert.equal((await answer('Let me check that.', tail)).reply, tail);
+  assert.equal((await answer(whole, whole.replaceAll('ring', 'watch'))).reply, whole.replaceAll('ring', 'watch'));
+});
+
 test('income tax on a stated income uses the named year and shows a figure card', async () => {
   const fy26 = await runCalculator('income_tax_estimate', { annualIncome: 90_000, financialYear: '2025-26' }, { date });
   assert.equal(fy26.result.fy, '2025-26');
