@@ -51,18 +51,24 @@ async function lockFacts(client, userId) {
 }
 
 /**
- * How many transactions the member has, and whether that is so many more than
- * the database has counted that it would plan their reads for a few rows.
+ * Makes the database count its tables again when the member has grown by more
+ * than a tenth since it last did, or it would plan their reads for a few rows.
+ * counted is how many the member had then; removing some lowers it, so a bank
+ * connected again is new once more.
  */
 async function countMember(client, userId) {
-  const { rows: [{ total, grown }] } = await client.query(
-    `SELECT total, total - coalesce((SELECT transactions FROM transaction_fact_state WHERE user_id = $1), 0)
-                     > 200 + (SELECT greatest(reltuples, 0) / 10 FROM pg_class WHERE oid = 'transactions'::regclass) AS grown
-       FROM (SELECT count(*)::int AS total FROM transactions WHERE user_id = $1) mine`,
+  const { rows: [{ total, before }] } = await client.query(
+    `SELECT (SELECT count(*)::int FROM transactions WHERE user_id = $1) AS total,
+            (SELECT transactions FROM transaction_fact_state WHERE user_id = $1) AS before`,
     [userId]
   );
+  const grown = total - (before || 0) > 200 + total / 10;
+  const counted = grown ? total : Math.min(before || 0, total);
   if (grown) await client.query('SELECT hellomaal_count_transactions()');
-  return { total, grown };
+  if (before !== null && counted !== before) {
+    await client.query('UPDATE transaction_fact_state SET transactions = $2 WHERE user_id = $1', [userId, counted]);
+  }
+  return { counted, grown };
 }
 
 /**
@@ -74,7 +80,7 @@ async function countMember(client, userId) {
  * on are matched again, which gives the same answer as matching everything.
  */
 async function refreshFacts(client, userId) {
-  const { total, grown } = await countMember(client, userId);
+  const { counted, grown } = await countMember(client, userId);
   const { rows: [{ all, debts, changed, since }] } = await client.query(
     `WITH now AS (SELECT ${DEBTS_SQL} AS debts),
           changed AS (
@@ -125,11 +131,11 @@ async function refreshFacts(client, userId) {
     );
   }
   if (grown && facts.length) await client.query('SELECT hellomaal_count_transactions()');
-  if (all || grown) {
+  if (all) {
     await client.query(
       `INSERT INTO transaction_fact_state (user_id, rules, debts, transactions) VALUES ($1, $2, $3, $4)
        ON CONFLICT (user_id) DO UPDATE SET rules = EXCLUDED.rules, debts = EXCLUDED.debts, transactions = EXCLUDED.transactions`,
-      [userId, FACT_RULES, debts, total]
+      [userId, FACT_RULES, debts, counted]
     );
   }
   return facts.length;

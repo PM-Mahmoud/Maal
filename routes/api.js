@@ -526,7 +526,7 @@ async function advisorMessage(req, res, { stream = false } = {}) {
           const transcript = memoryService.transcriptFromMessages([...clean, { role: 'assistant', content: rich.reply }]);
           const updated = await memoryService.mergeMemory(memoryRow.content, transcript);
           // Compare-and-set: dropped if the user cleared/edited memory meanwhile.
-          if (updated) await memoryDb.saveMergedMemory(req.session.userId, updated, memoryRow.updated_at);
+          if (updated !== null) await memoryDb.saveMergedMemory(req.session.userId, updated, memoryRow.updated_at);
         } catch (e) { console.error('[advisor] deferred memory merge failed:', safeError(e)); }
       });
     }
