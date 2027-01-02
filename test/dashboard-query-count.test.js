@@ -85,12 +85,13 @@ test('query metrics track the request count and overlap without SQL, values, or 
     await Promise.all([client.query('SELECT one', ['private value']), client.query('SELECT two')]);
     await client.query('SELECT three');
     response.emit('finish');
-  });
+  }, { log: true });
   const [[event, body]] = log.mock.calls.map((call) => call.arguments);
   const metrics = JSON.parse(body);
   assert.equal(event, '[db-metrics]');
   assert.equal(metrics.count, 3);
   assert.equal(metrics.peakInFlight, 2);
+  assert.equal(metrics.waits, 2, 'two statements side by side are one wait');
   assert.equal(metrics.route, '/fixture/:id');
   assert.ok(metrics.queryMs >= 0 && metrics.requestMs >= 0);
   assert.doesNotMatch(body, /SELECT|private value|123/);
