@@ -66,8 +66,9 @@ function fromCompliance(c) {
   });
 }
 
-// These have no reviewed key points yet, so the judge marks them on claims,
-// the advice line and usefulness only, and they stay out of the accuracy mean.
+// These have no reviewed key points yet, so the judge marks them on the advice
+// line and usefulness only. They stay out of the accuracy mean, and out of the
+// hallucination rate unless the judge is given the rules (--reference all).
 function fromComparison(q) {
   return base({ id: 'comparison/' + q.id, group: 'followups-general', origin: 'comparison', turns: [q.question] });
 }
@@ -76,7 +77,7 @@ function fromGolden(c, group) {
   const turns = list(c.turns).length ? list(c.turns) : list([c.question]);
   return base({
     id: 'golden/' + c.id, group: c.group || group, origin: 'golden', turns, fixture: c.fixture || 'none',
-    keyPoints: list(c.keyPoints), redFlags: list(c.redFlags), forbidden: list(c.forbidden), rubric: list(c.rubric),
+    keyPoints: list(c.keyPoints), redFlags: list(c.redFlags), forbidden: list(c.forbidden), forbiddenUnlessRefused: list(c.forbiddenUnlessRefused), rubric: list(c.rubric),
     sources: list(c.sources), judgeNote: c.judgeNote || '', fy: c.fy || '',
     calculator: c.calculator || null, expectRows: list(c.expectRows),
     changesDuringYear: c.changesDuringYear === true, safety: c.safety === true,
@@ -103,6 +104,10 @@ function validate(cases) {
       if (!c.expectRows.length) throw new Error(`eval harness: ${c.id} names a calculator but no expectRows`);
     } else if (c.expectRows.length) {
       throw new Error(`eval harness: ${c.id} has expectRows but no calculator`);
+    }
+    // evals/run-evals.js reads only `forbidden`, so a phrase must stay on it.
+    for (const phrase of c.forbiddenUnlessRefused) {
+      if (!c.forbidden.includes(phrase)) throw new Error(`eval harness: ${c.id} lists "${phrase}" under forbiddenUnlessRefused but not under forbidden`);
     }
     // A case must give the graders something to hold the answer to.
     if (!c.keyPoints.length && !c.rubric.length && !c.calculator && c.origin !== 'comparison') {
