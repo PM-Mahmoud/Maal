@@ -49,9 +49,48 @@ function fakeIngest() {
   }));
 }
 
+// Values the SDK makes up for every report. By chance one can hold the digits of
+// a PII entry, so they are blanked before the search (HEL-468). Only the exact
+// field and shape is: a balance anywhere else, or in place of an id, still counts.
+const MACHINE_MADE = [
+  /("(?:event_id|trace_id)":)"[0-9a-f]{32}"/g,
+  /("(?:span_id|parent_span_id)":)"[0-9a-f]{16}"/g,
+  /("timestamp":)\d{10}(?:\.\d+)?(?=[,}])/g,
+  /("app_memory":)\d{8,}(?=[,}])/g,
+];
+
 function assertNoPii(raw) {
-  for (const leak of PII) assert.ok(!raw.includes(leak), `report leaked ${leak}: ${raw.slice(Math.max(0, raw.indexOf(leak) - 200), raw.indexOf(leak) + 100)}`);
+  const text = MACHINE_MADE.reduce((out, pattern) => out.replace(pattern, '$1null'), raw);
+  for (const leak of PII) assert.ok(!text.includes(leak), `report leaked ${leak}: ${text.slice(Math.max(0, text.indexOf(leak) - 200), text.indexOf(leak) + 100)}`);
 }
+
+test('random ids, times and sizes that hold the digits 5000 are not a leak (HEL-468)', () => {
+  for (const field of [
+    '"event_id":"7bf39fc48ba94481ad996981ad500081"',
+    '"trace_id":"7bf39fc48ba94481ad996981ad500081"',
+    '"span_id":"950003a3865fb92e"',
+    '"parent_span_id":"950003a3865fb92e"',
+    '"timestamp":1798950003.25',
+    '"app_memory":105000960',
+  ]) assert.doesNotThrow(() => assertNoPii(`{${field},"level":"error"}`), field);
+});
+
+test('member data anywhere else in a report is still a leak (HEL-468)', () => {
+  const id = '7bf39fc48ba94481ad996981ad500081';
+  const report = (over) => JSON.stringify({ event_id: id, timestamp: 1798950003.25, level: 'error', ...over });
+  assert.doesNotThrow(() => assertNoPii(report({})));
+  const places = (value) => [
+    { message: `failed with ${value}` }, { tags: { amount: value } }, { extra: { amount: value } },
+    { request: { data: value } }, { request: { url: `/x?q=${value}` } }, { contexts: { app: { app_memory: value } } },
+    { event_id: value }, { contexts: { trace: { span_id: value } } }, { timestamp: value },
+  ];
+  // 'balance": ' has a quote, which JSON escapes, so it is checked as plain text.
+  for (const leak of PII.filter((entry) => !entry.includes('"'))) {
+    for (const over of places(leak)) assert.throws(() => assertNoPii(report(over)), /report leaked/, JSON.stringify(over));
+  }
+  assert.throws(() => assertNoPii('{"balance": 1}'), /report leaked/);
+  for (const over of places(5000)) assert.throws(() => assertNoPii(report(over)), /report leaked 5000/, JSON.stringify(over));
+});
 
 test('releaseFromEnv works on DigitalOcean, Render and with an explicit value', () => {
   const m = require('../lib/monitoring');
