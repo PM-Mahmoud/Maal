@@ -9930,6 +9930,38 @@
           "is 17+do a will",
           "is 17+valid will"
         ]
+      },
+      {
+        "topic": "Who can get JobSeeker",
+        "text": "Losing a job is not enough on its own. ALWAYS say that the income test AND the assets test apply, and that if they have a partner, the partner's income counts too: over $1,440 a fortnight before tax reduces it (less if the partner is under 22). They must also be at least 22 (NEVER give another minimum age, such as their own) and under Age Pension age, an Australian resident, and unemployed and willing to look for work, or off work sick or injured for a short time. Under 22, look at Youth Allowance. Some wait first: 1 to 13 weeks with savings from $5,500 ($11,000 with a partner or dependants), longer after leave or redundancy pay, and up to 4 years for a new permanent resident.",
+        "source": "Services Australia: JobSeeker Payment https://www.servicesaustralia.gov.au/jobseeker-payment; Services Australia: Income test for JobSeeker Payment https://www.servicesaustralia.gov.au/income-test-for-jobseeker-payment; Services Australia: Liquid assets waiting period https://www.servicesaustralia.gov.au/liquid-assets-waiting-period?context=51411; DSS Social Security Guide: Qualification for JobSeeker Payment https://guides.dss.gov.au/social-security-guide/3/2/1/05",
+        "keywords": [
+          "jobseeker+can i get",
+          "jobseeker+can i claim",
+          "jobseeker+can i apply",
+          "jobseeker+can i go on",
+          "jobseeker+who can get",
+          "jobseeker+who gets",
+          "jobseeker+eligib",
+          "jobseeker+qualify",
+          "jobseeker+lost my job",
+          "jobseeker+laid off",
+          "jobseeker+made redundant",
+          "job seeker+can i get",
+          "job seeker+can i claim",
+          "job seeker+can i apply",
+          "job seeker+can i go on",
+          "job seeker+who can get",
+          "job seeker+who gets",
+          "job seeker+eligib",
+          "job seeker+qualify",
+          "job seeker+lost my job",
+          "job seeker+laid off",
+          "job seeker+made redundant",
+          "lost my job+centrelink",
+          "laid off+centrelink"
+        ],
+        "figuresUntil": "2027-03-19"
       }
     ]
   }
