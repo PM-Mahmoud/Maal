@@ -45,6 +45,7 @@ const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
 const { estimateUsage, advisorCalls } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const { createBatches } = require('./gateway-batches');
 const { isOnlyTail } = require('../lib/advisor-whole-answer');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const DEFAULT_CHEAP_MODEL = 'claude-haiku-5-5';
@@ -170,6 +171,13 @@ function advisorTool() {
 // instructions on when to ask. False while Claude is paused or not first.
 function hasAdvisorModel() {
   return !!advisorTool() && !!resolveRole('reasoner')?.thinks;
+}
+
+// Claude for batched background work (gateway.batches, HEL-413): the same model
+// as the cheap role. Batches exist only on Anthropic's own API, so there is none
+// behind the proxy or while Claude is paused.
+function anthropicBatchConfig() {
+  return gatewayProxyEnabled() || anthropicPaused() ? null : anthropicCheapConfig();
 }
 
 // Proxy mode. If GATEWAY_BASE_URL + GATEWAY_API_KEY are set, the proxy is the
@@ -563,6 +571,14 @@ function anthropicTurns(messages) {
   return turns;
 }
 
+// Pause Claude when a response says the spend limit or credit is used up.
+// A key of its own (the eval judge's) has its own limit, so it pauses nothing.
+function noteBillingStop(status, detail, err, ownKey) {
+  if ((status !== 400 && status !== 429) || !ANTHROPIC_BILLING_STOP.test(detail)) return;
+  err.billingStop = true;
+  if (!ownKey) pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(status));
+}
+
 async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText, onUsage, onBlock }) {
   const { res, json } = await fetchWithTimeout('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -584,10 +600,7 @@ async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText,
       err.providerErrorType = String(e.type).slice(0, 60);
       if (e.details && e.details.error_code) err.providerErrorCode = String(e.details.error_code).slice(0, 60);
     } catch { /* not JSON */ }
-    if ((res.status === 400 || res.status === 429) && ANTHROPIC_BILLING_STOP.test(detail)) {
-      err.billingStop = true;
-      if (!cfg.ownKey) pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
-    }
+    noteBillingStop(res.status, detail, err, cfg.ownKey);
     throw err;
   }
   return json;
@@ -980,8 +993,27 @@ async function verifyAndRevise({ messages, draft, opts, onStep, verification }) 
   return result;
 }
 
+// A Messages API request without tools, streaming or the advisor, for gateway.batches.
+// As in anthropicComplete: headroom for thinking, and no temperature.
+function plainAnthropicBody(cfg, messages, opts) {
+  const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
+  return {
+    model: cfg.model,
+    max_tokens: outputAllowance(cfg, opts.maxTokens),
+    output_config: { effort: cfg.effort },
+    ...(system ? { system } : {}),
+    messages: anthropicTurns(messages),
+  };
+}
+
+const batches = createBatches({
+  config: anthropicBatchConfig, request: fetchWithTimeout, buildBody: plainAnthropicBody, outputAllowance,
+  aiUsage, estimateUsage, billingStop: noteBillingStop,
+});
+
 module.exports = {
   completeAs,
+  batches,
   verifyAndRevise,
   isFaithfulRewrite,
   hasRole,

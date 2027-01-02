@@ -514,6 +514,8 @@ const server = app.listen(port, (err) => {
   // AU library: weekly refresh of the official pages the advisor searches, plus
   // 1 July / 20 March / 20 September (production with embeddings only).
   require('./services/au-library-scheduler').start();
+  // Weekly recap: AI-written words, written overnight (production only). WEEKLY_RECAP_AI=off stops it.
+  require('./services/weekly-recap-wording').start();
   // HEL-283: say so in the log when the app is connected with a database role
   // that can change the schema. Never blocks start-up; no role name is logged.
   if (process.env.NODE_ENV === 'production') {
@@ -538,6 +540,7 @@ process.on('SIGTERM', () => {
   // a half-done daily sweep for the next server.
   const swept = require('./services/daily-sweep').dailySweep.stop();
   require('./services/import-runner').stop();
+  require('./services/weekly-recap-wording').stop();
   server.close(() => {
     Promise.allSettled([require('./services/advisor-analytics').shutdown(), swept])
       .then(() => pool.end(() => process.exit(0)));

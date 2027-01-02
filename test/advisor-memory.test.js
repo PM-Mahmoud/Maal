@@ -356,6 +356,80 @@ async function main() {
     gateway._setFetchForTests(null);
   });
 
+  const merged = async (reply, existing = '') => {
+    stubChoice(reply);
+    const out = await mem.mergeMemory(existing, 'User: I have two kids. Can I claim child care?');
+    gateway._setFetchForTests(null);
+    return out;
+  };
+  const REASONING = 'The new conversation contains only a general question with no facts about the user.\n\nPer the rules, the only thing to record is a topic under "Notable past discussions", worded as a question.';
+
+  await test('the model’s working notes are never saved, before, between or after the notes', async () => {
+    const out = await merged(REASONING + '\n\n```markdown\n## Personal context\n- Has two kids\n\nI kept this because they said it.\n\n### Notable past discussions:\n- Asked about child care\n- Per the rules, nothing else is recorded\n```\n\nLet me know if you need changes.');
+    assert.strictEqual(out, '## Personal context\n- Has two kids\n\n## Notable past discussions\n- Asked about child care');
+  });
+
+  await test('a reply with no notes gives back the old memory, so the debounce still counts', async () => {
+    const old = '## Personal context\n- Has two kids';
+    for (const reply of [REASONING, '## Personal context\n(none)\n\n## Financial situation\n- None', '## My analysis\n- This is a general question', '']) {
+      assert.strictEqual(await merged(reply, old), old);
+      assert.strictEqual(await merged(reply), '');
+    }
+  });
+
+  await test('working notes written as bullets are not saved', async () => {
+    for (const note of ['The conversation contains only a general question', 'No facts stated about the user', 'No new information', 'The user only asked a question, so nothing is recorded here']) {
+      assert.strictEqual(await merged('## Personal context\n- ' + note + '\n- Has two kids'), '## Personal context\n- Has two kids', note);
+    }
+  });
+
+  await test('a heading the member wrote stays with its notes, even reworded or left out', async () => {
+    const own = '## My wife\n- Is a nurse';
+    const kids = '## Personal context\n- Has two kids';
+    assert.strictEqual(await merged('### My Wife:\n- Is a nurse\n- Works nights\n\n' + kids, own), own + '\n- Works nights\n\n' + kids);
+    assert.strictEqual(await merged('## Spouse\n- Is a nurse\n\n' + kids, own), kids + '\n\n' + own);
+    assert.strictEqual(await merged(kids, own), kids + '\n\n' + own);
+  });
+
+  await test('other ways of writing headings and bullets keep their notes', async () => {
+    assert.strictEqual(
+      await merged('**Personal context**\n+ Has two kids and is planning\n  to buy a house\n1) Rents\n\nPreferences and instructions:\n-Short answers'),
+      '## Personal context\n+ Has two kids and is planning to buy a house\n1) Rents\n\n## Preferences & instructions\n-Short answers');
+    assert.strictEqual(await merged('- I work nights.\n\n## Personal context\n- Has two kids', 'I work nights.'), '- I work nights.\n\n## Personal context\n- Has two kids');
+  });
+
+  await test('what the member wrote themselves survives a merge, with or without bullets', async () => {
+    const own = 'I work nights.\n\n## My wife\n- Is a nurse\nShe is 41.';
+    assert.strictEqual(await merged(own + '\n\n## Personal context\n- Has two kids', own), own + '\n\n## Personal context\n- Has two kids');
+  });
+
+  await test('notes that only sound like working notes are kept', async () => {
+    const notes = '## Preferences & instructions\n- Wants every new conversation to start with a summary\n\n## Notable past discussions\n- Asked what the rules say about gifts to family\n- Per the rules of their SMSF deed, no property';
+    assert.strictEqual(await merged(notes), notes);
+  });
+
+  await test('headings in another alphabet, in bold or after an unknown one keep notes about other people apart', async () => {
+    const kids = '## Personal context\n- Has two kids';
+    const family = '## زوجتي\n- Is a nurse\n\n## أمي\n- Is 70';
+    assert.strictEqual(await merged(family, family), family);
+    assert.strictEqual(await merged('## My wife\n- Is a nurse\n\n' + kids, '**My wife**\n- Is a nurse'), '**My wife**\n- Is a nurse\n\n' + kids);
+    assert.strictEqual(await merged(kids + '\n\n**Spouse**\n- Is a nurse', '## My wife\n- Is a nurse'), kids + '\n\n## My wife\n- Is a nurse');
+  });
+
+  await test('dividers and comments are not notes, and "nothing saved" can be one', async () => {
+    assert.strictEqual(await merged('## Personal context\n- Has nothing saved for retirement\n- None stated\n\n---\n*Kept everything else unchanged.*'), '## Personal context\n- Has nothing saved for retirement');
+  });
+
+  await test('old working notes go even when the new reply has no notes', async () => {
+    assert.strictEqual(await merged(REASONING, REASONING), '');
+    assert.strictEqual(await merged(REASONING, REASONING + '\n\nI work nights.'), 'I work nights.');
+  });
+
+  await test('working notes saved before this fix go at the next merge', async () => {
+    const old = REASONING + '\n\n## Personal context\n- Has two kids';
+    assert.strictEqual(await merged(old, old), '## Personal context\n- Has two kids');
+  });
+
   await test('empty transcript → null (no model call)', async () => {
     gateway._setFetchForTests(async () => { throw new Error('should not be called'); });
     assert.strictEqual(await mem.mergeMemory('x', '   '), null);
