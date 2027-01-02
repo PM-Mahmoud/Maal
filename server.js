@@ -27,7 +27,7 @@ const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
 app.use(memoryWatchdog.middleware);
 app.use(require('./lib/origin-lock').createOriginLock());
 const port = process.env.PORT || 3000;
-// Server-Timing on a signed-in member's API answers.
+// Server-Timing on a signed-in member's API reads.
 const { beginRequest } = require('./db/query-metrics');
 app.use((req, res, next) => (req.path.startsWith('/api/') ? beginRequest(req, res, next) : next()));
 

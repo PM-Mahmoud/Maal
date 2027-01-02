@@ -2,9 +2,9 @@
 
 (codex), 24 November 2026.
 
-A signed-in member's API answers carry a `Server-Timing` header: the time the
+A signed-in member's API reads (GET) carry a `Server-Timing` header: the time the
 server took, how much of it was spent waiting for the database, and how many
-statements and separate waits that was. Browsers show it in their Network panel.
+statements and separate waits that was (a wait is the fewest round trips possible). Browsers show it in their Network panel.
 `npm run perf` measures whole pages ([scripts/perf](../scripts/perf/README.md)).
 
 Set `MAAL_QUERY_METRICS=1` on a development server. The summary at the end of

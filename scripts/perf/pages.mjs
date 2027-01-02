@@ -20,7 +20,8 @@ if (mode === 'login') {
   await g.fill('input[type=password]', 'HelloMaal-demo-1');
   await g.locator('form button[type=submit]').first().click();
   await g.waitForTimeout(3000);
-  console.log('after login:', g.url());
+  const me = await g.request.get(O + '/api/me');
+  if (new URL(g.url()).pathname === '/login' || !me.ok()) throw new Error('The sample member could not sign in.');
   await c.storageState({ path: SIGN_IN }); await b.close(); process.exit(0);
 }
 

@@ -1,13 +1,14 @@
 'use strict';
 // db/query-metrics.js — how long a request took, and how much of that was spent
-// waiting for the database. A signed-in member's API answer carries both in a
+// waiting for the database. A signed-in member's API reads carry both in a
 // Server-Timing header, which browsers show in their Network panel:
 //
 //   Server-Timing: total;dur=12.4, db;dur=8.1;desc="6 statements, 3 waits"
 //
 // A wait is a stretch with at least one statement on its way, so statements that
-// run side by side count as one. It is the number to multiply by the distance to
-// the database. MAAL_QUERY_METRICS=1 also prints a line per request, outside
+// run side by side count as one. It is the fewest round trips the request could
+// have made: statements that queue for a connection make more (scripts/perf
+// counts those at the database). MAAL_QUERY_METRICS=1 also prints a line per request, outside
 // production. Neither holds SQL, values or addresses.
 
 const { AsyncLocalStorage, AsyncResource } = require('node:async_hooks');
@@ -23,9 +24,10 @@ function beginRequest(req, res, next, { log = logging } = {}) {
   const { writeHead } = res;
   if (writeHead) {
     res.writeHead = function timedWriteHead(...args) {
-      // Only for someone signed in: on a sign-in form, the time a lookup takes
-      // would help to tell which emails have an account.
-      if (req.session?.userId && !res.headersSent) {
+      // Only on a signed-in member's own reads. On a sign-in or sign-up form,
+      // which also answers someone already signed in, the statement count would
+      // tell which emails have an account.
+      if (req.method === 'GET' && req.session?.userId && !res.headersSent) {
         res.setHeader('Server-Timing', `total;dur=${(performance.now() - started).toFixed(1)}, `
           + `db;dur=${waited(metric).toFixed(1)};desc="${metric.count} statements, ${metric.waits} waits"`);
       }

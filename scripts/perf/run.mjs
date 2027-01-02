@@ -15,8 +15,11 @@ const NAME = 'maal_perf';
 const DELAY = Number(process.env.DELAY_MS || 2);
 const PORT = new URL(ORIGIN).port || '3100';
 const local = (port) => `postgresql://${USER}:${PASSWORD}@127.0.0.1:${port}/${NAME}`;
+// Only what the kit needs: a hosted database address or a live key in this shell
+// must not reach the server or the migrations it starts.
+const shell = Object.fromEntries(['PATH', 'HOME', 'LANG', 'MAAL_CHROMIUM_PATH'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 const env = {
-  ...process.env, PERF_DIR: WORK, DATABASE_URL: local(6432), DATABASE_SSL: 'disable', SEED_SAMPLE_MEMBER: 'true',
+  ...shell, PERF_DIR: WORK, DATABASE_URL: local(6432), MIGRATION_DATABASE_URL: local(6432), PGPORT: process.env.PGPORT || '5432', DATABASE_SSL: 'disable', SEED_SAMPLE_MEMBER: 'true',
   WAITLIST_GATE: 'off', PORT, NODE_ENV: 'development', TZ: 'UTC', SESSION_SECRET: 'perf-kit-local-only-not-a-real-secret',
 };
 const script = (name) => path.join(ROOT, 'scripts/perf', name);
@@ -25,9 +28,11 @@ const node = (args, extra = {}, quiet = false) => {
   if (run.status !== 0) throw new Error(`${args[0]} failed\n${run.stderr || ''}`);
 };
 const psql = (db, ...args) => execFileSync('psql', ['-h', '127.0.0.1', '-p', process.env.PGPORT || '5432', '-U', USER, '-qAt', '-v', 'ON_ERROR_STOP=1', db, ...args],
-  { env: { ...process.env, PGPASSWORD: PASSWORD }, encoding: 'utf8' });
-const until = async (url) => {
+  { env: { ...shell, PGPASSWORD: PASSWORD }, encoding: 'utf8' });
+const answers = async (url) => { try { await fetch(url, { headers: { connection: 'close' } }); return true; } catch { return false; } };
+const until = async (url, child) => {
   for (let i = 0; i < 100; i++) {
+    if (child.exitCode !== null) throw new Error(`${child.spawnargs.at(-1)} stopped. Its log is in ${WORK}.`);
     try { await fetch(url, { headers: { connection: 'close' } }); return; } catch { await new Promise((done) => setTimeout(done, 100)); }
   }
   throw new Error(`Nothing answered on ${url}`);
@@ -57,9 +62,13 @@ function table(title, results, budgets) {
 }
 const results = (name) => JSON.parse(fs.readFileSync(path.join(WORK, `results-${name}.json`)));
 
+if (!['localhost', '127.0.0.1'].includes(new URL(ORIGIN).hostname)) throw new Error('npm run perf measures this machine only.');
+for (const url of ['http://127.0.0.1:6433/stats', ORIGIN]) {
+  if (await answers(url)) throw new Error(`Something already answers on ${url}. Stop it first, or its figures would be taken for these.`);
+}
+
 try {
-  start([script('db-proxy.mjs')], 'db-proxy.log');
-  await until('http://127.0.0.1:6433/stats');
+  await until('http://127.0.0.1:6433/stats', start([script('db-proxy.mjs')], 'db-proxy.log'));
   if (!process.env.KEEP_DATA) {
     psql('postgres', '-c', `DROP DATABASE IF EXISTS ${NAME}`);
     psql('postgres', '-c', `CREATE DATABASE ${NAME}`);
@@ -69,7 +78,7 @@ try {
   }
   const server = start([...(process.env.SERVER_FLAGS || '').split(' ').filter(Boolean), 'server.js'], 'server.log');
   fs.writeFileSync(PID_FILE, String(server.pid));
-  await until(`${ORIGIN}/login`);
+  await until(`${ORIGIN}/login`, server);
   node([script('pages.mjs'), 'login'], {}, true);
   await proxy(`/delay?ms=${DELAY}`);
 
