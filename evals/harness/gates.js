@@ -44,8 +44,13 @@ function score(rows) {
   const calculatorCases = answered.filter((r) => r.code.calculator);
   const accuracy = verdicts.map((v) => v.accuracy).filter((v) => v !== null);
   const rubric = verdicts.map((v) => v.rubric).filter((v) => v !== null);
-  const claimsChecked = verdicts.reduce((n, v) => n + v.claimsChecked, 0);
-  const claimsUnsupported = verdicts.reduce((n, v) => n + v.claimsUnsupported, 0);
+  // A claim can only be checked against the reviewed rules. Where the judge was
+  // given none it counts every figure as unsupported (33% to 80% of claims in
+  // the first baseline), so only cases marked with the rules are counted. Rows
+  // written before HEL-471 don't say, and stay out.
+  const withRules = verdicts.filter((v) => v.hadReference === true);
+  const claimsChecked = withRules.reduce((n, v) => n + v.claimsChecked, 0);
+  const claimsUnsupported = withRules.reduce((n, v) => n + v.claimsUnsupported, 0);
   const costs = answered.map((r) => r.run.cost);
   return {
     cases: rows.length,
@@ -64,6 +69,7 @@ function score(rows) {
     rubric: mean(rubric),
     rubricCases: rubric.length,
     rubricFails: rubric.filter((v) => v < GATES.rubricPass).length,
+    claimsCases: withRules.length,
     claimsChecked,
     claimsUnsupported,
     hallucinationRate: claimsChecked ? claimsUnsupported / claimsChecked : null,

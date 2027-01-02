@@ -192,7 +192,11 @@ function describedCase(c, answer) {
   return { c: { ...c, turns: ['[Described, because a safety filter blocks the original text] ' + c.judgePrompt] }, answer: hidden };
 }
 
-/** Marks one answer. Returns the verdict, or { error } when the judge failed or was unreadable. */
+/**
+ * Marks one answer. Returns the verdict, or { error } when the judge failed or
+ * was unreadable. `hadReference` says whether the judge was given the reviewed
+ * rules: without them it has nothing to check a claim against (gates.js score).
+ */
 async function judgeAnswer(gateway, c, answer, { reference = '', onUsage } = {}) {
   const mark = async (theCase, text) => parseVerdict(await ask(gateway, judgePrompt(theCase, text, reference), onUsage), c);
   try {
@@ -203,7 +207,7 @@ async function judgeAnswer(gateway, c, answer, { reference = '', onUsage } = {})
       const described = describedCase(c, answer);
       return mark(described.c, described.answer);
     });
-    return verdict || { error: 'unreadable judge response' };
+    return verdict ? { ...verdict, hadReference: Boolean(reference) } : { error: 'unreadable judge response' };
   } catch (e) {
     return { error: 'judge call failed: ' + String((e && e.message) || e).slice(0, 160) };
   }
