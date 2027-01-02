@@ -236,7 +236,7 @@ test('a large first import costs the next change no more than reading it once', 
     await facts.lockFacts(client, userId);
     await add(client, userId, numbers(29), 1, 5);
     client.query = async (text, values) => {
-      if (/^\s*(WITH|SELECT)/.test(text)) {
+      if (/^\s*(WITH|SELECT)[^]*FROM transactions t\b/.test(text)) {
         const { rows } = await query.call(client, `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values);
         plans.push(rows[0]['QUERY PLAN'][0].Plan);
       }

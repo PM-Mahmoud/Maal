@@ -48,6 +48,21 @@ async function lockFacts(client, userId) {
 }
 
 /**
+ * How many transactions the member has, and whether that is so many more than
+ * the database has counted that it would plan their reads for a few rows.
+ */
+async function countMember(client, userId) {
+  const { rows: [{ total, grown }] } = await client.query(
+    `SELECT total, total - coalesce((SELECT transactions FROM transaction_fact_state WHERE user_id = $1), 0)
+                     > 200 + (SELECT greatest(reltuples, 0) / 10 FROM pg_class WHERE oid = 'transactions'::regclass) AS grown
+       FROM (SELECT count(*)::int AS total FROM transactions WHERE user_id = $1) mine`,
+    [userId]
+  );
+  if (grown) await client.query('SELECT hellomaal_count_transactions()');
+  return { total, grown };
+}
+
+/**
  * Brings the member's facts up to date inside the caller's database transaction,
  * which has called lockFacts().
  *
@@ -56,6 +71,7 @@ async function lockFacts(client, userId) {
  * on are matched again, which gives the same answer as matching everything.
  */
 async function refreshFacts(client, userId) {
+  const { total, grown } = await countMember(client, userId);
   const { rows: [{ all, debts, changed, since }] } = await client.query(
     `WITH now AS (SELECT ${DEBTS_SQL} AS debts),
           changed AS (
@@ -102,11 +118,12 @@ async function refreshFacts(client, userId) {
       [userId, column('transaction_id'), ...COLUMNS.map(column)]
     );
   }
-  if (all) {
+  if (grown && facts.length) await client.query('SELECT hellomaal_count_transactions()');
+  if (all || grown) {
     await client.query(
-      `INSERT INTO transaction_fact_state (user_id, rules, debts) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO UPDATE SET rules = EXCLUDED.rules, debts = EXCLUDED.debts`,
-      [userId, FACT_RULES, debts]
+      `INSERT INTO transaction_fact_state (user_id, rules, debts, transactions) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET rules = EXCLUDED.rules, debts = EXCLUDED.debts, transactions = EXCLUDED.transactions`,
+      [userId, FACT_RULES, debts, total]
     );
   }
   return facts.length;
