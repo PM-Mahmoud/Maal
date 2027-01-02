@@ -2,7 +2,7 @@
 declare module "*recurring.mjs" {
   export type Frequency = "weekly" | "fortnightly" | "monthly" | "yearly";
   export type RecurringKind = "bill" | "subscription" | "income";
-  export type Occurrence = { date: string; id?: string; merchant: string; amount: number; kind: RecurringKind; cadence: Frequency; source: "manual" | "detected" };
+  export type Occurrence = { date: string; id?: string; merchant: string; amount: number; kind: RecurringKind; cadence: Frequency; source: "manual" | "detected"; /** Read from real payments, and none has arrived for this date. */ unseen?: boolean };
   export type WindowSummary = {
     bills: { count: number; total: number };
     subscriptions: { count: number; total: number };
@@ -37,6 +37,7 @@ declare module "*recurring.mjs" {
   export function projectItems(items: Array<Record<string, any>>, from: string, to: string): Occurrence[];
   export function summarise(occurrences: Occurrence[]): WindowSummary;
   export function monthOccurrences(items: Array<Record<string, any>>, year: number, month: number): Occurrence[];
+  export function hasHappened(occurrence: Occurrence, todayIso: string): boolean;
   export function monthNet(occurrences: Occurrence[], todayIso: string): { income: { soFar: number; expected: number }; expenses: { soFar: number; expected: number }; net: number };
   export function incomeToCome(occurrences: Occurrence[], todayIso: string, money: (amount: number) => string, date: (day: string) => string): string | null;
   export function uncountedScheduled(scheduled: Array<Record<string, any>>, items: Array<Record<string, any>>, year: number, month: number, todayIso: string): Array<{ date: string; amount: number }>;
