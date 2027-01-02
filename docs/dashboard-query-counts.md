@@ -55,3 +55,18 @@ sample member and include the two session statements of each request.
 Until 3 January 2027 the count missed statements that waited for a free
 connection: it showed 157 for the old Home, not 203. They now count under the
 request that sent them.
+
+## Stored transaction facts and the read lane (HEL-470, 3 January 2027)
+
+`npm run perf`, a member with 5,160 transactions, 2 ms per round trip. Trips are
+counted between the app and the database, so reads sent together count once.
+
+| Request | Time before → after | Round trips before → after |
+| --- | ---: | ---: |
+| `/v1/home` | 214 → 86 ms | 42 → 5 |
+| `/v1/transactions`, three years | 161 → 89 ms | 6 → 6 |
+| `/v1/transactions/recurring` | 107 → 37 ms | 7 → 6 |
+| `/v1/reports/transactions`, five months | 57 → 43 ms | 8 → 9 |
+| `/v1/financial-health` | 113 → 112 ms | 43 → 32 |
+| `/v1/goals` | 18 → 16 ms | 11 → 4 |
+| `/v1/cashflow-forecast` | 34 → 25 ms | 4 → 5 |

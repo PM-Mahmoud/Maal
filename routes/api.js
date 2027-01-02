@@ -11,6 +11,7 @@ const securityEvents = require('../lib/security-events');
 const { parseRetirementAge, RETIREMENT_AGE_ERROR } = require('../lib/retirement-age');
 const { requestSignup } = require('../services/signup-verification');
 const pool = require('../db/pool');
+const transactionFacts = require('../db/transaction-facts');
 const memberReads = () => require('../services/member-reads');
 const multer = require('multer');
 const { body, validationResult } = require('express-validator');
@@ -1627,6 +1628,7 @@ router.post('/v1/transactions', async (req, res) => {
     const { payloadHash } = require('../lib/data-quality');
     const hash = payloadHash(row);
     await client.query('BEGIN');
+    await transactionFacts.lockFacts(client, req.session.userId);
     const inserted = await client.query(
       `INSERT INTO transactions (user_id, description, amount, status, post_date)
        VALUES ($1, $2, $3, $4, $5) RETURNING *`,
@@ -1650,6 +1652,7 @@ router.post('/v1/transactions', async (req, res) => {
        DO NOTHING`,
       [req.session.userId, `request:${hash}`, JSON.stringify(row), hash]
     );
+    await transactionFacts.refreshFacts(client, req.session.userId);
     await client.query('COMMIT');
 
     // The transaction is saved; a rules failure must not report it as unsaved.
@@ -2773,10 +2776,12 @@ router.all('/v1/:table', async (req, res) => {
     }
 
     if (req.method === 'DELETE') {
-      await pool.query(
+      // Transactions typed into a cash account lose it, and their facts follow.
+      const run = (write) => (table === 'cash_accounts' ? transactionFacts.writeWithFacts(uid, write) : write(pool));
+      await run((db) => db.query(
         `DELETE FROM ${table} WHERE ${ucol} = $1${where}${mirrored ? ` AND ${PROVIDER_SOURCES_SQL}` : ''}`,
         [uid, ...vals]
-      );
+      ));
       return res.json({ ok: true });
     }
 

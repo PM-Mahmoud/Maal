@@ -25,6 +25,7 @@ function fakeDatabase(t, { fail } = {}) {
     statements.push(sql);
     assert.equal(params[0], 42, 'every statement is for the signed-in member');
     assert.match(sql, /user_id\s*=\s*\$1|FROM users WHERE id = \$1|INSERT INTO/, sql);
+    if (/AS ready/.test(sql)) return { rows: [{ ready: true }] }; // stored facts (db/transaction-facts.js)
     if (fail?.test(sql)) throw new Error('unavailable');
     if (/AS accounts\s+FROM cash_accounts/.test(sql)) return { rows: ACCOUNTS };
     if (/FROM user_profiles/.test(sql)) return { rows: [{ user_id: 42, annual_income: '90000', cash_savings: '5' }] };

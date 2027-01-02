@@ -2,6 +2,7 @@
 // db/account-preferences.js — HEL-42 Rename / Show in net worth.
 // Every query is scoped by user_id in the SQL itself (no RLS in Maal).
 const pool = require('./pool');
+const transactionFacts = require('./transaction-facts');
 const { NAME_COLUMNS, PROVIDER_MIRROR_TABLES, isProviderReference } = require('../lib/account-preferences');
 
 /**
@@ -16,6 +17,9 @@ async function setAccountPreference(userId, table, id, { displayName, include })
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // A loan is known by its kind, else its name, and what is paid to it is a repayment.
+    const renamesDebt = table === 'debts' && !!displayName;
+    if (renamesDebt) await transactionFacts.lockFacts(client, userId);
     const { rows } = await client.query(
       `UPDATE ${table}
           SET ${nameColumn} = COALESCE($3, ${nameColumn}),
@@ -40,6 +44,7 @@ async function setAccountPreference(userId, table, id, { displayName, include })
         [userId, row.account_reference, displayName ?? null, include ?? null]
       );
     }
+    if (row && renamesDebt) await transactionFacts.refreshFacts(client, userId);
     await client.query('COMMIT');
     return row;
   } catch (error) {

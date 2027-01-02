@@ -64,43 +64,40 @@ async function snapshots(userId, days) {
 }
 
 /**
+ * Rows with their stored facts, as the lists show them: the move each belongs
+ * to, and a category from the member, else learned, else automatic.
+ */
+function categorised(rows, preferences) {
+  const { computeLearnedSuggestions } = require('../services/transaction-rules');
+  const learned = new Map(computeLearnedSuggestions(preferences, rows.filter((row) => !row.category_group))
+    .map((suggestion) => [suggestion.transaction_id, suggestion]));
+  return rows.map(({ merchant_key, relationship, confidence, loan_payment, auto_group, auto_category, ...row }) => {
+    if (relationship) { row.relationship_type = relationship; row.relationship_confidence = confidence; }
+    if (row.category_group) return row;
+    const suggestion = learned.get(row.id);
+    if (suggestion) {
+      return { ...row, category_group: suggestion.category_group, category: suggestion.category,
+        category_source: 'learned', category_confidence: suggestion.confidence };
+    }
+    return auto_group ? { ...row, category_group: auto_group, category: auto_category, category_source: 'auto' } : row;
+  });
+}
+
+/**
  * GET /v1/transactions: the member's transactions, newest first, each with its
  * category (theirs, learned or automatic) and its hidden, note, tag and split fields.
  */
 async function transactions(userId, { account, from } = {}) {
   const txnDb = require('../db/transactions');
-  const { autoCategorize } = require('../lib/transaction-categories');
-  const { computeLearnedSuggestions } = require('../services/transaction-rules');
-  const scope = account ? { account } : { spendingOnly: true };
-  const [rows, preferences, relationships] = await Promise.all([
-    from ? txnDb.getTransactionsWithCategory(userId, MAX_TXN_ROWS, { ...scope, from })
-      : txnDb.getTransactionsWithCategory(userId, 500, scope),
-    txnDb.getLearnedCategoryPreferences(userId),
-    txnDb.getRelationships(userId, { from: from || null }),
-  ]);
-  const learned = new Map(computeLearnedSuggestions(
-    preferences, rows.filter((row) => !row.category_group)
-  ).map((suggestion) => [String(suggestion.transaction_id), suggestion]));
-  const out = rows.map((r) => {
-    const relationship = relationships.get(String(r.id));
-    const annotated = relationship ? { ...r, relationship_type: relationship.type, relationship_confidence: relationship.confidence } : r;
-    if (annotated.category_group) return annotated;
-    const suggestion = learned.get(String(r.id));
-    if (suggestion) return {
-      ...annotated,
-      category_group: suggestion.category_group,
-      category: suggestion.category,
-      category_source: 'learned',
-      category_confidence: suggestion.confidence,
-    };
-    const auto = autoCategorize(annotated.description, annotated.amount, annotated.relationship_type);
-    return auto ? { ...annotated, category_group: auto.group, category: auto.category, category_source: 'auto' } : annotated;
-  });
-  // Session 2 – Transaction detail: additive hidden / reviewed / note /
-  // merchant_name / tags / splits fields (side tables, user-scoped).
+  // Hidden / reviewed / note / merchant_name / tags / splits (side tables).
   const detailDb = require('../db/transaction-detail');
-  const extras = await detailDb.getExtras(userId, out.map((r) => r.id));
-  return detailDb.attachExtras(out, extras);
+  const scope = { ...(account ? { account } : { spendingOnly: true }), ...(from && { from }), facts: true };
+  const [rows, preferences, extras] = await Promise.all([
+    txnDb.getTransactionsWithCategory(userId, from ? MAX_TXN_ROWS : 500, scope),
+    txnDb.getLearnedCategoryPreferences(userId),
+    detailDb.getExtras(userId),
+  ]);
+  return detailDb.attachExtras(categorised(rows, preferences), extras);
 }
 
 /** GET /v1/transactions/recurring: detected and manual items merged, less cancelled ones. */
@@ -124,10 +121,8 @@ async function recurring(userId) {
       return { rows: [], failed: true };
     }
   );
-  const rows = await txnDb.getTransactionsWithCategory(userId, 2000, { spendingOnly: true });
-  const ordinaryRows = await txnDb.withRelationships(userId, rows);
   const { getEffectivePayments } = require('../db/transaction-detail');
-  const found = detectRecurringTransactions(await getEffectivePayments(userId, ordinaryRows));
+  const found = detectRecurringTransactions(await getEffectivePayments(await txnDb.getRecurringCandidates(userId)));
   const { keepSavedKeys, mergeRecurring, applyCancellations } = await import('../shared/recurring.mjs');
   const [{ rows: manualRows, failed: manualFailed }, { rows: cancelRows, failed: cancelFailed }] = await Promise.all([manual, cancels]);
   const detected = keepSavedKeys(found, [...manualRows.map((r) => r.source_key), ...cancelRows.map((r) => r.key)]);
@@ -137,4 +132,4 @@ async function recurring(userId) {
   return { recurring: active, cancelled, incomplete: manualFailed || cancelFailed };
 }
 
-module.exports = { score, snapshots, transactions, recurring };
+module.exports = { categorised, score, snapshots, transactions, recurring };

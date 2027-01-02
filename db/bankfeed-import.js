@@ -6,6 +6,7 @@
 
 const pool = require('./pool');
 const { applyRulesToNewTransactions } = require('./transactions');
+const facts = require('./transaction-facts');
 const { safeError } = require('../lib/safe-log');
 const { assetRow } = require('../lib/bankfeed-balances');
 const { PROVIDER_MIRROR_TABLES } = require('../lib/account-preferences');
@@ -113,6 +114,7 @@ function createStore(providerId) {
     try {
       await client.query('BEGIN');
       await requireConnection(client, userId, connectionId);
+      await facts.lockFacts(client, userId);
       await client.query(
         `DELETE FROM linked_accounts WHERE user_id = $1 AND account_reference LIKE $2`,
         [userId, likePrefix]
@@ -130,6 +132,7 @@ function createStore(providerId) {
         );
       }
       await mirrorBalances(client, userId, likePrefix, accounts);
+      await facts.refreshFacts(client, userId);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -144,6 +147,7 @@ function createStore(providerId) {
     try {
       await client.query('BEGIN');
       await requireConnection(client, userId, options.connectionId);
+      await facts.lockFacts(client, userId);
       await client.query(
         `DELETE FROM transactions
           WHERE user_id = $1 AND status = 'pending' AND basiq_id LIKE $2`,
@@ -173,6 +177,7 @@ function createStore(providerId) {
         );
         staleRemoved = removed.rowCount;
       }
+      await facts.refreshFacts(client, userId);
       await client.query('COMMIT');
       // The import has saved; a rules failure must not undo or fail it.
       try {
@@ -264,6 +269,7 @@ function createStore(providerId) {
     try {
       await client.query('BEGIN');
       await client.query('DELETE FROM provider_connections WHERE user_id = $1 AND provider = $2', [userId, providerId]);
+      await facts.lockFacts(client, userId);
       await client.query('DELETE FROM transactions WHERE user_id = $1 AND basiq_id LIKE $2', [userId, likePrefix]);
       for (const table of ['linked_accounts', ...PROVIDER_MIRROR_TABLES, 'account_reconciliations', 'bank_payment_plans']) {
         await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND account_reference LIKE $2`, [userId, likePrefix]);
@@ -271,6 +277,7 @@ function createStore(providerId) {
       for (const table of ['account_preferences', 'account_closures', 'account_spending_exclusions', 'account_net_worth_snapshots']) {
         await client.query(`DELETE FROM ${table} WHERE user_id = $1 AND account_key LIKE $2`, [userId, likePrefix]);
       }
+      await facts.refreshFacts(client, userId);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');

@@ -2,11 +2,11 @@
 // Transaction queries: listing, categories, rules and quality inputs.
 
 const { pool } = require('./auth');
-const { debtKind } = require('../shared/debt-kind.cjs');
 const { isoDate } = require('../lib/invest-holdings');
 const { sydneyDate } = require('../lib/market-brief');
 const { getEffectiveTransactions } = require('./transaction-detail');
-const { detectTransactionRelationships, indexRelationships } = require('../services/transaction-relationships');
+const facts = require('./transaction-facts');
+const { ACCOUNT_REF_SQL, ACCOUNT_JOINS_SQL } = facts;
 
 // Money in and out over a window, for the score, cash runway, daily email and
 // HelloMaal AI. Accounts left out of spending don't count, as on Spending.
@@ -14,60 +14,40 @@ const { detectTransactionRelationships, indexRelationships } = require('../servi
 // it is still yesterday until 11 am in Sydney and 8 am in Perth.
 async function getCashFlowTransactions(userId, days = 30) {
   const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
-  const result = await pool.query(
+  const { rows } = await facts.withFacts(userId, () => pool.query(
     `SELECT t.id, t.post_date, t.amount, t.status, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
-            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt,
-            (t.post_date >= $3::date - ($2::int - 1)
-             ${spendingExclusionSql(ACCOUNT_REF_SQL)}) AS counted
+            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt, f.relationship AS relationship_type
        FROM transactions t
-       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
-       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+       ${ACCOUNT_JOINS_SQL}
+       LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
       WHERE t.user_id = $1
-        AND t.post_date BETWEEN $3::date - ($2::int + 2) AND $3::date
+        AND t.post_date BETWEEN $3::date - ($2::int - 1) AND $3::date
+        ${spendingExclusionSql(ACCOUNT_REF_SQL)}
       ORDER BY t.post_date ASC, t.id ASC`,
     [userId, days, sydneyDate()]
-  );
-  // Detect transfers from the original bank movements, before a split changes
-  // the amounts that must match across the two accounts. Three leading days and
-  // the accounts left out of spending are read too, so a counterpart there
-  // still identifies a transfer; counted then drops those rows.
-  const relationships = indexRelationships(detectTransactionRelationships(result.rows));
-  const rows = result.rows.filter((row) => row.counted).map(({ counted, ...row }) => ({
-    ...row,
-    relationship_type: relationships.get(String(row.id))?.type,
-  }));
+  ));
   return getEffectiveTransactions(userId, rows);
 }
 
-// Days read around a range, as a refund can come 90 days after its payment.
-const RELATIONSHIP_DAYS = 90;
-const LOAN_KINDS = new Set(['mortgage', 'loans', 'hecs']);
 /**
  * The member's transfers, card repayments, refunds and reversals: a Map of
- * transaction id → relationship. Reads every account, also those left out of
- * spending, and the days around from..to (YYYY-MM-DD, both optional), because
- * the other side of a move can sit just outside what a page shows. Without it
- * a move between the member's own accounts would look like spending.
+ * transaction id → relationship, for from..to (YYYY-MM-DD, both optional). The
+ * other side of a move can be outside those days, or in an account left out of
+ * spending. Without it a move between the member's own accounts would look like
+ * spending. db/transaction-facts.js matches them when a transaction changes.
  */
 async function getRelationships(userId, { from = null, to = null } = {}) {
-  const { onDebtSql } = require('../lib/account-settings');
-  const { rows } = await pool.query(
-    `SELECT t.id, t.post_date, t.amount, t.description, ${ACCOUNT_REF_SQL} AS account_reference,
-            ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt, debt.kind AS debt_kind, debt.label AS debt_label
-       FROM transactions t
-       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
-       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
-       LEFT JOIN debts debt ON debt.user_id = $1 AND debt.account_reference = pd.account_reference
-      WHERE t.user_id = $1
-        AND ($2::date IS NULL OR t.post_date >= $2::date - ${RELATIONSHIP_DAYS})
-        AND ($3::date IS NULL OR t.post_date <= $3::date + ${RELATIONSHIP_DAYS})
-      ORDER BY t.post_date DESC NULLS LAST, t.id DESC
-      LIMIT 20000`,
+  const { rows } = await facts.withFacts(userId, () => pool.query(
+    `SELECT f.transaction_id, f.relationship, f.confidence, f.loan_payment
+       FROM transaction_facts f
+       JOIN transactions t ON t.id = f.transaction_id AND t.user_id = $1
+      WHERE t.user_id = $1 AND f.user_id = $1 AND f.relationship IS NOT NULL
+        AND ($2::date IS NULL OR t.post_date >= $2::date)
+        AND ($3::date IS NULL OR t.post_date <= $3::date)`,
     [userId, from, to]
-  );
-  // A card is a debt too, but what it is paid is not a loan repayment.
-  const isLoan = (row) => row.on_debt && LOAN_KINDS.has(debtKind({ kind: row.debt_kind, label: row.debt_label }));
-  return indexRelationships(detectTransactionRelationships(rows.map((row) => ({ ...row, on_loan: isLoan(row) }))));
+  ));
+  return new Map(rows.map((row) => [String(row.transaction_id),
+    { type: row.relationship, confidence: row.confidence, loan_payment: row.loan_payment }]));
 }
 
 /**
@@ -81,7 +61,7 @@ async function withRelationships(userId, rows, range) {
     const found = relationships.get(String(row.id));
     if (!found) return row;
     return { ...row, relationship_type: found.type,
-      ...(found.loan_payment_id !== undefined && String(found.loan_payment_id) === String(row.id) && { loan_repayment: true }) };
+      ...(found.loan_payment && { loan_repayment: true }) };
   });
 }
 
@@ -122,30 +102,60 @@ async function linkManualCashAccount(client, userId, transactionId, cashAccountI
 //   spendingOnly: leave out accounts the member turned "Include in spending" off for.
 //   account:      only this account's transactions (its key), excluded or not.
 //   from:         only transactions on or after this day (YYYY-MM-DD).
-const ACCOUNT_REF_SQL = "COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)";
-async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null, from = null } = {}) {
+//   facts:        add what is stored about each one (db/transaction-facts.js).
+async function getTransactionsWithCategory(userId, limit = 500, { spendingOnly = false, account = null, from = null, facts: withStored = false } = {}) {
   const { spendingExclusionSql, onDebtSql } = require('../lib/account-settings');
   const params = [userId, limit];
   let filter = '';
   if (account) { params.push(account); filter = `AND ${ACCOUNT_REF_SQL} = $3`; }
   else if (spendingOnly) filter = spendingExclusionSql(ACCOUNT_REF_SQL);
   if (from) { params.push(from); filter += ` AND t.post_date >= $${params.length}::date`; }
-  const r = await pool.query(
+  const read = () => pool.query(
     `SELECT t.id, t.description, t.amount, t.status, t.post_date,
             ${ACCOUNT_REF_SQL} AS account_reference,
             ${onDebtSql(ACCOUNT_REF_SQL)} AS on_debt,
             c.category_group, c.category, c.source AS category_source
+            ${withStored ? ', f.merchant_key, f.relationship, f.confidence, f.loan_payment, f.auto_group, f.auto_category' : ''}
        FROM transactions t
-       LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
-       LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
+       ${ACCOUNT_JOINS_SQL}
        LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
+       ${withStored ? 'LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1' : ''}
       WHERE t.user_id = $1
         ${filter}
       ORDER BY t.post_date DESC NULLS LAST, t.id DESC
       LIMIT $2`,
     params
   );
-  return r.rows;
+  return (await (withStored ? facts.withFacts(userId, read) : read())).rows;
+}
+
+/**
+ * The payments among the member's latest 2,000 that could be a regular bill or
+ * pay (db/recurring-candidates.js), for services/transaction-rules.js to decide.
+ */
+async function getRecurringCandidates(userId) {
+  const { spendingExclusionSql } = require('../lib/account-settings');
+  const { recurringCandidatesSql } = require('./recurring-candidates');
+  const sql = recurringCandidatesSql(
+    `SELECT t.id, t.description, t.amount, t.status, t.post_date, ${ACCOUNT_REF_SQL} AS account_reference,
+            c.category_group, c.category, f.merchant_key, f.relationship AS relationship_type, f.loan_payment AS loan_repayment,
+            coalesce(m.hidden, FALSE) AS hidden, s.splits,
+            f.relationship IS NOT NULL AND NOT f.loan_payment AS moved,
+            CASE WHEN m.hidden THEN NULL WHEN json_array_length(s.splits) > 1 THEN sign(t.amount) * s.shown ELSE t.amount END AS paid
+       FROM transactions t
+       ${ACCOUNT_JOINS_SQL}
+       LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
+       LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
+       LEFT JOIN transaction_meta m ON m.transaction_id = t.id AND m.user_id = $1
+       LEFT JOIN (SELECT transaction_id, json_agg(part ORDER BY part.position) AS splits,
+                         sum(part.amount) FILTER (WHERE NOT part.hidden) AS shown
+                    FROM transaction_splits part WHERE user_id = $1 GROUP BY transaction_id) s ON s.transaction_id = t.id
+      WHERE t.user_id = $1 ${spendingExclusionSql(ACCOUNT_REF_SQL)}
+      ORDER BY t.post_date DESC NULLS LAST, t.id DESC
+      LIMIT 2000`
+  );
+  const { rows } = await facts.withFacts(userId, () => pool.query(sql, [userId]));
+  return rows.map(({ moved, paid, ...row }) => row);
 }
 
 // Id, description and account of every payment out, to find the ones that belong to a
@@ -173,11 +183,11 @@ const OWN_ENTRY_SQL = `t.basiq_id IS NULL
 // Categories, splits, tags and notes go with the row (ON DELETE CASCADE); the
 // raw_financial_records copy saved when it was added stays.
 async function deleteOwnTransactions(userId, ids) {
-  const r = await pool.query(
+  const r = await facts.writeWithFacts(userId, (client) => client.query(
     `DELETE FROM transactions t
       WHERE t.user_id = $1 AND t.id = ANY($2::bigint[]) AND ${OWN_ENTRY_SQL}`,
     [userId, ids]
-  );
+  ));
   return r.rowCount;
 }
 
@@ -188,6 +198,7 @@ async function updateOwnTransaction(userId, id, patch) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await facts.lockFacts(client, userId);
     const { rows: [row] } = await client.query(
       `SELECT t.amount FROM transactions t
         WHERE t.id = $1 AND t.user_id = $2 AND ${OWN_ENTRY_SQL} FOR UPDATE`,
@@ -210,6 +221,7 @@ async function updateOwnTransaction(userId, id, patch) {
         WHERE id = $1 AND user_id = $2`,
       [id, userId, patch.amount ?? null, patch.post_date ?? null]
     );
+    await facts.refreshFacts(client, userId);
     await client.query('COMMIT');
     return { ok: true };
   } catch (error) {
@@ -383,7 +395,7 @@ module.exports = {
   hasAnyTransactions,
   getCashFlowTransactions,
   getTransactionsForQuality, getRelationships, withRelationships,
-  getTransactionsWithCategory, getPaymentsOut, linkManualCashAccount,
+  getTransactionsWithCategory, getRecurringCandidates, getPaymentsOut, linkManualCashAccount,
   deleteOwnTransactions, updateOwnTransaction, applyRulesToNewTransactions,
   listRules, getRule, createRule, deleteRule, setTransactionCategory,
   getLearnedCategoryPreferences, applyCategoryAssignments,

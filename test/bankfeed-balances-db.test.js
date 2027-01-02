@@ -208,8 +208,12 @@ async function main() {
     assert.deepStrictEqual(await withRelationships(other, [{ id: moved.id }]), [{ id: moved.id }], 'nor is it looked up for anyone else');
     await pool.query('DELETE FROM transactions WHERE user_id = $1 AND description LIKE $2', [me, 'Transfer%']);
 
+    // The forecast reads what could be regular: monthly pay, but not what is paid onto the loan.
+    const monthly = (name, amount, reference) => [20, 50, 80].map((daysAgo, n) => ({ ...transaction(`${name}${n}`), description: `${name} payment`, amount,
+      account_reference: reference, post_date: new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10) }));
+    await store.upsertTransactions(me, [...monthly('acme', 40, everyday.account_reference), ...monthly('lender', 90, loan.account_reference)]);
     const forecast = await require('../db/cashflow-forecast').loadForecastInputs(me);
-    assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40], 'nor does the forecast');
+    assert.deepStrictEqual(forecast.transactions.map((row) => Number(row.amount)).filter((amount) => amount > 0), [40, 40, 40], 'nor does the forecast');
 
     // A new consent isn't folded into an import that has already read the bank.
     const runs = require('../db/import-runs');

@@ -44,28 +44,30 @@ const mapSplit = (s) => ({
 });
 
 /**
- * Meta, tags and splits for a set of the user's transactions, keyed by id.
- * Used to add the additive fields to GET /api/v1/transactions.
+ * Meta, tags and splits of the user's transactions, keyed by id: those in
+ * `ids`, or all that have any, so a list can read them beside its rows instead
+ * of after them. Used to add the additive fields to GET /api/v1/transactions.
  */
-async function getExtras(userId, ids) {
-  const list = (ids || []).map(String);
+async function getExtras(userId, ids = null) {
+  const list = ids && ids.map(String);
   const empty = { meta: new Map(), tags: new Map(), splits: new Map() };
-  if (!list.length) return empty;
+  if (list && !list.length) return empty;
+  const only = list ? 'AND transaction_id = ANY($2::bigint[])' : '';
   // One statement, so one wait for the database. The rows come back as JSON.
   const { rows: parts } = await pool.query(
     `SELECT 'meta' AS part, coalesce(json_agg(m), '[]') AS items
        FROM (SELECT transaction_id, hidden, reviewed_at, note, merchant_name, description
-               FROM transaction_meta WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])) m
+               FROM transaction_meta WHERE user_id = $1 ${only}) m
      UNION ALL
      SELECT 'tags', coalesce(json_agg(g ORDER BY lower(g.name)), '[]')
        FROM (SELECT tt.transaction_id, tags.id, tags.name, tags.color
                FROM transaction_tags tt JOIN tags ON tags.id = tt.tag_id AND tags.user_id = $1
-              WHERE tt.user_id = $1 AND tt.transaction_id = ANY($2::bigint[])) g
+              WHERE tt.user_id = $1 ${only}) g
      UNION ALL
      SELECT 'splits', coalesce(json_agg(s ORDER BY s.transaction_id, s.position), '[]')
        FROM (SELECT id, transaction_id, position, amount, category_group, category, hidden
-               FROM transaction_splits WHERE user_id = $1 AND transaction_id = ANY($2::bigint[])) s`,
-    [userId, list]
+               FROM transaction_splits WHERE user_id = $1 ${only}) s`,
+    list ? [userId, list] : [userId]
   );
   const { meta = [], tags = [], splits = [] } = Object.fromEntries(parts.map((p) => [p.part, p.items]));
   for (const m of meta) {
@@ -141,9 +143,12 @@ async function getEffectiveTransactions(userId, rows) {
   return effectiveTransactions(await loadSpendingDetails(userId, rows));
 }
 
-/** Recurrence detection needs one dated payment per original bank movement. */
-async function getEffectivePayments(userId, rows) {
-  const annotated = await loadSpendingDetails(userId, rows);
+/**
+ * Recurrence detection needs one dated payment per original bank movement.
+ * `rows` carry their hidden flag and split parts (getRecurringCandidates).
+ */
+async function getEffectivePayments(rows) {
+  const annotated = rows.map((row) => ({ ...row, splits: (row.splits || []).map(mapSplit) }));
   const { effectiveTransactions, toCents } = await import('../shared/transaction-splits.mjs');
   const effective = effectiveTransactions(annotated);
   const amountsById = new Map();

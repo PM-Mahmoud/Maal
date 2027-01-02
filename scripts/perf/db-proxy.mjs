@@ -47,14 +47,19 @@ net.createServer((client) => {
   client.setNoDelay(true);
   upstream.setNoDelay(true);
   let waiting = 0; // ReadyForQuery messages still to come
+  const parsed = new Map();
+  let bound = '';
   const ask = () => {
     if (!waiting) { stats.roundTrips += 1; busy += 1; stats.peakBusy = Math.max(stats.peakBusy, busy); }
     waiting += 1;
   };
   const fromApp = messages(true, (type, body) => {
-    if (type === 'Q' || type === 'P') {
+    // A named statement is parsed once and then bound by its name.
+    if (type === 'P') parsed.set(text(body), text(body, body.indexOf(0) + 1));
+    if (type === 'B') bound = text(body, body.indexOf(0) + 1);
+    if (type === 'Q' || type === 'E') {
       stats.statements += 1;
-      if (keepLog) stats.log.push(type === 'Q' ? text(body) : text(body, body.indexOf(0) + 1));
+      if (keepLog) stats.log.push(type === 'Q' ? text(body) : parsed.get(bound));
     }
     if (type === 'Q' || type === 'S') ask();
   });

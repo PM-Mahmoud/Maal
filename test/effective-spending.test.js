@@ -31,14 +31,15 @@ function mockReads(t, transactions = raw, spendingDetails = details) {
   return t.mock.method(pool, 'query', async (sql, args) => {
     assert.match(sql, /WHERE t\.user_id = \$1/);
     assert.equal(args[0], 8);
+    if (/AS ready/.test(sql)) return { rows: [{ ready: true }] };
     if (sql.includes('FROM transactions t') && sql.includes('transaction_splits s')) {
       assert.match(sql, /m\.user_id = \$1/);
       assert.match(sql, /c\.user_id = \$1/);
       assert.match(sql, /s\.user_id = \$1/);
-      assert.deepEqual(args[1], transactions.filter((row) => row.counted !== false).map((row) => row.id));
+      assert.deepEqual(args[1], transactions.map((row) => row.id));
       return { rows: spendingDetails };
     }
-    return { rows: transactions.map((row) => ({ counted: true, ...row })) };
+    return { rows: transactions };
   });
 }
 
@@ -64,9 +65,9 @@ test('the 30 and 90 day windows end today in Sydney, not on the database clock',
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T22:00:00Z') }); // 9 am on 23 Dec in Sydney
   const query = mockReads(t);
   await getCashFlowTransactions(8, 90);
-  const [sql, args] = query.mock.calls[0].arguments;
+  const [sql, args] = query.mock.calls.find(({ arguments: [, params] }) => params.length === 3).arguments;
   assert.deepEqual(args, [8, 90, '2026-12-23']);
-  assert.match(sql, /BETWEEN \$3::date - \(\$2::int \+ 2\) AND \$3::date/);
+  assert.match(sql, /BETWEEN \$3::date - \(\$2::int - 1\) AND \$3::date/);
   assert.doesNotMatch(sql, /CURRENT_DATE/);
 });
 
@@ -81,13 +82,12 @@ test('weekly recap leaves out accounts the member took out of spending', async (
 test('score, runway and daily email rows leave out accounts taken out of spending, and still see their side of a transfer', async (t) => {
   const query = mockReads(t, [
     { id: '1', amount: '-100', description: 'Groceries', account_reference: 'everyday', post_date },
-    { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date },
-    { id: '3', amount: '9000', description: 'TFR SAVER', account_reference: 'left-out', post_date, counted: false },
+    // Matched with its other side when it was saved (test/transaction-facts-db.test.js).
+    { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date, relationship_type: 'internal_transfer' },
   ].map((row) => ({ category_group: 'Other', ...row })), [{ transaction_id: '1', id: null }, { transaction_id: '2', id: null }]);
   const rows = await getCashFlowTransactions(8);
-  const [sql] = query.mock.calls[0].arguments;
-  // The rule decides which rows count, not which are read, or the transfer would look like spending.
-  assert.match(sql, /NOT EXISTS \(SELECT 1 FROM account_spending_exclusions sx\s+WHERE sx\.user_id = \$1[\s\S]*\) AS counted/);
+  const [sql] = query.mock.calls.find(({ arguments: [, params] }) => params.length === 3).arguments;
+  assert.match(sql, /NOT EXISTS \(SELECT 1 FROM account_spending_exclusions sx\s+WHERE sx\.user_id = \$1/);
   assert.match(sql, /sx\.account_key = COALESCE\(pd\.account_reference, ma\.cash_account_reference, 'cash:'/);
   // Hand-added accounts need their key too, or their transfers are never matched.
   assert.match(sql, /'cash:' \|\| ma\.cash_account_id::text\) AS account_reference/);
@@ -113,8 +113,10 @@ test('weekly recap uses split categories and counts only visible spending parts'
 });
 
 test('recurrence uses one payment per parent and only the visible amount', async (t) => {
-  mockReads(t);
-  const payments = await getEffectivePayments(8, raw);
+  const payments = await getEffectivePayments(raw.map((row) => ({
+    ...row, hidden: details.some((d) => d.transaction_id === row.id && d.transaction_hidden),
+    splits: details.filter((d) => d.transaction_id === row.id && d.id),
+  })));
   assert.deepEqual(payments.map(({ id, amount }) => [id, amount]), [
     ['2', -20], ['3', 200], ['4', -10],
   ]);
@@ -123,8 +125,7 @@ test('recurrence uses one payment per parent and only the visible amount', async
 test('runway matches a transfer outside the reporting window and uses current spending categories', async (t) => {
   const rows = [
     { id: '1', amount: '-1000', description: 'Rent', category_group: 'Transfers', post_date },
-    { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date },
-    { id: '3', amount: '9000', description: 'TFR SAVER', account_reference: 'saver', post_date: '2026-11-08', counted: false },
+    { id: '2', amount: '-9000', description: 'TFR SAVER', account_reference: 'everyday', post_date, relationship_type: 'internal_transfer' },
   ];
   mockReads(t, rows, [
     { transaction_id: '1', id: null, transaction_group: 'Housing' },

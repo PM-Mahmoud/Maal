@@ -28,6 +28,8 @@ const householdOwnershipMigration = require('../migrations/1757430000074_househo
 const ruleConditionsMigration = require('../migrations/1756800000000_transaction_rule_conditions');
 const manualNetWorthMigration = require('../migrations/1757400000000_manual_account_net_worth');
 const accountPreferencesMigration = require('../migrations/1757500000042_account_preferences');
+const manualAccountsMigration = require('../migrations/1757400000114_transaction_manual_accounts');
+const transactionFactsMigration = require('../migrations/1768400000000_transaction_facts');
 
 async function expectPgError(fn, expectedCode) {
   let error;
@@ -83,7 +85,8 @@ async function checkBankfeedTransactionImport(pool) {
   } finally {
     pool.connect = connect;
   }
-  assert(statements.length <= 10, `2,501 rows took ${statements.length} statements`);
+  // Five of them keep what is stored about each one in step (db/transaction-facts.js).
+  assert(statements.length <= 15, `2,501 rows took ${statements.length} statements`);
   const firstImport = await savedRows(member);
   assert.deepEqual(ids(firstImport), Array.from({ length: 2500 }, (_, index) => String(index)));
   assert.deepEqual(firstImport[0], {
@@ -217,6 +220,8 @@ async function main() {
     await householdOwnershipMigration.up(pool);
     await manualNetWorthMigration.up(pool);
     await accountPreferencesMigration.up(pool);
+    await manualAccountsMigration.up(pool);
+    await transactionFactsMigration.up(pool);
 
     const firstUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;
     const secondUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;

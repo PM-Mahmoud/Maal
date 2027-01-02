@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 const pool = require('../db/pool');
+const facts = require('../db/transaction-facts');
 const quality = require('../services/data-quality');
 const api = require('../routes/api');
 const { getTransactionsWithCategory } = require('../db/transactions');
@@ -23,6 +24,9 @@ async function post(body, userId = 91) {
 
 function transactionPool(t, { ownsAccount = true } = {}) {
   const queries = [];
+  // What is stored about it, in the same database transaction (test/transaction-facts-db.test.js).
+  t.mock.method(facts, 'lockFacts', async () => {});
+  t.mock.method(facts, 'refreshFacts', async (client, userId) => { assert.equal(userId, 91); await client.query('REFRESH'); });
   const qualityCheck = t.mock.method(quality, 'runDataQualityChecks', async () => {});
   let released = false;
   // Categorisation rules read after the commit.
@@ -61,7 +65,7 @@ test('POST links an owned cash account atomically without creating provider obse
   assert.match(db.queries[1].sql, /INSERT INTO transactions/);
   assert.match(db.queries[2].sql, /INSERT INTO transaction_manual_accounts/);
   assert.match(db.queries[3].sql, /INSERT INTO raw_financial_records/);
-  assert.equal(db.queries[4].sql, 'COMMIT');
+  assert.deepEqual(db.queries.slice(4).map(({ sql }) => sql), ['REFRESH', 'COMMIT']);
   assert.equal(db.queries.some(({ sql }) => sql.includes('transaction_provider_details')), false);
   assert.equal(db.qualityCheck.mock.callCount(), 1);
   assert.match(db.ruleReads.mock.calls[0].arguments[0], /FROM transaction_rules WHERE user_id = \$1/);
