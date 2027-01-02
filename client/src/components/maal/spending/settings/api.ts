@@ -1,7 +1,8 @@
 // Client for routes/spending-settings.js (budgets + spending settings).
 // Rules reuse the existing /api/v1/transaction-rules helpers.
 
-export type SpendingSettings = { include_upcoming: boolean; excluded_groups: string[] };
+export type PayCycle = { period: "weekly" | "fortnightly" | "monthly"; payday: string };
+export type SpendingSettings = { include_upcoming: boolean; excluded_groups: string[]; pay_cycle: PayCycle | null };
 export type Budget = { id: string; category_group: string | null; monthly_amount: number; updated_at: string | null };
 
 async function json<T>(r: Response, fallback: string): Promise<T> {

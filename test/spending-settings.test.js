@@ -20,10 +20,10 @@ function test(name, fn) { queue.push({ name, fn }); }
 const s = require('../lib/spending-settings');
 
 test('normaliseSettings applies defaults and drops unknown groups', () => {
-  assert.deepStrictEqual(s.normaliseSettings(null), { include_upcoming: true, excluded_groups: ['Income', 'Credit Card Payments', 'Transfers'] });
+  assert.deepStrictEqual(s.normaliseSettings(null), { include_upcoming: true, excluded_groups: ['Income', 'Credit Card Payments', 'Transfers'], pay_cycle: null });
   assert.deepStrictEqual(
     s.normaliseSettings({ include_upcoming: false, excluded_groups: ['Shopping', 'Nope', 'Transfers'], evil: 1 }),
-    { include_upcoming: false, excluded_groups: ['Transfers', 'Shopping'] },
+    { include_upcoming: false, excluded_groups: ['Transfers', 'Shopping'], pay_cycle: null },
   );
   assert.strictEqual(s.normaliseSettings({ include_upcoming: 'yes' }).include_upcoming, true);
   assert.deepStrictEqual(s.normaliseSettings({ excluded_groups: [] }).excluded_groups, []);
@@ -40,6 +40,18 @@ test('validateSettingsPatch is strict about types and groups', () => {
     s.validateSettingsPatch({ excluded_groups: ['Shopping', 'Transfers', 'Shopping'] }),
     { patch: { excluded_groups: ['Transfers', 'Shopping'] } },
   );
+});
+
+test('pay cycle: a period and a real payday, null to go back to the calendar month', () => {
+  const pay_cycle = { period: 'fortnightly', payday: '2027-01-07' };
+  assert.deepStrictEqual(s.validateSettingsPatch({ pay_cycle: { ...pay_cycle, extra: 1 } }), { patch: { pay_cycle } });
+  assert.deepStrictEqual(s.validateSettingsPatch({ pay_cycle: null }), { patch: { pay_cycle: null } });
+  assert.deepStrictEqual(s.normaliseSettings({ pay_cycle }).pay_cycle, pay_cycle);
+  for (const bad of ['weekly', {}, { period: 'daily', payday: '2027-01-07' }, { period: 'weekly' }, { period: 'weekly', payday: '2027-02-30' },
+    { period: 'weekly', payday: '0001-01-01' }, { period: 'toString', payday: '2027-01-07' }]) {
+    assert.ok(s.validateSettingsPatch({ pay_cycle: bad }).error, JSON.stringify(bad));
+    assert.strictEqual(s.normaliseSettings({ pay_cycle: bad }).pay_cycle, null);
+  }
 });
 
 test('countsAsSpending follows the excluded groups (defaults exclude transfers/card repayments/income)', () => {
@@ -165,11 +177,11 @@ function makeFakeDb() {
   };
 }
 
-async function withServer(fakeDb, fn) {
+async function withServer(fakeDb, fn, loadPayBudget) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => { const u = req.headers['x-user']; req.session = u ? { userId: Number(u) } : {}; next(); });
-  app.use('/api', createSpendingSettingsRouter({ db: fakeDb, categoriesDb: { customCategoryNames: async (uid) => (uid === 1 ? ['Pets'] : []) } }));
+  app.use('/api', createSpendingSettingsRouter({ db: fakeDb, loadPayBudget, categoriesDb: { customCategoryNames: async (uid) => (uid === 1 ? ['Pets'] : []) } }));
   const server = http.createServer(app);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}/api/v1`;
@@ -186,7 +198,7 @@ async function withServer(fakeDb, fn) {
 
 test('router requires a session for every endpoint', async () => {
   await withServer(makeFakeDb(), async (call) => {
-    for (const [m, p] of [['GET', '/spending-settings'], ['PATCH', '/spending-settings'], ['GET', '/budgets'], ['PUT', '/budgets'], ['DELETE', '/budgets'], ['DELETE', '/budgets/10']]) {
+    for (const [m, p] of [['GET', '/spending-settings'], ['PATCH', '/spending-settings'], ['GET', '/budgets'], ['GET', '/budgets/pay-cycle'], ['PUT', '/budgets'], ['DELETE', '/budgets'], ['DELETE', '/budgets/10']]) {
       assert.strictEqual((await call(m, p)).status, 401, `${m} ${p}`);
     }
   });
@@ -214,6 +226,28 @@ test('budgets: list own only, upsert validates, total is a number', async () => 
     assert.strictEqual(u.json.budget.monthly_amount, 300);
     assert.strictEqual(u.json.budget.id, '10');
   });
+});
+
+test('budgets: an amount per pay is stored monthly; a bad period or amount is refused', async () => {
+  await withServer(makeFakeDb(), async (call) => {
+    const put = (body) => call('PUT', '/budgets', { user: 1, body });
+    assert.strictEqual((await put({ amount: '$500', period: 'fortnightly' })).json.budget.monthly_amount, 1083.33);
+    assert.strictEqual((await put({ amount: 300, period: 'daily' })).status, 400);
+    assert.strictEqual((await put({ amount: 0, period: 'weekly' })).status, 400);
+    assert.strictEqual((await put({ monthly_amount: 300, period: 'weekly' })).status, 400);
+    assert.strictEqual((await put({ amount: 9_000_000, period: 'weekly' })).status, 400);
+  });
+});
+
+test('pay cycle: saved, and read for the signed-in member only', async () => {
+  const asked = [];
+  await withServer(makeFakeDb(), async (call) => {
+    const pay_cycle = { period: 'weekly', payday: '2027-01-07' };
+    assert.deepStrictEqual((await call('PATCH', '/spending-settings', { user: 1, body: { pay_cycle } })).json.settings.pay_cycle, pay_cycle);
+    assert.strictEqual((await call('GET', '/spending-settings', { user: 2 })).json.settings.pay_cycle, null);
+    assert.deepStrictEqual((await call('GET', '/budgets/pay-cycle', { user: 2 })).json, { period: 'weekly' });
+  }, async (uid) => { asked.push(uid); return { period: 'weekly' }; });
+  assert.deepStrictEqual(asked, [2]);
 });
 
 test('budgets: a custom category (Session 2) takes a budget; another user\'s custom name does not', async () => {
