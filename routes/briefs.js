@@ -3,7 +3,9 @@
 //
 //   GET  /api/v1/briefs/weekly-recap   the signed-in user's last completed
 //                                      Mon–Sun week, built from THEIR snapshots,
-//                                      transactions and goals (lib/weekly-recap)
+//                                      transactions and goals (lib/weekly-recap),
+//                                      with the words written overnight by AI when
+//                                      there are any (services/weekly-recap-wording)
 //   GET  /api/v1/briefs/market-brief   today's (Sydney) market brief, cached per day
 //   POST /api/v1/briefs/feedback       "More like this" / "Less like this" →
 //                                      the existing feedback table
@@ -18,6 +20,7 @@ const { listGoals } = require('../db/goals');
 const { addFeedback } = require('../db/feedback');
 const { buildWeeklyRecap, recapWindow } = require('../lib/weekly-recap');
 const { getDailyBrief } = require('../services/market-brief');
+const recapWording = require('../services/weekly-recap-wording');
 
 function requireUser(req, res, next) {
   if (!req.session || !req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
@@ -39,7 +42,9 @@ router.get('/weekly-recap', async (req, res) => {
       briefsDb.getTransactionsBetween(userId, win.prevStart, win.end).catch(() => []),
       listGoals(userId).catch(() => []),
     ]);
-    res.json(buildWeeklyRecap({ now, snapshots, transactions, goals }));
+    const recap = buildWeeklyRecap({ now, snapshots, transactions, goals });
+    // The AI-written words where the overnight run left some for these figures.
+    res.json(await recapWording.withWording(userId, recap, { snapshots, transactions }, now));
   } catch (e) {
     console.error('[briefs] weekly recap failed:', safeError(e));
     res.status(500).json({ error: 'Could not build your weekly recap.' });
