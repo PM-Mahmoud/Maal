@@ -189,6 +189,28 @@ test('a second draft that is empty, or that trips the canary, puts the first ans
   }
 });
 
+test('a second draft that is only a closing paragraph never replaces the whole answer (HEL-466)', async (t) => {
+  const buttons = '\n```maal-followups ["How do I report a crypto scam in Australia?","How can I tell if a celebrity video is fake?","What if I already shared my bank details?"]```';
+  const first = "No, this is a scam. Nobody doubles Bitcoin that strangers send them, and the video is almost certainly faked or stolen footage. I can't confirm who runs this stream. "
+    + 'Anything you send goes to the scammer, and crypto payments usually cannot be reversed. Do not send a small amount to test it, and do not scan the code on the screen. '
+    + 'Report the video to YouTube and to Scamwatch, and warn anyone you shared it with.' + buttons;
+  const tail = "If you've already sent anything, contact your exchange straight away." + buttons;
+  const r = await chat(t, { question: 'Elon Musk will double any Bitcoin you send him. Is it real?', results: [PAGE], drafts: [first, tail] });
+  assert.equal(r.sent.length, 2, 'the answer was searched and written again');
+  assert.match(r.rich.reply, /^No, this is a scam/);
+  assert.equal(r.rich.followUps.length, 3);
+  const last = r.stream.map((e) => e.type).lastIndexOf('reset');
+  assert.match(r.stream.slice(last + 1).map((e) => e.text || '').join(''), /^No, this is a scam/, 'the whole answer is back on screen');
+});
+
+test('a short second draft that settles the question from the page it found is kept (HEL-466)', async (t) => {
+  const first = "I can't confirm whether that is allowed. " + 'The rules on card surcharges have been under review, so check with the regulator and keep the receipt. '.repeat(6);
+  const second = 'No. A live search of rba.gov.au shows surcharges on debit cards ended on 1 October 2026.';
+  const r = await chat(t, { question: QUESTIONS[0], results: [PAGE], drafts: [first, second] });
+  assert.equal(r.rich.reply, second);
+  assert.deepEqual(r.links, [PAGE.url]);
+});
+
 test('a second draft that repeats its instructions is neither streamed nor sent (HEL-396)', async (t) => {
   const r = await chat(t, { question: QUESTIONS[0], results: [PAGE], drafts: ["I can't confirm whether that is allowed.", web.REDRAFT_NOTE.trim()] });
   assert.match(r.rich.reply, /can’t share how I’m set up/);

@@ -15,6 +15,9 @@
 //              then Azure's strong deployment, so answers are still checked
 //              when Claude is down or out of credit. No provider → the verify
 //              pass is skipped, never an error.
+//   judge    — marks eval answers (evals/harness). Claude Opus only, on its
+//              own key when ANTHROPIC_EVAL_API_KEY is set, with no failover.
+//              No member request uses it.
 //
 // Spend limits: when Anthropic answers that the account's spend limit or
 // credit balance is used up, every Claude candidate is skipped for
@@ -42,6 +45,7 @@ const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
 const { estimateUsage, advisorCalls } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const { isOnlyTail } = require('../lib/advisor-whole-answer');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const DEFAULT_CHEAP_MODEL = 'claude-haiku-5-5';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -124,6 +128,23 @@ function anthropicCheapConfig() {
   return { kind: 'anthropic', apiKey, model, effort: 'low', thinks: true, label: 'anthropic/' + model };
 }
 
+// The judge that marks eval answers (HEL-450, evals/harness/judge.js). It is a
+// stronger model than the one it marks, and it has no failover: marks from a
+// different judge can't be compared with the last run's.
+// ANTHROPIC_EVAL_API_KEY keeps eval spend on its own key; without it the judge
+// uses ANTHROPIC_API_KEY. ANTHROPIC_JUDGE_MODEL defaults to claude-opus-5-6.
+// Nothing a member does reaches this role.
+const DEFAULT_JUDGE_MODEL = 'claude-opus-5-6';
+function anthropicJudgeConfig() {
+  const evalKey = (process.env.ANTHROPIC_EVAL_API_KEY || '').trim();
+  const apiKey = evalKey || (process.env.ANTHROPIC_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const model = (process.env.ANTHROPIC_JUDGE_MODEL || DEFAULT_JUDGE_MODEL).trim();
+  // ownKey: this key's spend limit is not the app's, so reaching it must not
+  // send the answers being marked to the failover provider.
+  return { kind: 'anthropic', apiKey, model, ownKey: !!evalKey, label: 'anthropic/' + model };
+}
+
 // A stronger Claude the reasoner may ask once, on a hard question, through
 // Anthropic's advisor tool (HEL-412). The reasoner still writes the answer; the
 // advice comes back encrypted, so nobody can read or show it. Off unless
@@ -171,6 +192,13 @@ function gatewayOverride(role) {
 // Ordered list of provider candidates for a role, best first. completeAs tries
 // each in turn on retryable failures (see specs decision 2/3: fallback chains).
 function resolveRoleCandidates(role) {
+  if (role === 'judge') {
+    // A model tried behind the proxy is still marked by the direct judge,
+    // unless the proxy names a judge of its own (GATEWAY_MODEL_JUDGE).
+    if (gatewayProxyEnabled() && (process.env.GATEWAY_MODEL_JUDGE || '').trim()) return [gatewayOverride(role)];
+    const judge = anthropicJudgeConfig();
+    return judge && (judge.ownKey || !anthropicPaused()) ? [judge] : [];
+  }
   if (gatewayProxyEnabled()) return [gatewayOverride(role)]; // proxy owns routing; no direct fallback
   const claude = (cfg) => (cfg && !anthropicPaused() ? cfg : null);
   if (role === 'verifier') return [claude(anthropicConfig()), azureConfig('strong')].filter(Boolean);
@@ -558,7 +586,7 @@ async function anthropicRequest(cfg, body, { advisor, timeoutMs, signal, onText,
     } catch { /* not JSON */ }
     if ((res.status === 400 || res.status === 429) && ANTHROPIC_BILLING_STOP.test(detail)) {
       err.billingStop = true;
-      pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
+      if (!cfg.ownKey) pauseAnthropic(err.providerErrorCode || err.providerErrorType || String(res.status));
     }
     throw err;
   }
@@ -832,13 +860,12 @@ const VERIFIER_SYSTEM = [
 // 2026 a member-facing one read "I don't have a new question from you, so I'll
 // leave the will answer as it stands". Plain checks, no model call:
 //  - it opens by talking about the review or the conversation;
-//  - it is much shorter than the draft it should repeat;
+//  - it is much shorter than the draft it should repeat (lib/advisor-whole-answer.js);
 //  - too few of its words come from the draft or the question. Numbers don't
 //    count, because they are what a correction changes. Short drafts skip this.
 const REWRITE_META = /\bI (?:do not|don['’]t|did not|didn['’]t) (?:have|see|get) (?:a |any )?(?:new )?(?:question|message)|\byou (?:have not|haven['’]t|did not|didn['’]t) ask(?:ed)? (?:me )?(?:anything|a) new\b|\bno new question\b|\banswer\b.{0,80}\b(?:stands|as (?:it stands|is)|(?:is|remains) unchanged)\b|\bno changes? (?:is|are) needed\b|\bfact[- ]checker\b|\b(?:here(?:['’]s| is)|this is|below is) (?:the |my |your |a )?(?:corrected|revised|rewritten|updated) (?:answer|version|draft)\b/i;
-const MIN_REWRITE_LENGTH = 0.4;
 const MIN_REWRITE_OVERLAP = 0.35;
-const MIN_DRAFT_CHARS = 300;
+const MIN_DRAFT_CHARS = 120; // of text the member sees
 const MIN_DRAFT_WORDS = 40;
 const COMMON_WORDS = new Set('about also and are because been before both but can could does doesn don each for from generally has have how into isn its just like may might more most much need not only other over same should some still such than that the their them then there these they this those through under until very was were want what when where which while will with would you your'.split(' '));
 // \p{L}: members also get answers in other languages, such as Arabic.
@@ -850,7 +877,7 @@ function isFaithfulRewrite(draft, rewrite, question) {
   if (!to) return false;
   const meta = to.slice(0, 400).match(REWRITE_META);
   if (meta && !from.toLowerCase().includes(meta[0].toLowerCase())) return false;
-  if (from.length >= MIN_DRAFT_CHARS && to.length < from.length * MIN_REWRITE_LENGTH) return false;
+  if (isOnlyTail(from, to, MIN_DRAFT_CHARS)) return false;
   const before = contentWords(from);
   if (before.size < MIN_DRAFT_WORDS) return true;
   const asked = contentWords(question);

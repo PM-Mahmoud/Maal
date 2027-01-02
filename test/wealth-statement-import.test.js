@@ -16,6 +16,12 @@ assert.equal(imported.holdings[0].valueMinor, '1800040');
 assert.equal(instrumentMatchKey(imported.holdings[0].instrument), 'isin:AU000000VGS1');
 assert.equal(instrumentMatchKey(imported.holdings[1].instrument), 'name:cash option:AUD');
 
+// HEL-467: a quote mark inside an unquoted name is plain text and loses no rows.
+assert.deepEqual(parseCsv('Name,Units\n6" Pipe Co,1\nETF,2\n6" Pipe Co,3'), [['Name', 'Units'], ['6" Pipe Co', '1'], ['ETF', '2'], ['6" Pipe Co', '3']]);
+assert.deepEqual(parseCsv('"Global, ""A"" ETF","Line\nbreak"'), [['Global, "A" ETF', 'Line\nbreak']]);
+assert.deepEqual(parseCsv('\ufeff"Name, full",Units'), [['Name, full', 'Units']]);
+assert.throws(() => parseCsv('Name,Units\n"Pipe,1\n"ETF,2'), /unterminated/);
+
 const lots = normalizeStatementImport({
   kind: 'brokerage', accountName: 'Lots', asOf: '2026-08-07',
   csv: 'Name,ISIN,Units,Cost Basis,Market Value\nETF,AU0000000001,1.1,10,12\nETF,AU0000000001,2.2,20,24',

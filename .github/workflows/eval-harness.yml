@@ -1,0 +1,145 @@
+name: Advisor eval harness
+
+# Runs the golden set (evals/golden, evals/harness) against HelloMaal AI as it
+# is on main, and marks every answer (HEL-450, HEL-455). evals/harness/ci-plan.js
+# decides what each trigger runs:
+#   - a push to main that touches the paths below: 40 cases, code checks only;
+#   - every night: the whole set with the Opus judge, skipped on a night when
+#     none of those paths changed, except once a week (Monday morning);
+#   - "Run workflow": the whole set or the 40 cases, with the judge.
+# Never on pull requests: this job gets a model key and runs code from the
+# checkout. Without the ANTHROPIC_EVAL_API_KEY secret it does nothing.
+#
+# The advisor runs on Claude alone here, with no failover provider, so an
+# answer is never written by a second model without the report saying so.
+# Every case uses an invented person; no database is connected.
+# Results are an artifact of the run, not files in the repo.
+
+on:
+  schedule:
+    - cron: '17 17 * * *' # after 1 am in Perth; off the hour, when timers start latest
+  push:
+    branches: [main]
+    # The same list as WATCHED in evals/harness/ci-plan.js (a test compares them).
+    paths:
+      - 'services/advisor*.js'
+      - 'services/gateway.js'
+      - 'services/grounding.js'
+      - 'services/embeddings.js'
+      - 'services/research.js'
+      - 'lib/advisor-*.js'
+      - 'lib/au-constants.js'
+      - 'lib/figure-check.js'
+      - 'lib/tax.js'
+      - 'lib/pii.js'
+      - 'shared/au-constants.json'
+      - 'scripts/compare-advisor.js'
+      - 'evals/cases.json'
+      - 'evals/eval-lib.js'
+      - 'evals/benchmark/**'
+      - 'evals/golden/**'
+      - 'evals/harness/**'
+      - '.github/workflows/eval-harness.yml'
+  workflow_dispatch:
+    inputs:
+      selection:
+        description: 'full: the whole golden set. pr: the fixed 40-case spread.'
+        type: choice
+        options: [full, pr]
+        default: full
+      label:
+        description: 'A name for this run, for example haiku-5-5-baseline (letters, numbers, dot, dash, underscore).'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+# One run at a time for each trigger. GitHub keeps only the newest waiting run
+# of a group, so one shared group would let a push drop a waiting nightly run.
+concurrency:
+  group: eval-harness-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  harness:
+    name: Advisor eval harness
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # ci-plan.js reads the last day's commits. Trees only: file contents
+          # are fetched as the checkout needs them.
+          fetch-depth: 0
+          filter: blob:none
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - name: Decide what to run
+        id: plan
+        env:
+          HAS_EVAL_KEY: ${{ secrets.ANTHROPIC_EVAL_API_KEY != '' }}
+          INPUT_SELECTION: ${{ inputs.selection }}
+          INPUT_LABEL: ${{ inputs.label }}
+        run: node evals/harness/ci-plan.js >> "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs.run == 'true'
+        run: npm ci
+      - name: Run the golden set
+        if: steps.plan.outputs.run == 'true'
+        env:
+          # One key for the answers and the judge. It is the eval key, not the
+          # live app's, so a run can't use up or pause the app's Claude budget.
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVAL_API_KEY }}
+          ANTHROPIC_EVAL_API_KEY: ${{ secrets.ANTHROPIC_EVAL_API_KEY }}
+          # The model under test. The live app writes and fact-checks on Claude
+          # Haiku 5.5; these two names are set on its host, not in the repo, so
+          # change them here when they change there.
+          ANTHROPIC_MODEL: claude-haiku-5-5
+          ANTHROPIC_REASONER_MODEL: claude-haiku-5-5
+          LABEL: ${{ steps.plan.outputs.label }}
+          RUN_ARGS: ${{ steps.plan.outputs.args }}
+        # RUN_ARGS is unquoted on purpose: ci-plan.js writes it as separate flags.
+        # Exit 1 means a case got no answer or raised a red flag. One more pass
+        # asks only the cases with no answer or no mark (run.js carries on from
+        # the results file), so one timed-out call does not fail the night.
+        run: |
+          harness() { node evals/harness/run.js --out "$RUNNER_TEMP/eval-harness" --label "$LABEL" $RUN_ARGS --yes; }
+          code=0
+          harness || code=$?
+          if [ "$code" = 1 ]; then
+            echo "Asking again for the cases that got no answer or no mark."
+            code=0
+            harness || code=$?
+          fi
+          exit "$code"
+      - name: Write the sheet for marking 30 answers by hand
+        if: always() && steps.plan.outputs.run == 'true' && steps.plan.outputs.selection == 'full'
+        env:
+          LABEL: ${{ steps.plan.outputs.label }}
+        run: |
+          if [ -f "$RUNNER_TEMP/eval-harness/$LABEL.jsonl" ]; then
+            node evals/harness/calibrate.js sheet --run "$RUNNER_TEMP/eval-harness/$LABEL.jsonl" --out "$RUNNER_TEMP/eval-harness/$LABEL.marks.csv"
+          else
+            echo "No results file, so no sheet."
+          fi
+      - name: Show the report on the run's page
+        if: always() && steps.plan.outputs.run == 'true'
+        env:
+          LABEL: ${{ steps.plan.outputs.label }}
+        run: |
+          if [ -f "$RUNNER_TEMP/eval-harness/$LABEL.report.md" ]; then
+            cat "$RUNNER_TEMP/eval-harness/$LABEL.report.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The run stopped before it wrote a report. See the step above." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Keep the results
+        if: always() && steps.plan.outputs.run == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-harness-${{ steps.plan.outputs.label }}
+          path: ${{ runner.temp }}/eval-harness/
+          retention-days: 90
+          if-no-files-found: warn

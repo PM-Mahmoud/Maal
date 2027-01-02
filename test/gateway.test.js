@@ -440,6 +440,15 @@ async function main() {
     assert.match(asked[0], /not a new question[\s\S]*<question>\nDo I need a will\?\n<\/question>[\s\S]*Bracket figure is wrong/);
   });
 
+  await test('isFaithfulRewrite: a closing paragraph with its follow-up buttons is not the whole answer (HEL-466)', () => {
+    const buttons = '\n```maal-followups ["Who should be my executor?","Does marriage cancel a will?","What happens to my super when I die?"]```';
+    const closing = WILL_DRAFT.slice(-Math.floor(WILL_DRAFT.length * 0.35));
+    assert.ok((closing + buttons).length > (WILL_DRAFT + buttons).length * 0.4, 'the buttons made it look long enough');
+    assert.equal(gateway.isFaithfulRewrite(WILL_DRAFT + buttons, closing + buttons, 'Do I need a will?'), false);
+    assert.equal(gateway.isFaithfulRewrite(WILL_DRAFT.slice(0, 200) + buttons, 'A solicitor can help.', 'Do I need a will?'), false, 'a short draft with buttons');
+    assert.equal(gateway.isFaithfulRewrite(WILL_DRAFT + buttons, WILL_DRAFT, 'Do I need a will?'), true, 'losing only the buttons is fine');
+  });
+
   await test('isFaithfulRewrite: off-topic text and talk about the review fail; corrections pass', () => {
     const ok = (rewrite, draft = WILL_DRAFT) => gateway.isFaithfulRewrite(draft, rewrite, 'Do I need a will?');
     assert.ok(ok(FIXED));

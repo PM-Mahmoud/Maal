@@ -28,7 +28,7 @@ modules. Sessions via `express-session` + `connect-pg-simple` (Postgres-backed, 
 - The iPhone app's key works only under `/api` (`lib/app-sign-in.js`). `routes/member-api.js` serves the two website
   addresses the app also needs there: `GET /api/v1/membership` (read only) and `POST /api/v1/feedback`. Joining,
   switching and cancelling stay on the website. Two-step sign-in can be changed with a key, but only together with the
-  password or a code emailed for that change, and every iPhone is then signed out.
+  password or a code emailed for that change, and every iPhone is then signed out. It can also invite, answer an invite, share an account and stop sharing (`FAMILY_CHANGES`); other shared access is read-only.
 - A bank connected from the iPhone app starts and ends with that key (`app-connect` and `app-finish` in
   `routes/bank-feeds.js`). The consent pages open in Apple's browser sheet, which may be signed in to nothing, so the
   callback only sends it back to the app. What the website keeps in its session travels as an encrypted ticket.
