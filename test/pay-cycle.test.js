@@ -66,7 +66,7 @@ const input = {
   ],
   recurring: [
     { kind: 'bill', merchant: 'Power', cadence: 'monthly', averageAmount: 130, nextEstimate: '2027-01-06' },
-    { kind: 'subscription', merchant: 'Gym', cadence: 'weekly', averageAmount: 20, nextEstimate: '2026-12-28' },
+    { kind: 'subscription', merchant: 'Gym', cadence: 'weekly', averageAmount: 20, nextEstimate: '2027-01-04' },
     { kind: 'bill', merchant: 'Home loan', cadence: 'fortnightly', averageAmount: 900, nextEstimate: '2027-01-05', loan_repayment: true },
     { kind: 'bill', merchant: 'Rego', cadence: 'yearly', averageAmount: 780, nextEstimate: '2027-01-07' }, // next payday
     { kind: 'income', merchant: 'Pay', cadence: 'fortnightly', averageAmount: 3000, nextEstimate: '2027-01-07' },
@@ -103,10 +103,39 @@ test('it never says a negative amount is safe, and says nothing when the bills c
 test('with no pay cycle the figures match the Home budget card', async () => {
   const { payBudget } = await load();
   const { homeBudgetSummary } = await import('../shared/home-budget.mjs');
-  const same = { ...input, cycle: null, today: day('2026-12-26') };
+  const recurring = [{ kind: 'subscription', merchant: 'Gym', cadence: 'weekly', averageAmount: 20, nextEstimate: '2026-12-28' }, input.recurring[2]];
+  const same = { ...input, recurring, cycle: null, today: day('2026-12-20') };
   const home = homeBudgetSummary({ ...same, includeUpcoming: true });
   const pay = payBudget(same);
+  assert.equal(pay.bills.budget_to_come, 20);
   assert.deepEqual([pay.budget, pay.spent, pay.bills.budget_to_come], [home.budget, home.spent, home.upcoming]);
+});
+
+test('a bill due today or late in this pay still counts until its payment is seen', async () => {
+  const { payBudget } = await load();
+  const rent = (nextEstimate, more) => payBudget({ ...input, transactions: [], today: day('2027-01-07'),
+    recurring: [{ kind: 'bill', merchant: 'Rent', cadence: 'fortnightly', averageAmount: 900, nextEstimate, ...more }] });
+  const dates = (r) => r.bills.to_come.map((b) => b.date);
+  assert.deepEqual([dates(rent('2027-01-07')), rent('2027-01-07').safe_to_spend], [['2027-01-07'], 300]);
+  assert.deepEqual(dates(rent('2027-01-21')), [], 'paid today: the next one is in the next pay');
+  assert.deepEqual(dates(rent('2026-12-20')), ['2027-01-17'], 'missed before this pay: only the next one');
+  const late = (more) => dates(payBudget({ ...input, today: day('2027-01-03'),
+    recurring: [{ kind: 'bill', merchant: 'Power', cadence: 'monthly', averageAmount: 130, nextEstimate: '2027-01-01', ...more }] }));
+  assert.deepEqual(late(), ['2027-01-01']);
+  assert.deepEqual(late({ source: 'manual' }), [], 'a typed-in bill is taken as paid after its day');
+});
+
+test('bills in a category that is not counted stay out of safe to spend', async () => {
+  const { payBudget } = await load();
+  const r = payBudget({ ...input, transactions: [], excluded: ['Housing'],
+    recurring: [{ kind: 'bill', merchant: 'Rent', cadence: 'monthly', averageAmount: 800, nextEstimate: '2027-01-05', category_group: 'Housing' }] });
+  assert.deepEqual([r.bills.total_to_come, r.bills.budget_to_come, r.safe_to_spend], [800, 0, 1200]);
+});
+
+test('category budgets with no overall budget add up to the cent', async () => {
+  const { payBudget } = await load();
+  const budgets = ['A', 'B', 'C', 'D', 'E'].map((category_group) => ({ category_group, monthly_amount: 1083.33 }));
+  assert.equal(payBudget({ ...input, budgets, total: 5416.65 }).budget, 2500);
 });
 
 test('the server reads only from the start of the pay period, on the Sydney day, for that member', async () => {
@@ -126,6 +155,10 @@ test('the server reads only from the start of the pay period, on the Sydney day,
   const habit = { kind: 'bill', merchant: 'Woolworths', cadence: 'weekly', averageAmount: 150, nextEstimate: '2027-01-05', source: 'detected' };
   const shops = await loadPayBudget(7, { now, reads: { ...reads, recurring: async () => ({ recurring: [...input.recurring, habit] }) } });
   assert.equal(shops.safe_to_spend, 819.7, 'weekly groceries are not a bill');
+
+  const withBill = async (bill) => (await loadPayBudget(7, { now, reads: { ...reads, recurring: async () => ({ recurring: [...input.recurring, bill] }) } })).safe_to_spend;
+  assert.equal(await withBill({ ...habit, confirmed: true }), 669.7, 'unless the member confirmed it');
+  assert.equal(await withBill({ ...habit, merchant: 'TRANSFER TO SAVINGS' }), 819.7, 'a move to savings is not spending');
 
   const partial = await loadPayBudget(7, { now, reads: { ...reads, recurring: async () => ({ recurring: input.recurring, incomplete: true }) } });
   assert.equal(partial.safe_to_spend, null);

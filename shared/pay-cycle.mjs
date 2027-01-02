@@ -10,7 +10,7 @@
 // No cycle means the calendar month, as budgets worked before.
 
 import { isoDay, occurrencesBetween, parseDay, rollForward, stepDate } from "./recurring.mjs";
-import { budgetRows, countsAsSpend, groupOf, txnDay } from "./spending-overview.mjs";
+import { DEFAULT_EXCLUDED_GROUPS, budgetRows, countsAsSpend, groupOf, txnDay } from "./spending-overview.mjs";
 import { effectiveTransactions } from "./transaction-splits.mjs";
 
 export const PAYS_PER_YEAR = Object.freeze({ weekly: 52, fortnightly: 26, monthly: 12 });
@@ -74,20 +74,25 @@ export function spendBetween(transactions, from, to, excluded) {
 }
 
 /**
- * Bills still due after today and before the next payday, soonest first, and
- * what to put aside each pay to cover every bill over a year, yearly ones too.
- * A repayment on the member's own loan is a bill, but never counts as spending,
- * so it has `in_budget: false` and stays out of `budget_to_come`.
+ * Bills still to come before the next payday, soonest first, and what to put
+ * aside each pay to cover every bill over a year, yearly ones too.
+ *
+ * A bill due today, or earlier in this pay with no payment seen, is still to
+ * come. A typed-in bill has no payment to check, so it counts through its due
+ * day. A repayment on the member's own loan, or a bill in a category they don't
+ * count, never becomes spending: it has `in_budget: false` and stays out of
+ * `budget_to_come`.
  */
-export function payBills(recurring, window, today = new Date()) {
+export function payBills(recurring, window, excluded = DEFAULT_EXCLUDED_GROUPS, today = new Date()) {
   const bills = (recurring || []).filter((r) => r.kind !== "income" && BILLS_PER_YEAR[r.cadence]);
   const amount = (r) => Math.abs(toCents(r.averageAmount ?? r.amount));
-  const tomorrow = isoDay(addDays(today, 1));
   const to_come = bills.flatMap((r) => {
-    const from = rollForward(r.nextEstimate, r.cadence, addDays(today, 1), r.anchorDay);
-    return occurrencesBetween(from, r.cadence, tomorrow, window.end, 60, r.anchorDay)
+    const since = r.source === "manual" ? isoDay(today) : window.start;
+    const from = r.nextEstimate >= since ? r.nextEstimate : rollForward(r.nextEstimate, r.cadence, today, r.anchorDay);
+    const in_budget = !r.loan_repayment && !excluded.includes(r.category_group);
+    return occurrencesBetween(from, r.cadence, since, window.end, 60, r.anchorDay)
       .filter((date) => !r.startDate || date >= r.startDate)
-      .map((date) => ({ date, name: r.merchant || "Recurring payment", amount: amount(r) / 100, in_budget: !r.loan_repayment }));
+      .map((date) => ({ date, name: r.merchant || "Recurring payment", amount: amount(r) / 100, in_budget }));
   }).sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount || a.name.localeCompare(b.name));
   return {
     to_come,
@@ -110,14 +115,16 @@ export function payBudget({ cycle = null, transactions, budgets, total, recurrin
   const window = payPeriod(cycle, today);
   const spending = spendBetween(effectiveTransactions(transactions), window.start, isoDay(today), excluded);
   const spent = sum(spending, (row) => toCents(row.amount));
-  const bills = recurring && payBills(recurring, window, today);
+  const bills = recurring && payBills(recurring, window, excluded, today);
   const base = { ...window, spent: spent / 100, bills };
   if (!(Number(total) > 0)) {
     return { ...base, budget: null, left: null, safe_to_spend: null, short: null, safe_per_day: null, categories: [] };
   }
 
   const scaled = (budgets || []).map((b) => ({ ...b, monthly_amount: perPay(b.monthly_amount, window.period) }));
-  const budget = toCents(perPay(total, window.period));
+  // Without an overall budget, add up the amounts shown, so they agree to the cent.
+  const budget = scaled.some((b) => b.category_group) && scaled.every((b) => b.category_group)
+    ? sum(scaled, (b) => toCents(b.monthly_amount)) : toCents(perPay(total, window.period));
   const safe = bills && budget - spent - toCents(bills.budget_to_come);
   return {
     ...base,

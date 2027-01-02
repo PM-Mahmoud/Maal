@@ -6,6 +6,7 @@
 
 const { safeError } = require('../lib/safe-log');
 const { isHabit } = require('./advisor-figures');
+const { autoCategorize } = require('../lib/transaction-categories');
 const { normaliseSettings, toBudget, totalMonthlyBudget } = require('../lib/spending-settings');
 
 const defaultReads = {
@@ -35,7 +36,9 @@ async function loadPayBudget(userId, { now = new Date(), reads = defaultReads } 
     ...payBudget({
       cycle, transactions, budgets, total: totalMonthlyBudget(budgets), excluded, today,
       // Regular groceries, coffees and fares are everyday spending, not bills to hold money for.
-      recurring: bills.incomplete ? null : bills.recurring.filter((r) => !isHabit(r)),
+      // A bill the member confirmed stays one.
+      recurring: bills.incomplete ? null : bills.recurring.filter((r) => r.confirmed || !isHabit(r))
+        .map((r) => ({ ...r, category_group: r.category_group || autoCategorize(r.merchant, -1)?.group })),
     }),
   };
 }
