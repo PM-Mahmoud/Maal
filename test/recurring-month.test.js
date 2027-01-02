@@ -55,6 +55,27 @@ const assert = require('assert');
     assert.deepStrictEqual(r.monthNet(r.monthOccurrences([edited], 2026, 11), '2026-12-23').expenses, { soFar: 120, expected: 120 });
   });
 
+  t('a bill read from real payments is paid only once its payment arrives', () => {
+    const loan = { id: 'loan', merchant_key: 'loan', merchant: 'Home loan', averageAmount: 4187.21, cadence: 'monthly', kind: 'bill', lastDate: '2026-12-02', nextEstimate: '2027-01-02', anchorDay: 2 };
+    const january = (item) => r.monthOccurrences([item], 2027, 0);
+    const soFar = (item) => r.monthNet(january(item), '2027-01-03').expenses.soFar;
+    assert.strictEqual(january(loan)[0].unseen, true);
+    assert.strictEqual(r.hasHappened(january(loan)[0], '2027-01-03'), false);
+    assert.strictEqual(soFar(loan), 0);
+    assert.strictEqual(soFar({ ...loan, lastDate: '2027-01-02', nextEstimate: '2027-02-02' }), 4187.21);
+    assert.strictEqual(r.hasHappened(r.monthOccurrences([loan], 2026, 11)[0], '2027-01-03'), true, 'December was paid');
+    // Editing the amount doesn't make the payment arrive; a typed-in bill has none to check.
+    const row = { id: 1, name: 'Home loan', amount: 4200, frequency: 'monthly', kind: 'bill', next_date: '2027-01-02', status: 'active' };
+    const today = new Date(2027, 0, 3);
+    assert.strictEqual(soFar(r.mergeRecurring([loan], [{ ...row, source_key: 'loan' }], today)[0]), 0);
+    assert.strictEqual(soFar(r.mergeRecurring([], [row], today)[0]), 4200);
+    // A day the member chose is matched to the nearest payment, before or after it.
+    const edited = (lastDate, nextEstimate) => r.mergeRecurring([{ ...loan, lastDate, nextEstimate }], [{ ...row, source_key: 'loan', next_date: '2027-01-05' }], new Date(2027, 1, 6))[0];
+    const late = edited('2027-01-06', '2027-02-06');
+    assert.strictEqual(r.monthNet(r.monthOccurrences([late], 2027, 0), '2027-02-06').expenses.soFar, 4200, '5 January was paid on the 6th');
+    assert.strictEqual(r.monthNet(r.monthOccurrences([late], 2027, 1), '2027-02-06').expenses.soFar, 0, '5 February has not been paid');
+  });
+
   t('a bill due on the 31st goes back to the 31st after February', () => {
     const item = { id: 'x', averageAmount: 5, cadence: 'monthly', kind: 'bill', nextEstimate: '2027-02-28', anchorDay: 31 };
     assert.deepStrictEqual(r.monthOccurrences([item], 2027, 2).map((o) => o.date), ['2027-03-31']);

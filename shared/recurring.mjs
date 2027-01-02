@@ -145,7 +145,8 @@ export function projectItems(items, from, to) {
     const amount = round2(Math.abs(Number(it.averageAmount ?? it.amount) || 0));
     for (const date of occurrencesBetween(it.nextEstimate, it.cadence, from, to, 60, it.anchorDay)) {
       if (it.startDate && date < it.startDate) continue;
-      out.push({ date, id: it.id, merchant: it.merchant || "Recurring payment", amount, kind: it.kind || "bill", cadence: it.cadence, source: it.source || "detected" });
+      out.push({ date, id: it.id, merchant: it.merchant || "Recurring payment", amount, kind: it.kind || "bill", cadence: it.cadence, source: it.source || "detected",
+        ...(it.waitingFrom && date >= it.waitingFrom && { unseen: true }) });
     }
   }
   const rank = (k) => (k === "income" ? 1 : 0);
@@ -157,7 +158,9 @@ export function projectItems(items, from, to) {
  * before an item's next date: each schedule is stepped back from its next
  * date by its cadence to before the month starts, then projected forward. An
  * item with a startDate never shows before it.
- * Same row shape and order as projectItems().
+ * Same row shape and order as projectItems(). A row is `unseen` when the item is
+ * read from real payments and none has arrived for that date yet: its next date
+ * moves on only when a payment does. A typed-in item has no payments to check.
  */
 export function monthOccurrences(items, year, month) {
   const from = isoDay(new Date(year, month, 1));
@@ -173,14 +176,20 @@ export function monthOccurrences(items, year, month) {
       else if (it.cadence === "fortnightly") d = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 14);
       else d = addMonthsClamped(d, it.cadence === "yearly" ? -12 : -1, anchor);
     }
-    shifted.push({ ...it, nextEstimate: isoDay(d), anchorDay: anchor });
+    const waitingFrom = it.waitingFrom || (it.lastDate ? it.nextEstimate : null);
+    shifted.push({ ...it, nextEstimate: isoDay(d), anchorDay: anchor, waitingFrom });
   }
   return projectItems(shifted, from, to);
 }
 
+/** Whether a payment has gone through: its day has passed, and it isn't one we are still waiting to see. */
+export function hasHappened(occurrence, todayIso) {
+  return occurrence.date < todayIso && !occurrence.unseen;
+}
+
 /**
  * Net recurring for a month: expected income and expenses, and how much of
- * each fell before `todayIso` (taken as already happened; a payment due today
+ * each has gone through before `todayIso` (hasHappened; a payment due today
  * is still to come, as in the rest of the Recurring page).
  * Returns { income: { soFar, expected }, expenses: { soFar, expected }, net }.
  */
@@ -189,7 +198,7 @@ export function monthNet(occurrences, todayIso) {
   for (const o of occurrences || []) {
     const k = o.kind === "income" ? "income" : "expenses";
     r[k].expected = round2(r[k].expected + o.amount);
-    if (o.date < todayIso) r[k].soFar = round2(r[k].soFar + o.amount);
+    if (hasHappened(o, todayIso)) r[k].soFar = round2(r[k].soFar + o.amount);
   }
   return { ...r, net: round2(r.income.expected - r.expenses.expected) };
 }
@@ -343,6 +352,16 @@ export function keepSavedKeys(detected, savedKeys) {
 }
 
 /**
+ * The first day a payment made on `lastDate` no longer covers, for an item whose
+ * day the member chose: half a cycle on, so a payment a few days off still counts.
+ */
+function dayAfterPayment(lastDate, cadence) {
+  const d = parseDay(lastDate);
+  const half = { weekly: 3, fortnightly: 7, monthly: 15, yearly: 182 }[cadence];
+  return d && half ? isoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + half + 1)) : null;
+}
+
+/**
  * Merge auto-detected recurring rows with the user's manual items and
  * decisions. `rows` are recurring_items DB rows with status:
  *   active    — a manual item (shown; if source_key matches a detected
@@ -366,6 +385,7 @@ export function mergeRecurring(detected, rows, today = new Date()) {
     // An edit changes how the item reads, not which payments it is made of.
     const from = key ? byKey.get(key) : null;
     manual.push({ ...manualToRecurring(r, today),
+      ...(from?.lastDate && { waitingFrom: dayAfterPayment(from.lastDate, r.frequency) }),
       ...(from?.loan_repayment && { loan_repayment: true }),
       ...(from?.account_reference !== undefined && { account_reference: from.account_reference, description: from.description }) });
   }

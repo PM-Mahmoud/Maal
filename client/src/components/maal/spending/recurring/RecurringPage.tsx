@@ -4,7 +4,7 @@ import { PanelLayout, PanelSection } from "@/components/maal/app/SidePanel";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Ban, CalendarDays, Check, ChevronLeft, ChevronRight, Filter, Info, List, MoreVertical, Pencil, Plus, Sparkles, Trash2, TriangleAlert, XCircle, CreditCard, Scale } from "lucide-react";
 import {
-  FREQUENCY_LABELS, cancelKey, creditCardPayments, incomeToCome, isoDay, monthNet, monthOccurrences, parseDay, rollForward, uncountedScheduled,
+  FREQUENCY_LABELS, cancelKey, creditCardPayments, hasHappened, incomeToCome, isoDay, monthNet, monthOccurrences, parseDay, rollForward, uncountedScheduled,
   type Occurrence, type RecurringKind,
 } from "../../../../../../shared/recurring.mjs";
 import { aud, audCents } from "@/components/maal/home/format";
@@ -280,7 +280,7 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
   const isThisMonth = month.year === today.getFullYear() && month.month === today.getMonth();
   const label = new Date(month.year, month.month, 1).toLocaleDateString("en-AU", { month: "long", year: "numeric" });
   const shift = (n: number) => { const d = new Date(month.year, month.month + n, 1); setMonth({ year: d.getFullYear(), month: d.getMonth() }); };
-  const upcoming = occ.filter((o) => o.date >= todayIso);
+  const upcoming = occ.filter((o) => !hasHappened(o, todayIso));
 
   const atBank = useMemo(() => uncountedScheduled(scheduled, items, month.year, month.month, todayIso), [scheduled, items, month.year, month.month, todayIso]);
 
@@ -290,11 +290,14 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
       : `Your bank also has ${atBank.length === 1 ? `a payment of ${total}` : `${atBank.length} payments totalling ${total}`} scheduled ${isThisMonth ? "for this month" : `for ${label}`}, not counted here.`;
     if (!occ.length) return bank;
     const out = occ.filter((o) => o.kind !== "income");
-    const paidOut = out.filter((o) => o.date < todayIso);
-    const toCome = round2(out.filter((o) => o.date >= todayIso).reduce((a, o) => a + o.amount, 0));
+    const paidOut = out.filter((o) => hasHappened(o, todayIso));
+    const late = occ.filter((o) => o.date < todayIso && o.unseen);
+    const toCome = round2(out.filter((o) => !hasHappened(o, todayIso)).reduce((a, o) => a + o.amount, 0));
     const biggestPaid = [...paidOut].sort((a, b) => b.amount - a.amount)[0];
     const parts = [`You have ${occ.length} recurring payment${occ.length === 1 ? "" : "s"} ${isThisMonth ? "this month" : `in ${label}`}.`];
     if (isThisMonth) {
+      if (late.length === 1) parts.push(`${late[0].merchant} was due on ${dayMonth(late[0].date, { day: "numeric", month: "long" })} and hasn’t shown up yet.`);
+      else if (late.length) parts.push(`${late.length} payments are past their date and haven’t shown up yet.`);
       if (biggestPaid) parts.push(`${biggestPaid.merchant} is already paid, ${audCents(toCome)} of bills and subscriptions ${toCome > 0 ? "are" : "is"} still to come`);
       else parts.push(`${audCents(toCome)} of bills and subscriptions are still to come`);
       const income = incomeToCome(occ, todayIso, audCents, (day) => dayMonth(day, { day: "numeric", month: "long" }));
@@ -318,7 +321,7 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
             {upcoming.slice(0, 4).map((o, i) => (
               <li key={`${o.id}-${o.date}-${i}`}>
                 <KindBadge kind={o.kind} merchant={o.merchant} tone="plain" />
-                <span className="rc-mini-main"><span className="rc-mini-name">{o.merchant}</span><span className="rc-mini-sub">{FREQUENCY_LABELS[o.cadence]} · {dayMonth(o.date)}</span></span>
+                <span className="rc-mini-main"><span className="rc-mini-name">{o.merchant}</span><span className="rc-mini-sub">{FREQUENCY_LABELS[o.cadence]} · {dayMonth(o.date)}{o.date < todayIso && " · Not seen yet"}</span></span>
                 <span className="rc-mini-amt mh-amount" data-in={o.kind === "income"}>{money(o.kind, o.amount)}</span>
               </li>
             ))}
@@ -404,14 +407,14 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
                   <tbody>
                     {listRows.map((o, i) => {
                       const item = o.id ? byId.get(o.id) : undefined;
-                      const paid = o.date < todayIso;
+                      const paid = hasHappened(o, todayIso);
                       return (
                         <tr key={`${o.id}-${o.date}-${i}`}>
                           <th scope="row"><span className="rc-tname"><KindBadge kind={o.kind} merchant={o.merchant} tone="plain" size="sm" /><span>{o.merchant}</span>
                             {item?.source === "detected" && !item.confirmed && <span className="rc-chip" title="HelloMaal spotted this in your transactions">Detected</span>}</span></th>
                           <td>{FREQUENCY_LABELS[o.cadence]}</td>
                           <td>{dayMonth(o.date)}</td>
-                          <td><span className="sp-status" data-tone={paid ? "done" : undefined}>{paid ? (o.kind === "income" ? "Received" : "Paid") : "Upcoming"}</span></td>
+                          <td><span className="sp-status" data-tone={paid ? "done" : undefined}>{paid ? (o.kind === "income" ? "Received" : "Paid") : o.date < todayIso ? "Not seen yet" : "Upcoming"}</span></td>
                           <td className="sp-r"><span className="mh-amount rc-tamt" data-in={o.kind === "income"}>{money(o.kind, o.amount)}</span></td>
                           <td className="rc-tmenu">{item && <RowMenu item={item} handlers={handlers} />}</td>
                         </tr>
