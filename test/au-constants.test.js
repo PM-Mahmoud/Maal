@@ -526,7 +526,7 @@ test('reviewed rules carry the 27 Dec 2026 benchmark fixes (HEL-397)', () => {
   assert.match(rule('Frozen managed funds and hardship withdrawals'), /up to \$100,000 per investor in a calendar year[\s\S]*28 February 2027/);
   // Both were wrong in 3 of 3 advisor evals on main after PR 516.
   assert.match(rule('Driving from one job to another'), /CAN generally be claimed[\s\S]*neither workplace is the person's home[\s\S]*from home to the first job/);
-  assert.match(rule("JobSeeker: newly arrived resident's waiting period"), /on or after 1 January 2019 generally waits 4 YEARS \(208 weeks\)[\s\S]*2 years only for orphan relative and remaining relative visas[\s\S]*Exempt: Australian citizens, refugees/);
+  assert.match(rule("JobSeeker: newly arrived resident's waiting period"), /on or after 1 January 2019 generally waits 4 YEARS as a resident[\s\S]*2 years only for orphan relative and remaining relative visas[\s\S]*Exempt: Australian citizens, refugees/);
 
   const ends = { 'Super contributions tax: why less reaches the fund': '2027-06-30', 'An inheritance while on JobSeeker': '2027-06-30', 'Childhood vaccinations and family payments': '2027-06-30', 'Law and business degrees: student contribution in 2027': '2027-12-31', 'Frozen managed funds and hardship withdrawals': '2027-02-28' };
   for (const [t, end] of Object.entries(ends)) {
@@ -890,6 +890,13 @@ test('HEL-469: who can get JobSeeker names the income, assets and partner tests'
   const limit = (t) => (rule(t).match(/\$1,\d{3} a fortnight/) || [])[0];
   assert.ok(limit('Who can get JobSeeker'));
   assert.equal(limit('Who can get JobSeeker'), (rule('JobSeeker income test').match(/partner's income over (\$1,\d{3} a fortnight)/) || [])[1]);
+});
+
+test('HEL-472: the new resident wait for JobSeeker is given in years only', () => {
+  const rule = buildConstantsPrompt('2027-01-02').split('\n').find((l) => l.startsWith("- JobSeeker: newly arrived resident's waiting period: ")) || '';
+  // "4 YEARS (208 weeks)" came back from the advisor as "4 weeks".
+  assert.doesNotMatch(rule, /\bweeks?\b/i);
+  assert.match(rule, /only MONTHS ago generally CANNOT get JobSeeker yet, unless exempt/);
 });
 
 test('a rule past its figuresUntil date says its amounts are old', () => {
