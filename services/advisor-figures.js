@@ -135,4 +135,4 @@ async function loadFigures(userId, now = new Date()) {
   return { spending, investments, bills };
 }
 
-module.exports = { loadFigures, loadSpending, loadBills };
+module.exports = { loadFigures, loadSpending, loadBills, isHabit };

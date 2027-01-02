@@ -4,9 +4,11 @@
 // handler never sees these paths.
 //
 //   GET    /v1/spending-settings   → { settings }
-//   PATCH  /v1/spending-settings   { include_upcoming?, excluded_groups? } → { settings }
+//   PATCH  /v1/spending-settings   { include_upcoming?, excluded_groups?, pay_cycle? } → { settings }
 //   GET    /v1/budgets             → { budgets, total }
+//   GET    /v1/budgets/pay-cycle   → the budget for the current pay period
 //   PUT    /v1/budgets             { category_group|null, monthly_amount } → { budget }
+//                                  or { category_group|null, amount, period }, per pay
 //   DELETE /v1/budgets             → reset: deletes all of the user's budgets
 //   DELETE /v1/budgets/:id         → delete one budget (404 when not the user's)
 //
@@ -16,7 +18,7 @@ const { safeError } = require('../lib/safe-log');
 const express = require('express');
 const s = require('../lib/spending-settings');
 
-function createSpendingSettingsRouter({ db = require('../db/budgets'), categoriesDb = null } = {}) {
+function createSpendingSettingsRouter({ db = require('../db/budgets'), categoriesDb = null, loadPayBudget = null } = {}) {
   // Lazy so tests that inject `db` never load the pool.
   const catDb = () => categoriesDb || require('../db/spending-categories');
   const router = express.Router();
@@ -52,13 +54,28 @@ function createSpendingSettingsRouter({ db = require('../db/budgets'), categorie
     } catch (e) { fail(res, 'list budgets', e); }
   });
 
+  router.get('/v1/budgets/pay-cycle', requireAuth, async (req, res) => {
+    try {
+      const load = loadPayBudget || require('../services/pay-budget').loadPayBudget;
+      res.json(await load(req.session.userId));
+    } catch (e) { fail(res, 'pay cycle budget', e); }
+  });
+
   router.put('/v1/budgets', requireAuth, async (req, res) => {
     let customNames = [];
     try {
       // Custom categories (Session 2, HEL-89) can carry a budget too.
       customNames = await catDb().customCategoryNames(req.session.userId);
     } catch (e) { return fail(res, 'list custom categories', e); }
-    const v = s.validateBudgetInput(req.body, customNames);
+    let input = req.body;
+    if (input?.period !== undefined) {
+      if (!s.PAY_PERIODS.includes(input.period)) return res.status(400).json({ error: 'Choose weekly, fortnightly or monthly.' });
+      const { monthlyFromPay } = await import('../shared/pay-cycle.mjs');
+      const amount = s.parseBudgetAmount(input.amount);
+      if (amount === null) return res.status(400).json({ error: 'Enter an amount above $0.' });
+      input = { ...input, monthly_amount: monthlyFromPay(amount, input.period) };
+    }
+    const v = s.validateBudgetInput(input, customNames);
     if (v.error) return res.status(400).json({ error: v.error });
     try {
       const row = await db.upsertBudget(req.session.userId, v.budget);
