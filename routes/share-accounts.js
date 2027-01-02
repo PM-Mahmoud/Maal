@@ -120,7 +120,8 @@ function createRouter({
       const pending = req.session.shareAccounts;
       const expected = !!pending && Date.now() - Number(pending.at) < STATE_TTL_MS && stateMatches(pending.state, req.params.state);
       if (expected) delete req.session.shareAccounts;
-      if (req.query.status === 'ABANDONED') return res.redirect(result('cancelled'));
+      // SnapTrade's guide promises ABANDONED when a member leaves, but its page sends no status at all.
+      if (!req.query.status || req.query.status === 'ABANDONED') return res.redirect(result('cancelled'));
       if (req.query.status !== 'SUCCESS' || !await connectionStore.getConnectionMetadata(userId, PROVIDER)) return res.redirect(result('error'));
       if (expected) {
         await connectionStore.recordEvent(userId, PROVIDER, 'connected', { scopes: 'read' });

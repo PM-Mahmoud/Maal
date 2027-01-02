@@ -217,6 +217,16 @@ test('connecting registers a random id, saved before SnapTrade is asked, then le
   nobody.close();
 });
 
+test('leaving SnapTrade without finishing is not shown as a failure', async () => {
+  const h = await harness();
+  // Its page sends people back with no status; its guide says ABANDONED. Both mean they left.
+  for (const query of ['', '?status=ABANDONED']) {
+    assert.equal((await h.get(`/share-accounts/callback/x${query}`)).headers.get('location'), '/app/accounts/connect?shares=cancelled');
+  }
+  assert.equal(h.names().includes('enqueue'), false);
+  h.close();
+});
+
 test('a half-made SnapTrade user is deleted before a new one is made', async () => {
   const h = await harness({ leftover: 'old-id' });
   await h.get('/share-accounts/connect?broker=stake');
