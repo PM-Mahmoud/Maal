@@ -45,6 +45,9 @@ test('cost: per million, cached input at its own rate, and the long-prompt rate 
   near(lib.costUsd('anthropic/claude-sonnet-5', { input: 1_000_000, cached: 500_000, output: 100_000 }, prices), 1 + 0.1 + 1);
   near(lib.costUsd('anthropic/claude-haiku-5-5', { input: 100_000, cached: 0, output: 1000 }, prices), 0.01 + 0.0005);
   near(lib.costUsd('anthropic/claude-haiku-5-5', { input: 100_001, cached: 0, output: 1000 }, prices), 0.0500005 + 0.0025);
+  // The eval judge: the first baseline's 3,228,747 input and 58,828 output tokens.
+  near(lib.costUsd('anthropic/claude-opus-5-6', { input: 3_228_747, cached: 0, output: 58_828 }, prices), 12.914988 + 1.17656);
+  near(lib.costUsd('anthropic/claude-opus-5-6', { input: 1_000_000, cached: 1_000_000, output: 0 }, prices), 0.2);
   assert.equal(lib.costUsd('azure/gpt-6-sol', { input: 1, cached: 0, output: 1 }, prices), null);
   assert.equal(lib.costUsd('azure/constructor', { input: 1, cached: 0, output: 1 }, prices), null);
   const own = lib.pricesFromEnv({ AI_PRICES_USD: 'gpt-6-sol=1/10, other=2/20/0.5' });

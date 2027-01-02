@@ -202,8 +202,10 @@ async function main(argv = process.argv.slice(2)) {
     const row = await runCase(c, deps);
     rows.push(row);
     fs.appendFileSync(file, JSON.stringify(row) + '\n');
-    // Ids, times and marks only: answers stay in the results file.
-    console.log(`${rows.length}/${cases.length} ${row.id} ${row.run.error ? 'ERROR ' + row.run.error : row.run.seconds + 's'}${row.code.redFlags.length ? ' RED FLAG' : ''}${row.judge?.error ? ' judge: ' + row.judge.error : ''}`);
+    // Ids, times and marks. Answers stay in the results file, apart from the
+    // few words around a red flag: without them a red run can't be read from
+    // the log, and the results file is not always within reach.
+    console.log(`${rows.length}/${cases.length} ${row.id} ${row.run.error ? 'ERROR ' + row.run.error : row.run.seconds + 's'}${row.code.redFlags.length ? ' RED FLAG: ' + row.code.redFlags.join('; ') : ''}${row.judge?.error ? ' judge: ' + row.judge.error : ''}`);
   });
 
   const inOrder = cases.map((c) => rows.find((r) => r.id === c.id)).filter(Boolean);
@@ -217,7 +219,9 @@ async function main(argv = process.argv.slice(2)) {
     judgeTokens, judgeCostUsd: costOf(judgeUsage),
   };
   fs.writeFileSync(path.join(outDir, options.label + '.summary.json'), JSON.stringify({ meta, summary }, null, 2) + '\n');
-  fs.writeFileSync(path.join(outDir, options.label + '.report.md'), runReport(meta, summary, inOrder));
+  const report = runReport(meta, summary, inOrder);
+  fs.writeFileSync(path.join(outDir, options.label + '.report.md'), report);
+  console.log('\n' + report);
   console.log(`\nDone. ${summary.answered} of ${summary.cases} answered, ${summary.redFlagCases} with a red flag. Report: ${path.join(outDir, options.label + '.report.md')}`);
   return summary.unanswered || summary.redFlagCases ? 1 : 0;
 }
