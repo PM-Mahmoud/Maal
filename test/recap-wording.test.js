@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { buildWeeklyRecap } = require('../lib/weekly-recap');
 const { GROUPS } = require('../lib/transaction-categories');
-const { recapFacts, recapMessages, parseWording, applyWording, rough } = require('../lib/recap-wording');
+const { recapFacts, recapMessages, parseWording, explainDrop, applyWording, rough } = require('../lib/recap-wording');
 const { createRecapWriter, mode } = require('../services/weekly-recap-wording');
 const { CAP_REACHED } = require('../lib/ai-usage');
 
@@ -85,6 +85,27 @@ test('a section with a figure, a wrong direction, advice or a made-up reason is 
     ['cash_flow', { body: '{money_out} came in and {money_in} went out.' }],
   ]) assert.strictEqual(kept(key, change), false, JSON.stringify(change));
   assert.strictEqual(kept('spending', {}), true);
+});
+
+// Found in the first run against Claude (3 January 2027).
+test('the plain cash flow titles pass only in their own direction, and the prompt example passes', () => {
+  const behind = recapFacts({ now: NOW, transactions: [pay('2026-11-12', 900), spend('2026-11-09', 1150, 'Housing')] });
+  assert.strictEqual(kept('cash_flow', { title: 'More came in than went out' }), true);
+  assert.strictEqual(kept('cash_flow', { title: 'More went out than came in this week' }, behind), true);
+  assert.strictEqual(kept('cash_flow', { title: 'More came in than went out' }, behind), false);
+  const system = recapMessages(facts)[0].content;
+  const example = system.split('\n').find((l) => l.startsWith('{"net_worth"'));
+  assert.deepStrictEqual(Object.keys(parseWording(example, facts)), ['net_worth', 'spending', 'cash_flow']);
+});
+
+test('a dropped section says why, and cents show as two digits', () => {
+  const raw = JSON.stringify({ net_worth: { title: 'Your net worth rose', body: 'Your net worth is {net_worth_change}, an increase of {net_worth_percent}.' } });
+  assert.match(explainDrop(raw, 'net_worth', facts).problem, /movement word/);
+  assert.match(explainDrop(raw, 'spending', facts).problem, /no answer/);
+  assert.strictEqual(explainDrop(answer(), 'spending', facts).problem, null);
+  const first = recapFacts({ now: NOW, transactions: [spend('2026-11-10', 54.2, 'Food & Dining')] });
+  assert.strictEqual(first.sections.spending.values.spent, '$54.20');
+  assert.ok(first.sections.spending.lines.some((l) => l.includes('only category')));
 });
 
 test('only the failed section falls back, and rubbish answers give nothing', () => {

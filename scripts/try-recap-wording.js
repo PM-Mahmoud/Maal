@@ -9,7 +9,7 @@
 // Needs ANTHROPIC_API_KEY, except with --prompt. Costs well under a cent.
 
 const { buildWeeklyRecap } = require('../lib/weekly-recap');
-const { recapFacts, recapMessages, parseWording, applyWording, SECTIONS } = require('../lib/recap-wording');
+const { recapFacts, recapMessages, parseWording, explainDrop, applyWording, SECTIONS } = require('../lib/recap-wording');
 
 const now = new Date('2026-11-18T23:00:00Z'); // the week of 9 to 15 November
 const spend = (day, amount, category) => ({ post_date: day, amount: -amount, category_group: category, description: 'MADE UP SHOP' });
@@ -63,6 +63,9 @@ async function main() {
     for (const [key, field] of Object.entries(SECTIONS)) {
       if (!i.facts.sections[key]) continue;
       console.log(`${wording?.[key] ? 'AI   ' : 'RULES'} ${key}: ${recap[field].copy.title}\n      ${recap[field].copy.body.join(' ')}`);
+      if (wording?.[key]) continue;
+      const { problem, wrote } = explainDrop(out.get(i.id), key, i.facts);
+      console.log(`      Dropped: ${problem}\n      Claude wrote: ${JSON.stringify(wrote)}`);
     }
   }
 }
