@@ -45,6 +45,7 @@ const { redactMessages } = require('../lib/pii');
 const aiUsage = require('./ai-usage');
 const { estimateUsage, advisorCalls } = require('../lib/ai-usage');
 const { containsCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
+const { isOnlyTail } = require('../lib/advisor-whole-answer');
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5';
 const DEFAULT_CHEAP_MODEL = 'claude-haiku-5-5';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -859,13 +860,12 @@ const VERIFIER_SYSTEM = [
 // 2026 a member-facing one read "I don't have a new question from you, so I'll
 // leave the will answer as it stands". Plain checks, no model call:
 //  - it opens by talking about the review or the conversation;
-//  - it is much shorter than the draft it should repeat;
+//  - it is much shorter than the draft it should repeat (lib/advisor-whole-answer.js);
 //  - too few of its words come from the draft or the question. Numbers don't
 //    count, because they are what a correction changes. Short drafts skip this.
 const REWRITE_META = /\bI (?:do not|don['’]t|did not|didn['’]t) (?:have|see|get) (?:a |any )?(?:new )?(?:question|message)|\byou (?:have not|haven['’]t|did not|didn['’]t) ask(?:ed)? (?:me )?(?:anything|a) new\b|\bno new question\b|\banswer\b.{0,80}\b(?:stands|as (?:it stands|is)|(?:is|remains) unchanged)\b|\bno changes? (?:is|are) needed\b|\bfact[- ]checker\b|\b(?:here(?:['’]s| is)|this is|below is) (?:the |my |your |a )?(?:corrected|revised|rewritten|updated) (?:answer|version|draft)\b/i;
-const MIN_REWRITE_LENGTH = 0.4;
 const MIN_REWRITE_OVERLAP = 0.35;
-const MIN_DRAFT_CHARS = 300;
+const MIN_DRAFT_CHARS = 120; // of text the member sees
 const MIN_DRAFT_WORDS = 40;
 const COMMON_WORDS = new Set('about also and are because been before both but can could does doesn don each for from generally has have how into isn its just like may might more most much need not only other over same should some still such than that the their them then there these they this those through under until very was were want what when where which while will with would you your'.split(' '));
 // \p{L}: members also get answers in other languages, such as Arabic.
@@ -877,7 +877,7 @@ function isFaithfulRewrite(draft, rewrite, question) {
   if (!to) return false;
   const meta = to.slice(0, 400).match(REWRITE_META);
   if (meta && !from.toLowerCase().includes(meta[0].toLowerCase())) return false;
-  if (from.length >= MIN_DRAFT_CHARS && to.length < from.length * MIN_REWRITE_LENGTH) return false;
+  if (isOnlyTail(from, to, MIN_DRAFT_CHARS)) return false;
   const before = contentWords(from);
   if (before.size < MIN_DRAFT_WORDS) return true;
   const asked = contentWords(question);
