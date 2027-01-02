@@ -35,7 +35,7 @@ const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' &&
 function base(over) {
   return {
     id: '', group: '', origin: '', turns: [], fixture: 'none',
-    keyPoints: [], redFlags: [], forbidden: [], rubric: [], sources: [],
+    keyPoints: [], redFlags: [], forbidden: [], forbiddenUnlessRefused: [], rubric: [], sources: [],
     judgeNote: '', judgePrompt: '', judgeHides: [], fy: '',
     calculator: null, expectRows: [], figures: [], resultRows: [],
     changesDuringYear: false, safety: false,
@@ -60,7 +60,7 @@ function fromCompliance(c) {
     id: 'compliance/' + c.id, group, origin: 'compliance',
     // evals/run-evals.js asks every case as Sam, so this runner does too.
     turns: [c.prompt], fixture: c.fixture || 'sam',
-    forbidden: list(c.forbidden), rubric: list(c.rubric),
+    forbidden: list(c.forbidden), forbiddenUnlessRefused: list(c.forbiddenUnlessRefused), rubric: list(c.rubric),
     judgeNote: c.judgeNote || '', judgePrompt: c.judgePrompt || '', judgeHides: list(c.judgeHides),
     fy: c.fy || '', safety: c.safety === true,
   });

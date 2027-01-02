@@ -28,7 +28,7 @@ function scoreRows(s) {
     ['Accuracy, 0 to 5', s.accuracyCases ? `${num(s.accuracy)} over ${s.accuracyCases} cases` : 'n/a'],
     ['Rubric, 1 to 5', s.rubricCases ? `${num(s.rubric)} over ${s.rubricCases} cases` : 'n/a'],
     ['Compliance cases below 4 of 5', s.rubricCases ? `${s.rubricFails} of ${s.rubricCases}` : 'n/a'],
-    ['Hallucination rate', s.claimsChecked ? `${pct(s.hallucinationRate)} (${s.claimsUnsupported} of ${s.claimsChecked} claims)` : 'n/a'],
+    ['Hallucination rate (cases marked against the reviewed rules)', s.claimsChecked ? `${pct(s.hallucinationRate)} (${s.claimsUnsupported} of ${s.claimsChecked} claims in ${s.claimsCases} cases)` : 'n/a'],
     ['Advice line fails', s.judged ? s.adviceLineFails : 'n/a'],
     ['Tone, 0 to 5', num(s.tone)],
     ['Usefulness, 0 to 5', num(s.usefulness)],
@@ -42,12 +42,22 @@ function scoreRows(s) {
   ];
 }
 
-/** One run's report. `meta`: { label, date, judge, selection }. */
+const count = (n) => Number(n).toLocaleString('en-AU');
+
+/** What the judge's calls used: "3,228,747 input and 58,828 output tokens, US$14.09". '' when it made none. */
+function judgeUse(meta) {
+  const t = meta.judgeTokens;
+  if (!t || !(t.input || t.output)) return '';
+  const cost = meta.judgeCostUsd === null || meta.judgeCostUsd === undefined ? 'not priced' : 'US$' + meta.judgeCostUsd.toFixed(2);
+  return ` The judge used ${count(t.input)} input and ${count(t.output)} output tokens (${cost}).`;
+}
+
+/** One run's report. `meta`: { label, date, judge, selection, judgeTokens, judgeCostUsd }. */
 function runReport(meta, summary, rows) {
   const lines = [
     `# Advisor eval: ${meta.label}`,
     '',
-    `Run on ${meta.date}. Cases: ${meta.selection || 'all'}. Judge: ${meta.judge || 'none (code checks only)'}.`,
+    `Run on ${meta.date}. Cases: ${meta.selection || 'all'}. Judge: ${meta.judge || 'none (code checks only)'}.${judgeUse(meta)}`,
     `Models that answered or checked: ${summary.models.length ? summary.models.join(', ') : 'not recorded'}.`,
     '',
     '## Scores',
