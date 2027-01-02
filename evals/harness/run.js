@@ -123,8 +123,10 @@ async function pool(items, limit, worker) {
 }
 
 /**
- * Answers and marks one case. `deps`: { chatRich, gateway (null for no judge), reference mode, today, onJudgeUsage }.
- * Returns the row that is written to the results file.
+ * Answers and marks one case. `deps`: { chatRich, gateway (null for no judge), reference mode, today }.
+ * Returns the row that is written to the results file. `judgeUsage` is what
+ * the judge's calls for this case used, so a run that is carried on still adds
+ * up every call.
  */
 async function runCase(c, deps) {
   const resolved = await resolveExpected(c);
@@ -134,10 +136,11 @@ async function runCase(c, deps) {
     grounding: fyReference(resolved.fy || fyForDate(deps.today)),
     member: JSON.stringify([fixture.profile, fixture.maal, fixture.extra]),
   });
+  const judgeUsage = [];
   const judge = deps.gateway && code.answered
-    ? await judgeAnswer(deps.gateway, resolved, run.answer, { reference: referenceFor(resolved, deps.reference, deps.today), onUsage: deps.onJudgeUsage })
+    ? await judgeAnswer(deps.gateway, resolved, run.answer, { reference: referenceFor(resolved, deps.reference, deps.today), onUsage: (u) => judgeUsage.push(u) })
     : null;
-  return { id: resolved.id, group: resolved.group, run, code, judge };
+  return { id: resolved.id, group: resolved.group, run, code, judge, judgeUsage };
 }
 
 /**
@@ -194,8 +197,7 @@ async function main(argv = process.argv.slice(2)) {
   const rows = finishedRows(readRows(file), wanted, options.judge);
   const done = new Set(rows.map((r) => r.id));
   if (done.size) console.log(`\nCarrying on: ${done.size} of ${cases.length} cases are already done in ${file}`);
-  const judgeUsage = [];
-  const deps = { chatRich: advisor.chatRich, gateway: options.judge ? gateway : null, reference: options.reference, today, onJudgeUsage: (u) => judgeUsage.push(u) };
+  const deps = { chatRich: advisor.chatRich, gateway: options.judge ? gateway : null, reference: options.reference, today };
   await pool(cases.filter((c) => !done.has(c.id)), options.concurrency, async (c) => {
     const row = await runCase(c, deps);
     rows.push(row);
@@ -206,11 +208,12 @@ async function main(argv = process.argv.slice(2)) {
 
   const inOrder = cases.map((c) => rows.find((r) => r.id === c.id)).filter(Boolean);
   const summary = summarise(inOrder);
+  // Rows written before HEL-455 carry no judgeUsage and count as nothing.
+  const judgeUsage = inOrder.flatMap((r) => r.judgeUsage || []);
   const judgeTokens = judgeUsage.map((u) => readUsage(u.usage)).filter(Boolean).reduce((n, u) => ({ input: n.input + u.input, output: n.output + u.output }), { input: 0, output: 0 });
   const meta = {
     label: options.label, date: today.toISOString().slice(0, 10), selection: selectionText(options),
     writer, judge: judgeLabel, reference: options.judge ? options.reference : 'none',
-    // This session's judge calls only; a carried-on run does not count the earlier ones.
     judgeTokens, judgeCostUsd: costOf(judgeUsage),
   };
   fs.writeFileSync(path.join(outDir, options.label + '.summary.json'), JSON.stringify({ meta, summary }, null, 2) + '\n');

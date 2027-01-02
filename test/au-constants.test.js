@@ -879,6 +879,19 @@ test('HEL-466: the eight rules from the 1 January benchmark reach the advisor', 
   assert.match(rule('Making a will under 18 (NSW)'), /NOT valid[\s\S]*they are married[\s\S]*about to marry[\s\S]*COURT approves[\s\S]*no exception for the armed forces/);
 });
 
+test('HEL-469: who can get JobSeeker names the income, assets and partner tests', () => {
+  const rule = (topic) => buildConstantsPrompt('2027-01-02').split('\n').find((l) => l.startsWith('- ' + topic + ': ')) || '';
+  const who = rule('Who can get JobSeeker');
+  assert.match(who, /income test AND the assets test[\s\S]*partner's income/);
+  // An answer once gave the member's saved age, 34, as the minimum.
+  assert.match(who, /at least 22 \(NEVER give another minimum age, such as their own\)[\s\S]*under Age Pension age/);
+  assert.match(who, /up to 4 years for a new permanent resident/);
+  // The partner limit is also in the income test rule: both change together.
+  const limit = (t) => (rule(t).match(/\$1,\d{3} a fortnight/) || [])[0];
+  assert.ok(limit('Who can get JobSeeker'));
+  assert.equal(limit('Who can get JobSeeker'), (rule('JobSeeker income test').match(/partner's income over (\$1,\d{3} a fortnight)/) || [])[1]);
+});
+
 test('a rule past its figuresUntil date says its amounts are old', () => {
   const line = (date, topic) => buildConstantsPrompt(date).split('\n').find(l => l.startsWith('- ' + topic + ': '));
   const old = /REVIEWED FOR THE PERIOD TO/;

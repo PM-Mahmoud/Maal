@@ -55,6 +55,18 @@ node evals/harness/compare.js --candidate ~/hellomaal-evals/qwen3.jsonl --incumb
 
 Results go outside the repo. `run.js` and `compare.js` list their options at the top of each file.
 
+### On GitHub
+
+`.github/workflows/eval-harness.yml` runs the harness on `main` with the `ANTHROPIC_EVAL_API_KEY` secret, on Claude alone (no failover provider). `evals/harness/ci-plan.js` decides what each trigger runs:
+
+| Trigger | What runs | Judge |
+|---|---|---|
+| A push to `main` that touches the advisor, its rules, the gateway or the test set | The 40-case spread | Off: code checks only |
+| Every night, soon after 1 am Perth time | The whole set, but only if one of those files changed in the last day, or it is Monday morning | On |
+| **Run workflow** in the Actions tab | The whole set or the 40 cases, under the label you give | On |
+
+The run's page shows the report. The results file, the summary and, for a whole-set run, the sheet for marking 30 answers are in the run's `eval-harness-<label>` artifact for 90 days. To compare two runs, download both artifacts into one folder and run `compare.js` on them. A run goes red when a case gets no answer (after one more try) or raises a red flag. It never runs for a pull request, because the job holds a model key.
+
 ## How an answer is marked
 
 1. **Code, first.** Expected figures to the dollar, forbidden phrases and buy or sell directives, links the answer was not given, the right calculator with inputs that give the right result, time and cost. A judge's opinion never overrides these. One thing code can't tell: a figure of $0 that the answer gives in words ("nil", "fully exempt"), because the same words appear in answers that go on to name an amount. Code accepts a plain "$0"; the judge settles the rest, and an answer the judge did not mark counts as wrong.

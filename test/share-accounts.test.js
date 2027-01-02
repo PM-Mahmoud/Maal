@@ -67,6 +67,12 @@ test('everything SnapTrade can connect is offered: Australian brokers first, Com
   assert.deepEqual(shareAccounts.offeredBrokers(null).map((b) => b.id), ['commsec', 'stake', 'interactive-brokers'], 'when SnapTrade cannot be asked');
   process.env.SNAPTRADE_BROKERS = 'sandbox, nope, stake, stake';
   assert.deepEqual(shareAccounts.offeredBrokers(LIST).map((b) => b.id), ['sandbox', 'stake']);
+  // SnapTrade's guide calls its practice broker plain 'Sandbox'. It shows only when named, also beside `all`.
+  const practice = [...LIST.filter((b) => b.name !== 'SnapTrade Sandbox'), { name: 'Sandbox', slug: 'SANDBOX' }];
+  process.env.SNAPTRADE_BROKERS = 'stake,all,sandbox';
+  assert.equal(shareAccounts.offeredBrokers(practice).find((b) => b.id === 'sandbox')?.slug, 'SANDBOX');
+  process.env.SNAPTRADE_BROKERS = 'stake,all';
+  assert.ok(!shareAccounts.offeredBrokers(practice).some((b) => b.slug === 'SANDBOX'));
   process.env.SNAPTRADE_ENABLED = 'TRUE';
   assert.equal(shareAccounts.isEnabled(), false);
 });

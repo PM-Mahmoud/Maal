@@ -1,18 +1,17 @@
 # Maal deployment guide
 
-Render runs the Node.js web service against PostgreSQL. In production the web service also runs the bank imports, while a bank feed is switched on. `render.yaml` declares the build commands and process entry points. Use Node 24 as specified in `package.json` and `.nvmrc` (Render reads `.nvmrc`; DigitalOcean reads `engines`).
+DigitalOcean App Platform (Sydney) runs the Node.js web service against PostgreSQL. In production the web service also runs the bank imports, while a bank feed is switched on. The app is named `hellomaal`; `.do/app.yaml` shows its shape. Use Node 24 as specified in `package.json` and `.nvmrc` (DigitalOcean reads `engines`).
 
-## Render services
+## DigitalOcean app
 
-Configure the web service from this repository with `main` as its deploy branch.
+Every merge to `main` deploys by itself. Change settings in the dashboard only: uploading `.do/app.yaml` could wipe the saved variables.
 
-| Setting | Value |
+| Part | What it does |
 | --- | --- |
-| Build command | `npm install && npm run migrate && npm run build:client` |
-| Start command | `npm start` |
-| Health check | `/health` |
+| `migrate` job | Runs `npm run migrate` once, before each new version goes live |
+| `web` service | `npm start`, with `/health` as its health check |
 
-The build runs pending database migrations and builds the React client and its route manifest. Backup jobs have their own commands and environment settings in `render.yaml`. The separate import worker (`npm run worker`) is optional: use it if imports ever need their own machine. It can run beside the web service.
+The React client in `public/app/` is committed, so DigitalOcean doesn't build it. Cloudflare sends each hostname to the app through the Worker in `infra/cloudflare/digitalocean-worker.mjs`; see `docs/migration-digitalocean.md`. The separate import worker (`npm run worker`) is optional: use it if imports ever need their own machine. It can run beside the web service.
 
 ## Web service environment
 
@@ -30,10 +29,10 @@ The build runs pending database migrations and builds the React client and its r
 | `APP_SIGN_IN` | Optional. `on` lets the iPhone app log in (`lib/app-sign-in.js`). Any other value is off: `/login/iphone` answers 404 and app keys stop working |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
-| `VISITOR_IP_HEADER` | Optional. The header our Cloudflare Transform Rule sets to `ip.src`, e.g. `X-Maal-Client-IP`. Use it if DigitalOcean's own Cloudflare replaces `CF-Connecting-IP`. Set it only after the rule sets that header, or visitors could forge their address. Unset = `CF-Connecting-IP` |
+| `VISITOR_IP_HEADER` | Optional. The header our Cloudflare Worker sets to the visitor's address, `X-Maal-Client-IP`. Use it if DigitalOcean's own Cloudflare replaces `CF-Connecting-IP`. Set it only while the Worker sets that header, or visitors could forge their address. Unset = `CF-Connecting-IP` |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |
 | `DISPOSABLE_EMAIL_DOMAINS` | Optional. Comma-separated extra throwaway-inbox domains to refuse at sign-up, on top of the list in `lib/disposable-email.js` |
-| `PORT` | Assigned by Render |
+| `PORT` | Assigned by DigitalOcean |
 | `RESEND_API_KEY` | Sends transactional email through Resend |
 | `EMAIL_FROM` | Verified sender address for signup, password reset and other transactional email |
 | `FEEDBACK_EMAIL` | Team inbox for in-app feedback and support notifications. Set this to the team feedback alias. If unset, the app saves submissions to the database and skips the notification email |
@@ -54,7 +53,7 @@ The build runs pending database migrations and builds the React client and its r
 | `ANTHROPIC_PAUSE_MS` | Optional. How long the gateway skips Claude after Anthropic reports that the spend limit or credit balance is used up; default 600000 (10 minutes). Answers and fact-checks go to the Azure strong deployment meanwhile, and `/internal/health` shows `anthropicPaused: true` |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_REASONER_MODEL` | Claude, the main AI provider. Set both: without the model name Ask HelloMaal is written by Azure alone, with no fallback |
 | `ANTHROPIC_CHEAP_MODEL` | Optional. The Claude model for small background jobs (what the advisor remembers, figures from documents, budget, forecast and will wording, the constants check); default `claude-haiku-5-5`. Azure's cheap deployment is the fallback |
-| `ANTHROPIC_EVAL_API_KEY`, `ANTHROPIC_JUDGE_MODEL` | Optional, and not for the live app: only where the eval harness runs (`evals/harness`). The key the judge uses, so eval spend has its own limit; without it the judge uses `ANTHROPIC_API_KEY`. The judge model defaults to claude-opus-5-6 |
+| `ANTHROPIC_EVAL_API_KEY`, `ANTHROPIC_JUDGE_MODEL` | Optional, and not for the live app: only where the eval harness runs (`evals/harness`). The key the judge uses, so eval spend has its own limit; without it the judge uses `ANTHROPIC_API_KEY`. The judge model defaults to claude-opus-5-6. On GitHub the key is the `ANTHROPIC_EVAL_API_KEY` Actions secret, which `.github/workflows/eval-harness.yml` also uses to write the answers it marks |
 | `AI_DAILY_CAPS_USD` | Optional. Daily AI spend cap per feature in US dollars, e.g. `advisor=10, research=5`. Unset, or a feature left out, means no cap; `0` switches that feature's AI off. Features: `advisor`, `advisor_memory`, `research`, `radar`, `market_brief`, `document_figures`, `budget_wording`, `forecast_summary`, `will_wording`, `constants_check`, `evals` (the eval harness's judge, only where it is run), `other`. An alert opens at 80% and at 100% |
 | `AI_PRICES_USD` | Optional. Model prices in US dollars per million tokens as `model=input/output` or `model=input/output/cached input`, separated by commas. Needed for every Azure model that a capped feature uses, because only Claude prices are built in |
 | `TWELVE_DATA_API_KEY` | Optional. Twelve Data key for share prices and daily price history. On its own it changes nothing: `node scripts/check-twelvedata.js` on the host says what the plan covers |
@@ -70,10 +69,10 @@ The build runs pending database migrations and builds the React client and its r
 | `SENTRY_DSN` | Optional. Turns on error monitoring for the server, the worker and the browser app. Unset = off. See [docs/monitoring-sentry.md](docs/monitoring-sentry.md) |
 | `SENTRY_BROWSER_DSN` | Optional. A separate DSN for the browser app; defaults to `SENTRY_DSN` |
 | `SENTRY_ENVIRONMENT` | Optional. Environment name on error reports; defaults to `NODE_ENV` |
-| `SENTRY_RELEASE` | Optional. Release name on error reports; defaults to the host's commit hash (`COMMIT_HASH` on DigitalOcean, set in `.do/app.yaml`; `RENDER_GIT_COMMIT` on Render) |
+| `SENTRY_RELEASE` | Optional. Release name on error reports; defaults to the host's commit hash (`COMMIT_HASH` on DigitalOcean, set in `.do/app.yaml`) |
 | `ADVISOR_ANALYTICS_ENDPOINT` | Optional. Analytics API base; unset uses the SDK default. The three older vendor-named variables are still read as a fallback until Render is renamed |
 
-Set environment values in Render. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
+Set environment values in DigitalOcean, under App-Level Environment Variables, with Encrypt ticked on secrets. `MIGRATION_DATABASE_URL` and `DB_APP_ROLE` go on the `migrate` job only. Check for a stray space or quote mark: a value pasted in bulk can change. Keep credentials out of the repository. See the private Maal Operating Manual for account access and operating costs.
 
 ## Enable Cloudflare origin enforcement
 
@@ -87,18 +86,20 @@ Set environment values in Render. Keep credentials out of the repository. See th
    when the origin secret matches. Don't add an Origin Rule that overrides the
    Host header, and don't add the proxied domains in App Platform. All browser, webhook, callback and cron
    traffic should use the proxied public hostname.
-2. Set `ORIGIN_SECRET` to the same value on Render's web service after the
+2. Set `ORIGIN_SECRET` to the same value on the web service after the
    Cloudflare rule is active. Keep it unset while the rule is being prepared.
-3. Check the public site, sign-in, integrations and `GET /health`. The origin
-   accepts direct GET and HEAD health checks for Render. Other requests
+3. Check the public site, sign-in and integrations, and `GET /health` on the
+   `*.ondigitalocean.app` address (it answers 404 on the public hostnames). The origin
+   accepts direct GET and HEAD health checks for the host. Other requests
    require the verified header. Rate limits use Cloudflare's visitor address
    when the header is verified and the address is valid.
-4. To roll back, unset `ORIGIN_SECRET` on Render first. Then remove the
-   Cloudflare rule.
+4. If requests start answering 403, fix the Cloudflare rule so the two values
+   match again. Don't unset `ORIGIN_SECRET`: the app then ignores `X-Maal-Host`
+   and can no longer tell the app, the public site and admin apart.
 
 ## Deploy and verify
 
-For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. Render deploys automatically. Check the build logs for successful migrations and client build, then confirm `/health` returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit in Render or verify a release-specific change on the live site before reporting the build complete.
+For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. DigitalOcean deploys automatically. Check the `migrate` job's log, then confirm `/health` on the `*.ondigitalocean.app` address returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit on DigitalOcean's Activity page or verify a release-specific change on the live site before reporting the build complete.
 
 ### Moving the app to app.hellomaal.com
 
@@ -107,7 +108,7 @@ pages, the waitlist) and which belong to the app (everything else).
 `/internal/*`, `/billing/webhook` and `/bank-feeds/bankfeed-a/webhook` answer on every host, so cron-job.org and
 Stripe keep working during the move. `/health` answers 404 on the public
 hostnames (app, apex, www) once `APP_HOST` is set; the platform's own probe
-reaches the service on its internal or `*.onrender.com` / `*.ondigitalocean.app`
+reaches the service on its internal or `*.ondigitalocean.app`
 address, and uptime monitors use `/internal/health` with `HEALTH_CHECK_SECRET`.
 `/admin` moves to its own host with `ADMIN_HOST=admin.hellomaal.com` (and
 optionally `ADMIN_ALLOWED_IPS`); everywhere else it answers 404. With `APP_HOST`
@@ -185,10 +186,8 @@ The web service also logs one `[db-role]` warning at start-up in production whil
    - `MIGRATION_DATABASE_URL` = the **current** (owner) connection string
    - `DB_APP_ROLE` = `maal_app`
 
-   On Render, migrations run inside every service's build, so add both to the
-   web service, the import worker and both backup crons. On DigitalOcean they
-   go on the `migrate` pre-deploy job only (`.do/app.yaml`).
-4. Deploy once and check the build log shows `App role privileges applied.`
+   They go on the `migrate` pre-deploy job only (`.do/app.yaml`).
+4. Deploy once and check the `migrate` job's log shows `App role privileges applied.`
    That step grants the app role row access to every table, and to tables that
    later migrations create.
 5. Change `DATABASE_URL` on the web service, worker and crons to the **app
@@ -392,7 +391,7 @@ then writes the answer again, so those answers take longer (one search of up to
 
 ## Internal cron endpoints (`/internal/*`)
 
-External schedulers (not `render.yaml`) call `/internal/radar/run`,
+External schedulers call `/internal/radar/run`,
 `/internal/digest/run`, `/internal/constants/drift` (secret `RADAR_CRON_SECRET`)
 and `/internal/ingest-knowledge` (secret `INGEST_SECRET`).
 
@@ -415,7 +414,7 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 ## Health and admin off the public site
 
 - `GET /health` is public and only says `{"status":"healthy"}` (200) or
-  `{"status":"unhealthy"}` (503). Render's health check and uptime monitors use it.
+  `{"status":"unhealthy"}` (503). DigitalOcean's health check uses it. It answers 404 on the public hostnames, so uptime monitors use the next one.
 - `GET /internal/health` gives the database and integration flags. Send
   `Authorization: Bearer <HEALTH_CHECK_SECRET>`; without it the route answers 404.
   Unset `HEALTH_CHECK_SECRET` turns it off.
