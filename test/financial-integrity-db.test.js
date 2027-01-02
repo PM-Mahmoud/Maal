@@ -31,6 +31,7 @@ const manualNetWorthMigration = require('../migrations/1757400000000_manual_acco
 const accountPreferencesMigration = require('../migrations/1757500000042_account_preferences');
 const manualAccountsMigration = require('../migrations/1757400000114_transaction_manual_accounts');
 const transactionFactsMigration = require('../migrations/1768400000000_transaction_facts');
+const transactionLedgerMigration = require('../migrations/1768500000000_transaction_ledger');
 
 async function expectPgError(fn, expectedCode) {
   let error;
@@ -225,6 +226,7 @@ async function main() {
     await manualAccountsMigration.up(pool);
     await transactionDetailMigration.up(pool);
     await transactionFactsMigration.up(pool);
+    await transactionLedgerMigration.up(pool);
 
     const firstUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;
     const secondUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;

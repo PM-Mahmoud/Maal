@@ -110,12 +110,14 @@ async function getTransactionsInRange(userId, from, to, { pageSize = 1000, maxRo
 async function getFirstTransactionDay(userId) {
   const { spendingExclusionSql } = require('../lib/account-settings');
   const r = await pool.query(
-    `SELECT to_char(MIN(t.post_date), 'YYYY-MM-DD') AS day
+    `SELECT to_char(t.post_date, 'YYYY-MM-DD') AS day
        FROM transactions t
        LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
        LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1
-      WHERE t.user_id = $1
-        ${spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}`,
+      WHERE t.user_id = $1 AND t.post_date IS NOT NULL
+        ${spendingExclusionSql("COALESCE(pd.account_reference, ma.cash_account_reference, 'cash:' || ma.cash_account_id::text)")}
+      ORDER BY t.post_date
+      LIMIT 1`,
     [userId]
   );
   return r.rows[0]?.day || null;

@@ -36,7 +36,7 @@ declare module "*home-accounts.mjs" {
   export function filteredTotals(accounts: HomeAccount[], selectedIds?: string[] | null): HomeTotals;
   export function isPartialSelection(accounts: HomeAccount[], selectedIds: string[] | null): boolean;
   export function filteredSeries(
-    snapshots: Array<{ date: string; netWorth: number; assets: number; cash: number; investments: number; super: number; debts: number }>,
+    snapshots: Array<{ date: string; netWorth: number }>,
     accounts: HomeAccount[],
     selectedIds?: string[] | null,
     accountHistory?: SeriesPoint[],

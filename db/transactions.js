@@ -137,25 +137,26 @@ async function getRecurringCandidates(userId) {
   const { spendingExclusionSql } = require('../lib/account-settings');
   const { recurringCandidatesSql } = require('./recurring-candidates');
   const sql = recurringCandidatesSql(
-    `SELECT t.id, t.description, t.amount, t.status, t.post_date, ${ACCOUNT_REF_SQL} AS account_reference,
-            c.category_group, c.category, f.merchant_key, f.relationship AS relationship_type, f.loan_payment AS loan_repayment,
-            coalesce(m.hidden, FALSE) AS hidden, s.splits,
+    `SELECT f.transaction_id AS id, f.pending, f.day AS post_date, f.account_key AS account_reference,
+            f.merchant_key, f.relationship AS relationship_type, f.loan_payment AS loan_repayment,
+            coalesce(m.hidden, FALSE) AS hidden,
             f.relationship IS NOT NULL AND NOT f.loan_payment AS moved,
-            CASE WHEN m.hidden THEN NULL WHEN json_array_length(s.splits) > 1 THEN sign(t.amount) * s.shown ELSE t.amount END AS paid
-       FROM transactions t
-       ${ACCOUNT_JOINS_SQL}
-       LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = $1
-       LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
-       LEFT JOIN transaction_meta m ON m.transaction_id = t.id AND m.user_id = $1
-       LEFT JOIN (SELECT transaction_id, json_agg(part ORDER BY part.position) AS splits,
+            CASE WHEN m.hidden THEN NULL WHEN s.parts > 1 THEN sign(f.amount) * s.shown ELSE f.amount END AS paid
+       FROM transaction_facts f
+       LEFT JOIN transaction_meta m ON m.transaction_id = f.transaction_id AND m.user_id = $1
+       LEFT JOIN (SELECT transaction_id, count(*) AS parts,
                          sum(part.amount) FILTER (WHERE NOT part.hidden) AS shown
-                    FROM transaction_splits part WHERE user_id = $1 GROUP BY transaction_id) s ON s.transaction_id = t.id
-      WHERE t.user_id = $1 ${spendingExclusionSql(ACCOUNT_REF_SQL)}
-      ORDER BY t.post_date DESC NULLS LAST, t.id DESC
-      LIMIT 2000`
+                    FROM transaction_splits part WHERE user_id = $1 GROUP BY transaction_id) s ON s.transaction_id = f.transaction_id
+      WHERE f.user_id = $1 ${spendingExclusionSql('f.account_key')}
+      ORDER BY f.day DESC NULLS LAST, f.transaction_id DESC
+      LIMIT 2000`,
+    { columns: 't.description, t.amount, t.status, c.category_group, c.category, s.splits',
+      joins: `LEFT JOIN transaction_categories c ON c.transaction_id = source.id AND c.user_id = $1
+       LEFT JOIN (SELECT transaction_id, json_agg(part ORDER BY part.position) AS splits
+                    FROM transaction_splits part WHERE user_id = $1 GROUP BY transaction_id) s ON s.transaction_id = source.id` }
   ) + ' ORDER BY source.post_date DESC NULLS LAST, source.id DESC';
   const { rows } = await facts.withFacts(userId, () => pool.query(sql, [userId]));
-  return rows.map(({ moved, paid, ...row }) => row);
+  return rows.map(({ moved, paid, pending, ...row }) => row);
 }
 
 // Id, description and account of every payment out, to find the ones that belong to a

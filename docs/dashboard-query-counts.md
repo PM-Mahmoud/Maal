@@ -70,3 +70,23 @@ counted between the app and the database, so reads sent together count once.
 | `/v1/financial-health` | 113 → 112 ms | 43 → 32 |
 | `/v1/goals` | 18 → 16 ms | 11 → 4 |
 | `/v1/cashflow-forecast` | 34 → 25 ms | 4 → 5 |
+
+## Each screen asks for what it draws (HEL-470, 3 January 2027)
+
+The same measurement. Home, Spending, Budget, Categories and Goals used to read a
+member's transactions and add them up in the browser. The database adds them up
+now (`db/spending-totals.js`), from `transaction_facts` alone, which also holds
+each transaction's day, amount, account and pending mark. Only Transactions,
+Reports and a list of purchases read rows (`db/transaction-rows.js`), as one text
+per column. `/v1/home`, `/v1/transactions` and `/v1/reports/transactions` stay as
+they were for the iPhone app.
+
+| What the page needs | Time before → after | Size before → after |
+| --- | ---: | ---: |
+| Home's figures (`/v1/home` → `/v1/home/page`) | 70 → 42 ms | 978 → 14 KB |
+| Spending and Goals, three years (`/v1/transactions` → `/v1/spending/totals`) | 66 → 22 ms | 1,912 → 4 KB |
+| Transactions, three years (`/v1/reports/transactions` → `/v1/transactions/rows`) | 106 → 30 ms | 2,050 → 371 KB |
+| `/v1/transactions/recurring` | 37 → 23 ms | unchanged |
+
+Most of what is left of Home's 42 ms is the score and the two records it writes
+on each read.

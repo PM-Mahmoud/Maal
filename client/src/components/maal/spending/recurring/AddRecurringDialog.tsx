@@ -7,6 +7,8 @@ import {
   validateRecurringInput, type Frequency, type RecurringKind,
 } from "../../../../../../shared/recurring.mjs";
 import { DEFAULT_EXCLUDED_GROUPS, groupOf } from "../../../../../../shared/spending-overview.mjs";
+import { firstDayOfMonths } from "@/lib/transactions.functions";
+import { useTransactionRows } from "@/lib/spending-data";
 import { audCents, signedCents } from "@/components/maal/home/format";
 import { iconForGroup } from "../overview/categoryIcons";
 import { AssetLogo } from "@/components/maal/AssetLogo";
@@ -15,7 +17,7 @@ import {
   createRecurringItem, manualRowId, updateRecurringItem, type RecurringItem,
 } from "./api";
 import { KindIcon } from "./KindIcon";
-import type { RecurringTxn } from "./useRecurringData";
+import { MONTHS, type RecurringTxn } from "./useRecurringData";
 
 export type DialogMode = { mode: "add" } | { mode: "edit"; item: RecurringItem };
 
@@ -37,18 +39,17 @@ type Draft = {
  * Edit reuses the form. Editing a detected item saves a manual item that
  * replaces it (source_key = its merchant_key).
  */
-export function AddRecurringDialog({ state, items = [], transactions, transactionsError, today, onClose, onSaved }: {
+export function AddRecurringDialog({ state, items = [], today, onClose, onSaved }: {
   state: DialogMode;
   /** Current recurring items: a picked transaction matching a detected one replaces it instead of duplicating. */
   items?: RecurringItem[];
-  transactions: RecurringTxn[];
-  transactionsError?: boolean;
   today: Date;
   onClose: () => void;
   onSaved: (msg: string, item: RecurringItem) => void;
 }) {
   const editing = state.mode === "edit" ? state.item : null;
   const [step, setStep] = useState<"pick" | "form">(editing ? "form" : "pick");
+  const recent = useTransactionRows(editing ? null : { from: firstDayOfMonths(MONTHS), to: isoDay(today) });
   const [picked, setPicked] = useState<RecurringTxn | null>(null);
   const [draft, setDraft] = useState<Draft>(() => editing ? {
     name: editing.merchant,
@@ -106,7 +107,7 @@ export function AddRecurringDialog({ state, items = [], transactions, transactio
             </DialogPrimitive.Close>
           </header>
           {step === "pick" ? (
-            <PickStep transactions={transactions} error={transactionsError} onPick={pick} onManual={manual} />
+            <PickStep transactions={recent.rows} loading={recent.loading} error={recent.error} onPick={pick} onManual={manual} />
           ) : (
             <FormStep draft={draft} setDraft={setDraft} picked={picked} editing={editing} today={today}
               onSaved={onSaved} />
@@ -127,8 +128,9 @@ const dayHeading = (iso: string) => {
 };
 
 /** Step 1: search + recent transactions grouped by day. Money that isn't spending (transfers etc.) is greyed. */
-function PickStep({ transactions, error, onPick, onManual }: {
+function PickStep({ transactions, loading, error, onPick, onManual }: {
   transactions: RecurringTxn[];
+  loading: boolean;
   error?: boolean;
   onPick: (t: RecurringTxn) => void;
   onManual: () => void;
@@ -163,7 +165,7 @@ function PickStep({ transactions, error, onPick, onManual }: {
         <p className="rc-eyebrow-sm">Recent transactions</p>
       </div>
       <div className="rc-pick-list">
-        {error ? (
+        {loading ? <div className="mh-skel" style={{ height: 240 }} /> : error ? (
           <p className="ss-muted ss-pad">Your transactions couldn’t load right now. You can still add a recurring item manually.</p>
         ) : groups.length === 0 ? (
           <p className="ss-muted ss-pad">

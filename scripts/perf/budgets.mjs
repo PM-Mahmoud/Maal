@@ -6,9 +6,10 @@
 // `goal` is where the speed plan wants it (HEL-470). `limit` is what main does today,
 // with room for the 10 to 15% a run differs by.
 export const API = {
-  '/api/v1/home?from=2026-02-01': { limit: { medianMs: 110, trips: 6, bodyKB: 985 }, goal: { medianMs: 8, trips: 4, bodyKB: 15 } },
-  '/api/v1/transactions?from=2024-02-01': { limit: { medianMs: 105, trips: 6, bodyKB: 1925 }, goal: { medianMs: 15 } },
-  '/api/v1/transactions/recurring': { limit: { medianMs: 50, trips: 6 } },
+  '/api/v1/home/page?today=2027-01-02': { limit: { medianMs: 60, trips: 5, bodyKB: 15 }, goal: { medianMs: 8, trips: 4 } },
+  '/api/v1/spending/totals?from=2024-01-01': { limit: { medianMs: 27, trips: 4, bodyKB: 5 }, goal: { medianMs: 15 } },
+  '/api/v1/transactions/rows?from=2024-01-03&to=2027-01-02': { limit: { medianMs: 38, trips: 3, bodyKB: 390 }, goal: { medianMs: 15 } },
+  '/api/v1/transactions/recurring': { limit: { medianMs: 30, trips: 6 } },
   '/api/v1/financial-health': { limit: { medianMs: 130, trips: 32 } },
   '/api/v1/reports/transactions?from=2026-08-01&to=2027-01-02': { limit: { medianMs: 52, trips: 9 } },
   '/api/v1/notifications': { limit: { medianMs: 16, trips: 3 }, goal: { trips: 2 } },
@@ -17,9 +18,9 @@ export const API = {
 
 // First visit with nothing stored, on the laptop.
 export const PAGES = {
-  '/app': { limit: { lastApiMs: 1400, requests: 195, api: 18, apiBodyKB: 1000 }, goal: { lastApiMs: 500, requests: 15, api: 3, apiBodyKB: 15 } },
-  '/app/spending': { limit: { requests: 172, apiBodyKB: 890 }, goal: { apiBodyKB: 20 } },
-  '/app/spending/budget': { limit: { requests: 182, apiBodyKB: 1930 }, goal: { apiBodyKB: 20 } },
-  '/app/goals': { limit: { requests: 170, apiBodyKB: 1930 }, goal: { apiBodyKB: 20 } },
-  '/app/transactions': { limit: { requests: 185, apiBodyKB: 2070 } },
+  '/app': { limit: { lastApiMs: 1100, requests: 195, api: 18, apiBodyKB: 24 }, goal: { lastApiMs: 500, requests: 15, api: 3, apiBodyKB: 15 } },
+  '/app/spending': { limit: { requests: 175, apiBodyKB: 20 } },
+  '/app/spending/budget': { limit: { requests: 183, apiBodyKB: 20 } },
+  '/app/goals': { limit: { requests: 172, apiBodyKB: 20 } },
+  '/app/transactions': { limit: { requests: 185, apiBodyKB: 420 } },
 };

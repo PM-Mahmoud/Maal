@@ -49,5 +49,6 @@ declare module "*recurring.mjs" {
   export function applyCancellations(merged: Array<Record<string, any>>, cancellations: Array<Record<string, any>>, detected?: Array<Record<string, any>>): { active: Array<Record<string, any>>; cancelled: CancelledItem[] };
   export function suggestKind(txn: Record<string, any>): RecurringKind;
   export function suggestNextDate(txnDay: string | undefined, cadence: string, today?: Date): string;
+  export const CARD_DAYS: number;
   export function creditCardPayments(txns: Array<Record<string, any>>, today?: Date, days?: number): CardPayment[];
 }

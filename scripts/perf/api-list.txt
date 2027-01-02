@@ -9,6 +9,10 @@
 /api/v1/referrals
 /api/v1/estate/will
 /api/v1/widgets
+/api/v1/home/page?today=2027-01-02
+/api/v1/spending/totals?from=2024-01-01
+/api/v1/spending/totals?from=2026-01-01&daily=2026-10-01
+/api/v1/transactions/rows?from=2024-01-03&to=2027-01-02
 /api/v1/home?from=2026-02-01
 /api/v1/privacy/training-consent
 /api/v1/markets/indices

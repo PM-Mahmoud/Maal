@@ -487,13 +487,16 @@ export function suggestKind(txn) {
   return "bill";
 }
 
+/** How far back card repayments are looked for. */
+export const CARD_DAYS = 120;
+
 /**
  * Credit card repayments seen in transactions (category group "Credit Card
  * Payments"), one row per card/payee: { key, name, institution, lastAmount,
  * lastDate, count }. Only payments within `days` of `today`; newest first.
  * Shows what was actually paid — never a guessed statement balance.
  */
-export function creditCardPayments(txns, today = new Date(), days = 120) {
+export function creditCardPayments(txns, today = new Date(), days = CARD_DAYS) {
   const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate() - days);
   const map = new Map();
   for (const t of txns || []) {

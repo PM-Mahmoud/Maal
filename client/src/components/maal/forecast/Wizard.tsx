@@ -7,12 +7,11 @@ import { Example, ExampleFigure, ExampleLine, ExampleRows } from "@/components/m
 import { InstitutionLogo } from "@/components/maal/InstitutionLogo";
 import { usePrivacy, useView } from "@/components/maal/home/prefs";
 import { getSpendingSettings } from "@/components/maal/spending/settings/api";
-import { getReportTransactions } from "@/components/maal/spending/reports/api";
+import { getSpendingTotals } from "@/lib/spending-data";
 import { birthDateFor, quickErrors, quickExpenses } from "../../../../../shared/quick-forecast.mjs";
 import { averageFullMonths } from "../../../../../shared/goals.mjs";
-import { isoDay, txnDay } from "../../../../../shared/spending-overview.mjs";
+import { isoDay } from "../../../../../shared/spending-overview.mjs";
 import { cashFlowByPeriod } from "../../../../../shared/spending-reports.mjs";
-import { effectiveTransactions } from "../../../../../shared/transaction-splits.mjs";
 import { createScenario, getForecast, type ForecastSettings, type Lifestyle, type Setup } from "./api";
 import { DateField, NumberField, PostcodeField, SelectField } from "./ui";
 import { aud, ageOn } from "./format";
@@ -286,11 +285,11 @@ function useMonthlyExpenses(asOf: string) {
     const startD = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
     const from = startD.toISOString().slice(0, 10);
     let live = true;
-    Promise.all([getReportTransactions(from, asOf), getSpendingSettings().catch(() => null)])
-      .then(([{ transactions }, settings]) => {
-        const rows = cashFlowByPeriod(effectiveTransactions(transactions), from, asOf, "month", settings?.excluded_groups) as Month[];
-        const days = transactions.map(txnDay).filter((d): d is string => !!d).sort();
-        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), firstDay: days[0] ?? null, lastDay: days.at(-1) ?? null, loading: false });
+    Promise.all([getSpendingTotals({ months: 12 }), getSpendingSettings().catch(() => null)])
+      .then(([{ rows: totals, last }, settings]) => {
+        const rows = cashFlowByPeriod(totals, from, asOf, "month", settings?.excluded_groups) as Month[];
+        const firstDay = totals.reduce<string | null>((a, t) => (a && a <= t.post_date! ? a : t.post_date!), null);
+        if (live) setState({ months: rows.map((r) => ({ key: r.key, expenses: r.expenses })), firstDay, lastDay: last, loading: false });
       })
       .catch(() => { if (live) setState({ months: [], firstDay: null, lastDay: null, loading: false }); });
     return () => { live = false; };

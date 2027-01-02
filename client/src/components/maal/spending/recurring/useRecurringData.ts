@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { listTransactions } from "@/lib/transactions.functions";
+import { firstDayOfMonths } from "@/lib/transactions.functions";
+import { getTransactionRows } from "@/lib/spending-data";
+import { CARD_DAYS, isoDay } from "../../../../../../shared/recurring.mjs";
 import { listBankPayments, listRecurring, type BankPayments, type CancelledItem, type RecurringItem } from "./api";
 
 export type RecurringTxn = {
@@ -19,30 +21,45 @@ export type RecurringData = {
   items: RecurringItem[];
   /** Items the member marked cancelled (no longer counted). */
   cancelled: CancelledItem[];
-  transactions: RecurringTxn[];
+  /** The member has transactions in the last MONTHS months. */
+  any: boolean;
+  /** Recent credit card repayments. */
+  repayments: RecurringTxn[];
   bankPayments: BankPayments;
   loading: boolean;
   /** Sections that failed (shown as errors, never as $0). */
-  errors: { recurring?: boolean; transactions?: boolean; manual?: boolean; bankPayments?: boolean };
+  errors: { recurring?: boolean; transactions?: boolean; repayments?: boolean; manual?: boolean; bankPayments?: boolean };
 };
 
 const NO_BANK_PAYMENTS: BankPayments = { scheduled: [], direct_debits: [], shortfalls: [] };
 
-/** Recurring page data: merged recurring items + transactions (for the add picker and card repayments). */
+/** How far back a transaction can be picked from, this month included. */
+export const MONTHS = 12;
+
+/** Recurring page data: merged recurring items, what the bank has scheduled and card repayments. */
 export function useRecurringData() {
-  const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], transactions: [], bankPayments: NO_BANK_PAYMENTS, loading: true, errors: {} });
+  const [data, setData] = useState<RecurringData>({ items: [], cancelled: [], any: false, repayments: [], bankPayments: NO_BANK_PAYMENTS, loading: true, errors: {} });
 
   const load = useCallback(async () => {
-    const [rec, txn, bank] = await Promise.allSettled([listRecurring(), listTransactions({ months: 12 }), listBankPayments()]);
+    const now = new Date();
+    const to = isoDay(now);
+    const [rec, txn, cards, bank] = await Promise.allSettled([
+      listRecurring(),
+      getTransactionRows({ from: firstDayOfMonths(MONTHS), to, latest: 1 }),
+      getTransactionRows({ from: isoDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - CARD_DAYS)), to, category: "Credit Card Payments" }),
+      listBankPayments(),
+    ]);
     setData({
       items: rec.status === "fulfilled" ? rec.value.items : [],
       cancelled: rec.status === "fulfilled" ? rec.value.cancelled : [],
-      transactions: txn.status === "fulfilled" ? (txn.value as RecurringTxn[]) : [],
+      any: txn.status === "fulfilled" && txn.value.rows.length > 0,
+      repayments: cards.status === "fulfilled" ? cards.value.rows : [],
       bankPayments: bank.status === "fulfilled" ? bank.value : NO_BANK_PAYMENTS,
       loading: false,
       errors: {
         recurring: rec.status === "rejected",
         transactions: txn.status === "rejected",
+        repayments: cards.status === "rejected",
         bankPayments: bank.status === "rejected",
         manual: rec.status === "fulfilled" && rec.value.manualError,
       },

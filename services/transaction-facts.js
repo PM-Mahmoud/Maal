@@ -13,7 +13,7 @@ const { debtKind } = require('../shared/debt-kind.cjs');
 // The files that decide a fact. Editing one changes FACT_RULES, and every
 // member's facts are worked out again, so nobody has to remember to ask for it.
 const RULE_FILES = ['services/transaction-facts.js', 'services/transaction-relationships.js',
-  'services/transaction-rules.js', 'lib/transaction-categories.js', 'shared/debt-kind.cjs'];
+  'services/transaction-rules.js', 'db/transaction-facts.js', 'lib/transaction-categories.js', 'shared/debt-kind.cjs'];
 const FACT_RULES = RULE_FILES.reduce(
   (hash, file) => hash.update(fs.readFileSync(path.join(__dirname, '..', file))), crypto.createHash('sha256')
 ).digest('hex').slice(0, 16);

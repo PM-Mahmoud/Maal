@@ -225,6 +225,9 @@ test('the bills found among the candidates are the bills found among every payme
   assert.ok(found > 30, `only ${found} bills in the fixture`);
 });
 
+const touched = (plan) => (plan['Actual Rows'] + (plan['Rows Removed by Filter'] || 0) + (plan['Rows Removed by Join Filter'] || 0)) * plan['Actual Loops']
+  + (plan.Plans || []).reduce((sum, part) => sum + touched(part), 0);
+
 test('a large first import costs the next change no more than reading it once', async () => {
   const userId = await member();
   await facts.writeWithFacts(userId, (client) => add(client, userId, numbers(23), 4000, 900));
@@ -248,10 +251,28 @@ test('a large first import costs the next change no more than reading it once', 
     await query.call(client, 'ROLLBACK');
     client.release();
   }
-  const touched = (plan) => (plan['Actual Rows'] + (plan['Rows Removed by Filter'] || 0) + (plan['Rows Removed by Join Filter'] || 0)) * plan['Actual Loops']
-    + (plan.Plans || []).reduce((sum, part) => sum + touched(part), 0);
   assert.equal(plans.length, 2);
   for (const plan of plans) assert.ok(touched(plan) < 200000, `${touched(plan)} rows touched`);
+});
+
+test('a large first import is read at full speed straight away', async () => {
+  const { spendingTotals } = require('../db/spending-totals');
+  const userId = await member();
+  const tables = 'transactions, transaction_provider_details, transaction_facts';
+  // What the database knew before: nothing of this member.
+  await pool.query(`ANALYZE ${tables}`);
+  await facts.writeWithFacts(userId, (client) => add(client, userId, numbers(31), 4000, 900));
+  const plans = [];
+  const query = pool.query;
+  pool.query = async (text, values) => {
+    if (/^\s*(WITH|SELECT \()/.test(text)) plans.push((await query.call(pool, `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values)).rows[0]['QUERY PLAN'][0].Plan);
+    return query.call(pool, text, values);
+  };
+  try { await spendingTotals(userId, { from: '2020-01-01' }); } finally { pool.query = query; }
+  assert.equal(plans.length, 2);
+  for (const plan of plans) assert.ok(touched(plan) < 200000, `${touched(plan)} rows touched`);
+  const { rows: [state] } = await pool.query('SELECT transactions FROM transaction_fact_state WHERE user_id = $1', [userId]);
+  assert.equal(state.transactions, 4000);
 });
 
 test('the database counts again after every large import, and not otherwise', async () => {

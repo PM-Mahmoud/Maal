@@ -33,13 +33,13 @@ export function homeBudgetSummary({ transactions, budgets, total, excluded, recu
  * null. `failed` is only for that: no budget set is a null summary, so the card
  * offers to set one.
  */
-export function homeBudgetFrom({ budgets, settings, transactions, recurring } = {}) {
+export function homeBudgetFrom({ budgets, settings, transactions, recurring, today } = {}) {
   if (!budgets || !settings || !transactions) return { budget: null, failed: true };
   return {
     failed: false,
     budget: homeBudgetSummary({
       transactions, ...budgets, excluded: settings.excluded_groups,
-      includeUpcoming: settings.include_upcoming, recurring: recurring ?? [],
+      includeUpcoming: settings.include_upcoming, recurring: recurring ?? [], today,
     }),
   };
 }
