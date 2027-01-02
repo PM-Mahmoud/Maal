@@ -270,6 +270,37 @@ const ROWS = [
     assert.match(m.parseMappedStatement(cells, { hasHeader: true, columns: { ...columns, debit: 1 }, split: true }).error, /different column/);
   });
 
+  await test('import: a quote mark inside an unquoted description keeps every row (HEL-467)', () => {
+    const read = (csv) => m.parseMappedStatement(m.parseCsv(csv, { rejectUnclosedQuotes: true }), { hasHeader: false, columns: { date: 0, description: 1, amount: 2, debit: -1, credit: -1 }, split: false });
+    assert.deepStrictEqual(read('1/11/2026,6" SUB,-10.00\n2/11/2026,COLES,-20.00\n3/11/2026,6" SUB,-30.00').rows, [
+      { occurred_on: '2026-11-01', description: '6" SUB', amount: -10 },
+      { occurred_on: '2026-11-02', description: 'COLES', amount: -20 },
+      { occurred_on: '2026-11-03', description: '6" SUB', amount: -30 },
+    ]);
+    assert.strictEqual(read('1/11/2026,6" SUB,-10.00\n2/11/2026,COLES,-20.00').rows.length, 2);
+    // Marks at the start of two descriptions can't be told from a quoted cell, so the file is refused.
+    assert.throws(() => read('1/11/2026,"SUB,-10.00\n2/11/2026,"COLES,-20.00'), /unclosed/);
+  });
+
+  await test('import: quoted cells keep commas, line breaks and doubled quotes (HEL-467)', () => {
+    assert.deepStrictEqual(m.parseCsv('a, "Rent, unit 4" ,"6"" SUB"\r\n"Line\nbreak","",x\n', { rejectUnclosedQuotes: true }),
+      [['a', ' Rent, unit 4 ', '6" SUB'], ['Line\nbreak', '', 'x']]);
+  });
+
+  await test('mapped import: DR or CR decides the sign over the column it sits in (HEL-467)', () => {
+    const amount = (debit, credit) => {
+      const r = m.parseMappedStatement([['1/11/2026', 'Shop', debit, credit]], { hasHeader: false, columns: { date: 0, description: 1, amount: -1, debit: 2, credit: 3 }, split: true });
+      return r.error ? 'refused' : r.rows[0].amount;
+    };
+    assert.strictEqual(amount('10.00 CR', ''), 10);
+    assert.strictEqual(amount('', '10.00 DR'), -10);
+    assert.strictEqual(amount('10.00 DR', ''), -10);
+    assert.strictEqual(amount('', '10.00 CR'), 10);
+    assert.strictEqual(amount('-10.00', '0.00'), -10);
+    assert.strictEqual(amount('(10.00)', ''), -10);
+    assert.strictEqual(amount('10.00 CR', '5.00'), 'refused');
+  });
+
   await test('mapped import checks dates, signed amounts and quoted cells before preview', () => {
     const columns = m.statementColumns(undefined, false);
     const map = (csv) => m.parseMappedStatement(m.parseCsv(csv), { hasHeader: false, columns, split: false });
