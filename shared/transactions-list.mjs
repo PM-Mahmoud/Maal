@@ -462,26 +462,42 @@ export function exportFilename(filters, today = new Date()) {
 // CSV import parsing (moved from the old page; behaviour unchanged)
 // ---------------------------------------------------------------------------
 
-/** Minimal RFC-4180 parser: quoted fields, "" escapes, embedded commas/newlines, CRLF or LF, BOM. */
+/**
+ * Minimal RFC-4180 parser: quoted fields, "" escapes, embedded commas/newlines, CRLF or LF, BOM.
+ * A quote mark opens a quoted field only at the start of a cell. Anywhere else, as in
+ * `6" SUB`, it is an ordinary character, so it can't swallow the rows after it.
+ */
 export function parseCsv(text, { rejectUnclosedQuotes = false } = {}) {
   const rows = [];
   let row = [];
   let field = "";
   let inQuotes = false;
+  let blank = true; // only spaces so far in this cell
+  let multiline = false; // this cell's quotes ran over a line break
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
   for (; i < text.length; i++) {
     const c = text[i];
     if (inQuotes) {
       if (c === '"') {
         if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false;
-      } else field += c;
-    } else if (c === '"') inQuotes = true;
-    else if (c === ",") { row.push(field); field = ""; }
+      } else {
+        if (c === "\n" || c === "\r") multiline = true;
+        field += c;
+      }
+    } else if (c === '"' && blank) { inQuotes = true; blank = false; }
+    else if (c === ",") { row.push(field); field = ""; blank = true; multiline = false; }
     else if (c === "\n" || c === "\r") {
       if (c === "\r" && text[i + 1] === "\n") i++;
       row.push(field); field = "";
-      rows.push(row); row = [];
-    } else field += c;
+      rows.push(row); row = []; blank = true; multiline = false;
+    } else {
+      if (c !== " " && c !== "\t") {
+        // Text straight after a quoted line break: two stray marks paired up across rows.
+        if (multiline && rejectUnclosedQuotes) throw new Error("The CSV has an unclosed quoted field.");
+        blank = false;
+      }
+      field += c;
+    }
   }
   if (inQuotes && rejectUnclosedQuotes) throw new Error("The CSV has an unclosed quoted field.");
   if (field.length > 0 || row.length > 0) { row.push(field); rows.push(row); }
@@ -594,6 +610,17 @@ function statementAmount(raw) {
   return open || sign === "-" || direction?.toUpperCase() === "DR" ? -amount : amount;
 }
 
+/**
+ * Signed amount from a debit or credit column. DR or CR on the cell decides the
+ * sign (`10.00 CR` under Debit is a refund); otherwise the column does, because
+ * banks often print a debit with a minus.
+ */
+function columnAmount(cell, columnSign) {
+  if (cell === "") return 0;
+  const amount = statementAmount(cell);
+  return amount === null || /(?:DR|CR)$/i.test(cell) ? amount : columnSign * Math.abs(amount);
+}
+
 /** "Opening balance", "Closing balance", "Balance brought forward": a statement line, not a transaction. */
 const BALANCE_LINE = /^(?:(?:opening|closing) balance|balance (?:brought|carried) forward)\b/i;
 
@@ -618,12 +645,12 @@ export function parseMappedStatement(cells, { hasHeader, columns, split, today =
     if (split) {
       const debit = row[columns.debit]?.trim();
       const credit = row[columns.credit]?.trim();
-      const outgoing = debit === "" ? 0 : statementAmount(debit);
-      const incoming = credit === "" ? 0 : statementAmount(credit);
+      const outgoing = columnAmount(debit, -1);
+      const incoming = columnAmount(credit, 1);
       if (outgoing === null || incoming === null || Boolean(outgoing) === Boolean(incoming)) {
         return { error: `Row ${index + 1}: use either the debit or the credit column for the amount.` };
       }
-      amount = incoming ? Math.abs(incoming) : -Math.abs(outgoing);
+      amount = incoming || outgoing;
     } else {
       amount = statementAmount(row[columns.amount]);
       if (amount === null) return { error: `Row ${index + 1}: enter a valid amount in AUD.` };
