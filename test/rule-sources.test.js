@@ -326,11 +326,13 @@ test('a question about who can get JobSeeker shows its official page (HEL-469)',
   const page = 'https://www.servicesaustralia.gov.au/jobseeker-payment';
   const shows = (q) => ruleSources(q, D).slice(0, MAX_CHIPS).some((c) => c.url === page);
   for (const q of ["I've lost my job. Can I get JobSeeker?", 'Am I eligible for JobSeeker?', 'Who can get job seeker payment?', 'I was laid off. Do I qualify for JobSeeker?',
-    "I've just lost my job and my partner earns $1,600 a fortnight before tax. Can I get JobSeeker?", 'I lost my job. What can I get from Centrelink?']) {
+    "I've just lost my job and my partner earns $1,600 a fortnight before tax. Can I get JobSeeker?", 'I lost my job. What can I get from Centrelink?',
+    'Am I entitled to JobSeeker?', 'How do I apply for JobSeeker?', 'I got sacked, can I get Centrelink?']) {
     assert.ok(shows(q), q + ' -> ' + JSON.stringify(ruleSources(q, D)));
   }
   for (const q of ['How much is JobSeeker?', 'Does JobSeeker go up in March?', 'Am I eligible for the Age Pension?', 'I lost my job. How long will my savings last?',
-    "I'm on JobSeeker and sold my broken car. Do I report it?"]) {
+    "I'm on JobSeeker and sold my broken car. Do I report it?",
+    'Can I get my super early on JobSeeker?', "I'm on JobSeeker. Am I eligible for a No Interest Loan?"]) {
     assert.ok(!shows(q), q);
   }
 });
