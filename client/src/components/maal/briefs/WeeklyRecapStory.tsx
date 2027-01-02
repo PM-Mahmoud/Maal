@@ -151,7 +151,7 @@ function buildSlides(r: WeeklyRecap): StorySlide[] {
       key: "dive-deeper",
       background: "recap",
       content: (
-        <StoryCover title="Want to learn more?" subtitle="Ask a follow-up and keep exploring." footer={<BriefDisclaimer />}>
+        <StoryCover title="Want to learn more?" subtitle="Ask a follow-up and keep exploring." footer={<BriefDisclaimer note={r.aiWritten ? "Written with AI. Figures come from your accounts." : undefined} />}>
           <DiveDeeperButton question={`Walk me through my week from ${r.period.label}: what changed in my net worth and spending, and what should I keep an eye on?`} />
         </StoryCover>
       ),
