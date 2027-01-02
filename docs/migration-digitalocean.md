@@ -1,8 +1,14 @@
 # Migration runbook: Render (Singapore) → DigitalOcean App Platform (Sydney)
 
-**Status:** moved on 2 January 2027 · **Written:** 2026-09-29 · **Updated:** 2027-01-02 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
+**Status:** done; moved on 2 January 2027, Render removed on 3 January · **Written:** 2026-09-29 · **Updated:** 2027-01-03 · **Config:** [`.do/app.yaml`](../.do/app.yaml)
 
-## Where it stands (2 January 2027)
+## Where it stands (3 January 2027)
+
+- Render is gone: its four custom domains, its DNS targets and the service. There
+  is no way back to it. To undo a bad release, redeploy an earlier one in
+  DigitalOcean.
+- Before removal, every setting was compared on both hosts by salted fingerprint,
+  with no values shown, and they matched.
 
 - `app`, `www`, `admin` and the bare domain run on DigitalOcean through four
   routes to the Worker `hellomaal-digitalocean`. The practice address is gone.
@@ -15,7 +21,9 @@
   shared address, and Cloudflare then lets Render's zone answer before our Worker
   route. A proxied CNAME, like `www` has, fixed it. Check every hostname for the
   `x-do-app-origin` header, not just for the right page.
-- Not seen yet: a real Stripe event.
+- Not seen yet: a real Stripe event, and DigitalOcean applying a new migration by
+  itself. Watch the `migrate` job on the first release that has one.
+- Sections 1 to 4 below are the record of how it was done.
 
 ## 31 December 2026 plan (what we followed)
 
@@ -72,8 +80,7 @@ Done on 31 December at `do-test.hellomaal.com`. What it showed:
 
 **Limit:** Workers Free allows 100,000 requests a day, reset at midnight UTC.
 Past that every address answers error 1027, webhooks included. Move to Workers
-Paid (US$5 a month) before opening to the public. If 1027 ever appears, upgrade,
-or delete the routes while Render still runs.
+Paid (US$5 a month) before opening to the public. If 1027 ever appears, upgrade.
 
 ### 3. Switch (Mahmoud says yes first)
 
@@ -96,7 +103,7 @@ or delete the routes while Render still runs.
 5. Remove the practice Worker, its route, the `do-test` DNS record and its entry
    in the Transform Rule.
 
-**Way back:** delete the four routes. DNS still points at Render, so traffic
+**Way back (until Render was removed):** delete the four routes. DNS still points at Render, so traffic
 returns there at once. Nothing is lost, because both hosts use the same database
 and Vault storage. It works only while Render still runs. Once DNS points at
 DigitalOcean (section 4), put the old targets back first, then delete the routes.
@@ -111,7 +118,8 @@ DigitalOcean (section 4), put the old targets back first, then delete the routes
    US$0.81 a day (2 GB size, billed by the second). Check the Billing page.
 3. Remove the custom domains from the Render service first: while Render still
    claims a hostname, Cloudflare can send it there ahead of our own settings.
-   Start with the bare domain and check it before the next one.
+   Render adds the bare domain with `www` and removes them together, so do
+   `admin`, then `app`, then `www`, checking each before the next one.
 4. Straight after each one, point its DNS record at the `*.ondigitalocean.app`
    address, still proxied, so no record names a Render address that someone else
    could claim. The Worker still answers for them. Look for `x-do-app-origin`.
