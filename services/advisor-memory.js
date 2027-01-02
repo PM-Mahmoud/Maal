@@ -58,6 +58,7 @@ const MERGE_SYSTEM = [
   '- "A company I own" can mean a company they hold shares in. When they talk about its shares, a share split, dividends or its share price, record that they hold shares, never that they own or run a company. "I own a plumbing company" or "I run a cafe" does mean a business of their own.',
   '- NEVER record account numbers, card numbers, BSBs, or specific dollar balances — those live in the app, not here.',
   '- Write terse bullet points, third person ("Prefers…", "Planning to…"). No preamble, output only the markdown.',
+  '- Start your reply with "## ". The user can read this memory, so never explain your choices or mention these rules, the existing memory or the conversation. If there is nothing new, return the existing memory.',
   'Example:',
   'New conversation: "' + QUESTION_LABEL + 'If I rent out my home while I work interstate for 3 years, will I pay CGT when I sell?"',
   'Wrong: "## Personal context\n- Renting out their home while working interstate"',
@@ -67,8 +68,76 @@ const MERGE_SYSTEM = [
   'Right: "## Financial situation\n- Holds shares in a company that had a share split"',
 ].join('\n');
 
+// The member reads this memory in Settings, and it is sent with later questions.
+// The cheap model sometimes reasons in its reply ("The new conversation contains
+// only a general question… Per the rules, the only thing to record is…"), and that
+// text used to be stored as it came. Only notes are kept: bullets under the known
+// sections, and whatever the member wrote themselves, since they can edit the
+// memory without bullets or under headings of their own.
+const WORKING_NOTE = new RegExp([
+  "\\bexisting memory\\b",
+  "\\b(?:the|this) (?:new )?conversation (?:only )?(?:contains?|has|is|states?|includes?|does)\\b",
+  "\\bper the rules\\b(?! (?:of|for|in|on)\\b)",
+  "\\b(?:facts?|information|details?)\\b.{0,30}\\babout the user\\b",
+  "\\bthe user (?:only|just) asked\\b",
+  "\\bnothing (?:else |new )?(?:is|was|to be) (?:recorded|stored|saved|added)\\b",
+].join('|'), 'i');
+const NO_NOTE = /^\(?(?:(?:none(?: stated| recorded| yet)?|empty|n\/a|nothing (?:new|to (?:add|record|note)))\b[^a-z]*$|no (?:new|personal|durable) (?:facts?|information|details?|context)\b|no facts\b)/i;
+const BULLET = /^(?:\* +|[-•+–—](?![-–—*]) *|\d+[.)] +)/; // not '---' or '*emphasis*'
+// Letters of any alphabet count, so two Arabic headings are not the same heading.
+const headingKey = (line) => line.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/ and /g, ' ') || line;
+const isHeading = (line) => line.startsWith('#') || /^\*\*[^*]+\*\*:?$/.test(line);
+const withoutWorkingNotes = (text) => String(text || '').split(/\r\n|\r|\n/).filter((l) => !WORKING_NOTE.test(l)).join('\n').trim();
+const KNOWN_HEADINGS = new Map(MEMORY_SECTIONS.map((s) => [headingKey(s), '## ' + s]));
+
+function onlyNotes(reply, existing) {
+  const bare = (line) => line.replace(BULLET, '');
+  // What the member's memory already holds: every line, and each heading of their
+  // own with the lines under it.
+  const had = new Set();
+  const own = new Map();
+  let lines = null;
+  for (const raw of withoutWorkingNotes(existing).split('\n')) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (!isHeading(line)) { had.add(bare(line)); lines?.push(line); continue; }
+    const key = headingKey(line);
+    lines = KNOWN_HEADINGS.has(key) ? null : (own.get(key) || own.set(key, { line, lines: [] }).get(key)).lines;
+  }
+
+  const sections = new Map(); // heading → notes, in the order they first appear
+  let heading = ''; // '' before the first heading, null under one that is neither known nor theirs
+  let last = null; // the notes the previous line was kept in, for a bullet that wraps
+  for (const raw of String(reply || '').split(/\r\n|\r|\n/)) {
+    const line = raw.trim();
+    const wrapped = last && /^\s/.test(raw) && !BULLET.test(line);
+    const into = last;
+    last = null;
+    if (!line) continue;
+    const key = headingKey(line);
+    const title = KNOWN_HEADINGS.get(key) || own.get(key)?.line;
+    // "Personal context:" is a heading too.
+    if (isHeading(line) || (title && !BULLET.test(line))) { heading = title || null; continue; }
+    if (heading === null || WORKING_NOTE.test(line) || NO_NOTE.test(bare(line))) continue;
+    if (wrapped) { into.push(into.pop() + ' ' + line); last = into; continue; }
+    if (!had.has(bare(line)) && !(heading && BULLET.test(line))) continue;
+    if (!sections.has(heading)) sections.set(heading, []);
+    last = sections.get(heading);
+    if (last.includes(line)) last = null; else last.push(line);
+  }
+  if (!sections.size) return '';
+  // A section the member named stays even if the reply renamed or left it out:
+  // "Is a nurse" without its heading "My wife" would read as a fact about them.
+  for (const { line, lines: theirs } of own.values()) {
+    if (theirs.length && !sections.has(line)) sections.set(line, theirs);
+  }
+  return [...sections].map(([h, notes]) => [h, ...notes].filter(Boolean).join('\n')).join('\n\n');
+}
+
 // Merge existing memory + a new transcript into an updated memory doc. Returns
-// the new markdown (redacted), or null if the model is unavailable / errored.
+// the new markdown (redacted), or null if the model is unavailable or
+// errored. A reply with no notes gives the old memory back, so that the caller
+// saves it and the debounce still counts.
 async function mergeMemory(existing, transcript) {
   if (!gateway.hasRole('cheap')) return null;
   const convo = String(transcript || '').slice(0, 6000);
@@ -78,13 +147,17 @@ async function mergeMemory(existing, transcript) {
     raw = await gateway.completeAs('cheap', [
       { role: 'system', content: MERGE_SYSTEM },
       { role: 'user', content: '<existing_memory>\n' + String(existing || '(empty)').slice(0, 4000) + '\n</existing_memory>\n\n<new_conversation>\n' + convo + '\n</new_conversation>' },
-    ], { feature: 'advisor_memory', maxTokens: 500, temperature: 0.2 });
+    ], { feature: 'advisor_memory', maxTokens: 1000, temperature: 0.2 });
   } catch (e) {
     console.error('[advisor-memory] merge failed:', safeError(e));
     return null;
   }
-  const cleaned = redactSensitive(String(raw || '').trim());
-  return cleaned.slice(0, 6000);
+  const notes = onlyNotes(raw, existing);
+  if (!notes) {
+    console.warn('[advisor-memory] the merge reply held no notes; kept the old memory');
+    return withoutWorkingNotes(existing);
+  }
+  return redactSensitive(notes).slice(0, 6000);
 }
 
 // Words that open a hypothetical or general question rather than a statement.
