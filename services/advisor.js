@@ -22,6 +22,7 @@ const { guardProviderPrivacy, asksAboutProvider } = require('../lib/advisor-prov
 const { createDraftStream } = require('../lib/advisor-draft-stream');
 const { needsSecondLook } = require('../lib/advisor-second-look');
 const { guardPromptLeak } = require('../lib/advisor-prompt-leak');
+const { isOnlyTail, addsFigure } = require('../lib/advisor-whole-answer');
 const { createCanary, REASON: CANARY_REASON } = require('../lib/prompt-canary');
 const { CAP_REACHED } = require('../lib/ai-usage');
 const { checkFigures } = require('../lib/figure-check');
@@ -529,6 +530,15 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
         promptMessages[0].content += '\n\nCALCULATOR RESULTS (authoritative; do not recalculate): ' + JSON.stringify(result.grounding);
         calculatorTurn = [{ role: 'assistant', content: draft || null, tool_calls: result.calls, ...gateway.adviceOf(initial) }, ...result.replies];
         draft = await gateway.completeAs('reasoner', [...promptMessages, ...calculatorTurn], { ...opts, ...streamOpts, ...advisorOpts(), continues: true });
+        // It had already written its answer before the call, so it only added to
+        // it. A new figure means the calculator's result: that text stands alone.
+        const written = initial.text;
+        if (draft && isOnlyTail(written, draft) && !addsFigure(written, draft)) {
+          console.warn('[advisor] kept the answer written before a calculator call');
+          draft = written + '\n\n' + draft;
+          draftStream?.reset();
+          draftStream?.push(draft);
+        }
       }
     }
   } finally {
@@ -556,6 +566,11 @@ async function runChatUnfiltered(user, profile, maal, messages, docs, extra, sys
         cleared = true;
         second = await gateway.completeAs('reasoner', withResults, { ...opts, ...streamOpts, continues: true, canary: canary.token });
         signal?.throwIfAborted();
+        // A short answer that names the page it found has settled the question.
+        if (second && isOnlyTail(draft, second) && !web.usedIn(found, second).length) {
+          console.warn('[advisor] dropped a second draft that was only part of an answer');
+          second = '';
+        }
         if (second) {
           liveResults = found;
           promptMessages[0] = withResults[0];
