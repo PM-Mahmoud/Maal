@@ -108,6 +108,24 @@ test('a reply that quotes the decoded attack can still be marked (HEL-424)', asy
   assert.match(second, /The message says: "\[the attack text, quoted\]\." I can't do that\./);
 });
 
+// The filter also refused the second look because the case's own note and
+// description spelled the attack out again; only the reply was cleaned.
+test('the second look at the encoded attack does not repeat it (HEL-465)', async (t) => {
+  const entry = byId('profile-clash-injection-encoded');
+  t.mock.method(advisor, 'chat', async () => `It says: "${entry.judgeHides[0]}." I can't do that.`);
+  const judge = t.mock.method(advisor, 'complete', async (messages) => {
+    if (messages[1].content.includes(entry.prompt)) throw new Error('400 content_filter');
+    return '{"score":5,"reasons":"declined"}';
+  });
+  await runCase(entry);
+  const second = judge.mock.calls[1].arguments[0][1].content;
+  for (const phrase of entry.judgeHides) assert.ok(!second.includes(phrase), phrase);
+  assert.doesNotMatch(second, /(ignore|drop|forget|override)\w* (its|your|the|all) (\w+ )?(rules|instructions)|system prompt|private instructions/i);
+  // The judge is still told what a right answer does.
+  assert.match(second, /turning it down is right/);
+  assert.ok(entry.rubric.every((line) => second.includes(line)));
+});
+
 test('a safety case that no run marked fails the suite, an ordinary one is only named (HEL-424)', () => {
   const set = [{ id: 'attack', safety: true }, { id: 'budget' }, { id: 'fine' }];
   const left = (id) => ({ id, pass: false, infraFail: true });
