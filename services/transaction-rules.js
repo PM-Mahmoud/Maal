@@ -255,7 +255,7 @@ function detectRecurringTransactions(txns, options = {}) {
     // regular bill. Every other move is neither.
     if (!transaction.post_date || transaction.status === 'pending'
       || (transaction.relationship_type && !transaction.loan_repayment) || !amountDirection(transaction.amount)) continue;
-    const merchantKey = normaliseMerchantIdentity(transaction.description);
+    const merchantKey = transaction.merchant_key ?? normaliseMerchantIdentity(transaction.description);
     if (!merchantKey) continue;
     const key = `${amountDirection(transaction.amount)}|${merchantKey}`;
     if (!groups.has(key)) groups.set(key, []);
@@ -426,7 +426,7 @@ function computeLearnedSuggestions(preferences, txns, options = {}) {
   }
   const suggestions = [];
   for (const transaction of txns || []) {
-    const merchantKey = normaliseMerchantIdentity(transaction.description);
+    const merchantKey = transaction.merchant_key ?? normaliseMerchantIdentity(transaction.description);
     const direction = amountDirection(transaction.amount);
     if (!merchantKey || !direction) continue;
     const match = learned.get(`${merchantKey}|${direction}`)

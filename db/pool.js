@@ -1,12 +1,15 @@
 // Shared pg Pool singleton
 const { Client, Pool } = require('pg');
 const queryMetrics = require('./query-metrics');
+const { laneQueries } = require('./read-lane');
 const { databaseSsl } = require('./ssl');
 const { safeError } = require('../lib/safe-log');
 
 if (!global.__maalPool) {
-  global.__maalPool = new (queryMetrics.instrumentPool(Pool))({
+  global.__maalPool = new (laneQueries(queryMetrics.instrumentPool(Pool)))({
     Client: queryMetrics.instrumentClient(Client),
+    // Statements sent side by side on one connection don't wait for each other.
+    pipeline: true,
     connectionString: process.env.DATABASE_URL,
     ssl: databaseSsl(process.env.DATABASE_URL),
     // Single shared pool for the whole app (db/auth.js reuses this too).

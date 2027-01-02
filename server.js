@@ -500,6 +500,10 @@ const server = app.listen(port, (err) => {
   require('./services/zakat-reminder-scheduler').start();
   // Yearly will reviews: the same kind of sweep (production only).
   require('./services/estate-reminders').start();
+  // Transaction facts for members this release has not worked them out for yet.
+  require('./db/transaction-facts').backfillFacts()
+    .then((members) => console.log(`[transaction-facts] ready, filled in for ${members} member(s)`))
+    .catch((e) => console.error('[transaction-facts] backfill failed:', safeError(e)));
   // Daily net-worth snapshots: an in-process sweep every 3 hours (production
   // only), so balance history does not depend on an external cron.
   require('./services/snapshot-scheduler').start();

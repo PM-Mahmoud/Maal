@@ -6,6 +6,7 @@ const test = require('node:test');
 const pool = require('../db/pool');
 const quality = require('../services/data-quality');
 const api = require('../routes/api');
+const facts = require('../db/transaction-facts');
 const { updateOwnTransaction } = require('../db/transactions');
 
 const route = (path, method) => api.stack.find((l) => l.route?.path === path && l.route.methods[method]).route.stack[0].handle;
@@ -19,7 +20,15 @@ async function call(handler, req) {
 }
 const OWN_ONLY = /t\.basiq_id IS NULL\s+AND NOT EXISTS \(SELECT 1 FROM transaction_provider_details/;
 
+// What these writes do to the stored facts: test/transaction-facts-db.test.js.
+function factWrites(t) {
+  t.mock.method(facts, 'writeWithFacts', async (userId, write) => { assert.equal(userId, 91); return write(pool); });
+  t.mock.method(facts, 'lockFacts', async () => {});
+  return t.mock.method(facts, 'refreshFacts', async (client, userId) => { assert.equal(userId, 91); await client.query('REFRESH'); });
+}
+
 test('bulk delete is scoped to the member and to their own entries', async (t) => {
+  factWrites(t);
   const check = t.mock.method(quality, 'runDataQualityChecks', async () => {});
   const query = t.mock.method(pool, 'query', async () => ({ rowCount: 2, rows: [] }));
   const del = route('/v1/transactions/bulk-delete', 'post');
@@ -33,6 +42,7 @@ test('bulk delete is scoped to the member and to their own entries', async (t) =
 });
 
 test('bulk delete refuses bad ids, too many ids, bank rows and signed-out callers', async (t) => {
+  factWrites(t);
   t.mock.method(quality, 'runDataQualityChecks', async () => {});
   const query = t.mock.method(pool, 'query', async () => ({ rowCount: 0, rows: [] }));
   const del = route('/v1/transactions/bulk-delete', 'post');
@@ -47,6 +57,7 @@ test('bulk delete refuses bad ids, too many ids, bank rows and signed-out caller
 
 function editFixture(t, { row = { amount: '-20.00' }, split = false } = {}) {
   const queries = [];
+  factWrites(t);
   t.mock.method(pool, 'connect', async () => ({
     async query(sql, params) {
       queries.push({ sql, params });
@@ -67,7 +78,7 @@ test('an own entry’s amount and date change, scoped to the member', async (t) 
   const update = queries.find(({ sql }) => /^UPDATE transactions/.test(sql));
   assert.match(update.sql, /WHERE id = \$1 AND user_id = \$2/);
   assert.deepEqual(update.params, ['5', 91, -35.5, '2026-11-02']);
-  assert.equal(queries.at(-1).sql, 'COMMIT');
+  assert.deepEqual(queries.slice(-2).map(({ sql }) => sql), ['REFRESH', 'COMMIT'], 'the facts change with it');
 });
 
 test('a bank or missing row is not changed, and a split blocks only an amount change', async (t) => {

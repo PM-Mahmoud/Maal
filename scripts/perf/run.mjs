@@ -17,7 +17,7 @@ const PORT = new URL(ORIGIN).port || '3100';
 const local = (port) => `postgresql://127.0.0.1:${port}/${NAME}`;
 // Only what the kit needs: a hosted database address or a live key in this shell
 // must not reach the server or the migrations it starts.
-const shell = Object.fromEntries(['PATH', 'HOME', 'LANG', 'MAAL_CHROMIUM_PATH'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
+const shell = Object.fromEntries(['PATH', 'HOME', 'LANG', 'MAAL_CHROMIUM_PATH', 'LIST', 'N'].filter((k) => process.env[k]).map((k) => [k, process.env[k]]));
 const env = {
   ...shell, PERF_DIR: WORK, DATABASE_URL: local(6432), MIGRATION_DATABASE_URL: local(6432), PGPORT: process.env.PGPORT || '5432', PGUSER: USER, PGPASSWORD: PASSWORD, DATABASE_SSL: 'disable', SEED_SAMPLE_MEMBER: 'true',
   WAITLIST_GATE: 'off', PORT, NODE_ENV: 'development', TZ: 'UTC', SESSION_SECRET: 'perf-kit-local-only-not-a-real-secret',

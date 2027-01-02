@@ -100,6 +100,8 @@ function run(sql, params = []) {
     findings.push({ kind: 'no owner predicate', sql });
     return { rows: [{ ...VICTIM_ROW }], rowCount: 1 };
   }
+  // The caller's stored facts are up to date, so the reads that use them go on.
+  if (/\bAS ready\b/.test(sql)) return { rows: [{ ready: true }], rowCount: 1 };
   return { rows: [], rowCount: 0 };
 }
 

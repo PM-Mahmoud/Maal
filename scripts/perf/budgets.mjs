@@ -6,11 +6,11 @@
 // `goal` is where the speed plan wants it (HEL-470). `limit` is what main does today,
 // with room for the 10 to 15% a run differs by.
 export const API = {
-  '/api/v1/home?from=2026-02-01': { limit: { medianMs: 230, trips: 42, bodyKB: 985 }, goal: { medianMs: 8, trips: 4, bodyKB: 15 } },
-  '/api/v1/transactions?from=2024-02-01': { limit: { medianMs: 175, trips: 6, bodyKB: 1925 }, goal: { medianMs: 15 } },
-  '/api/v1/transactions/recurring': { limit: { medianMs: 130, trips: 7 } },
-  '/api/v1/financial-health': { limit: { medianMs: 150, trips: 43 } },
-  '/api/v1/reports/transactions?from=2026-08-01&to=2027-01-02': { limit: { medianMs: 65, trips: 8 } },
+  '/api/v1/home?from=2026-02-01': { limit: { medianMs: 110, trips: 6, bodyKB: 985 }, goal: { medianMs: 8, trips: 4, bodyKB: 15 } },
+  '/api/v1/transactions?from=2024-02-01': { limit: { medianMs: 105, trips: 6, bodyKB: 1925 }, goal: { medianMs: 15 } },
+  '/api/v1/transactions/recurring': { limit: { medianMs: 50, trips: 6 } },
+  '/api/v1/financial-health': { limit: { medianMs: 130, trips: 32 } },
+  '/api/v1/reports/transactions?from=2026-08-01&to=2027-01-02': { limit: { medianMs: 52, trips: 9 } },
   '/api/v1/notifications': { limit: { medianMs: 16, trips: 3 }, goal: { trips: 2 } },
   '/api/me': { limit: { medianMs: 16, trips: 3 }, goal: { trips: 2 } },
 };
