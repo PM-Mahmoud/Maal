@@ -21,6 +21,7 @@ import { listRecurring, type Recurring, type SpendTxn } from "../overview/useSpe
 import { AiBudgetBuilder } from "../breakdown/AiBudgetBuilder";
 import { CategoryDetailDrawer } from "../breakdown/CategoryDetailDrawer";
 import { CatIcon, Gauge, Toast, expenseCategories, monthLabel } from "../breakdown/parts";
+import { monthDays, useCountedRows } from "@/lib/spending-data";
 import { useBreakdownData } from "../breakdown/useBreakdownData";
 import { TransactionDetailMount } from "../transaction-detail/TransactionDetailMount";
 import { catVars } from "../categoryColour";
@@ -68,7 +69,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
   const extras = useBudgetExtras();
   const today = useToday();
   const curKey = monthKey(today.getFullYear(), today.getMonth());
-  const firstKey = firstDataKey(data.transactions) || curKey;
+  const firstKey = firstDataKey(data.totals) || curKey;
   const key = search.month && search.month <= curKey && search.month >= firstKey ? search.month : curKey;
   const [year, m1] = key.split("-").map(Number);
   const month = m1 - 1;
@@ -76,13 +77,13 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
   const overall = data.budgets.find((b) => !b.category_group) || null;
   const [toast, setToast] = useState<string | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
-  const locked = !data.loading && !data.errors.transactions && data.transactions.length === 0;
+  const locked = !data.loading && !data.errors.transactions && !data.any;
   const reloadBudgets = useCallback(async () => { await data.reloadBudgets(); }, [data]);
 
   const overlays = (
     <>
       {search.setup === 1 && (
-        <BudgetSetup transactions={data.transactions} excluded={excluded} today={today} current={overall ? Number(overall.monthly_amount) : 0}
+        <BudgetSetup transactions={data.totals} excluded={excluded} today={today} current={overall ? Number(overall.monthly_amount) : 0}
           step={search.step === 2 ? 2 : 1}
           onStep={(s) => setSearch({ step: s === 2 ? 2 : undefined })}
           onClose={() => setSearch({ setup: undefined, step: undefined })}
@@ -93,7 +94,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
           onManual={() => setSearch({ ai: undefined, setup: 1 })} onSaved={reloadBudgets} />
       )}
       {search.cat && (
-        <CategoryDetailDrawer name={search.cat} transactions={data.transactions} excluded={excluded} budgets={data.budgets}
+        <CategoryDetailDrawer name={search.cat} transactions={data.totals} excluded={excluded} budgets={data.budgets}
           custom={data.custom} today={today} onClose={() => setSearch({ cat: undefined })} onBudgetChanged={reloadBudgets}
           onCloseAutoFocus={(event) => {
             const el = trigger.current;
@@ -132,7 +133,7 @@ export function BudgetPage({ search, setSearch }: { search: BudgetSearch; setSea
           onOpenCategory={(name, el) => { trigger.current = el; setSearch({ cat: name }); }}
           onToast={setToast}>
           {overall && (
-            <OutlookCard transactions={data.transactions} excluded={excluded} today={today} cash={extras.cash}
+            <OutlookCard transactions={data.totals} excluded={excluded} today={today} cash={extras.cash}
               budget={Number(overall.monthly_amount)} />
           )}
         </BudgetCard>
@@ -188,13 +189,13 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
   const current = key === curKey;
   const overall = data.budgets.find((b) => !b.category_group);
   const budget = overall ? Number(overall.monthly_amount) : 0;
-  const breakdown = useMemo(() => categoryBreakdown(data.transactions, year, month, excluded), [data.transactions, year, month, excluded]);
+  const breakdown = useMemo(() => categoryBreakdown(data.totals, year, month, excluded), [data.totals, year, month, excluded]);
   const spent = breakdown.reduce((a, r) => a + r.amount, 0);
   const upcoming = current ? upcomingThisMonth(extras.recurring, today) : 0;
   const usage = budgetUsage({ spent, budget, upcoming, includeUpcoming: current && includeUpcoming });
   // The total only includes bills still to come when the member's setting says so.
   const withUpcoming = current && includeUpcoming && upcoming > 0;
-  const income = useMemo(() => averageMonthlyIncome(data.transactions, today, 3), [data.transactions, today]);
+  const income = useMemo(() => averageMonthlyIncome(data.totals, today, 3), [data.totals, today]);
   const target = savingsTarget(income, budget);
   const split = useMemo(() => goalSplit(extras.goals, target.savings, today), [extras.goals, target.savings, today]);
   const budgetPct = income > 0 ? Math.round((budget / income) * 100) : null;
@@ -221,15 +222,15 @@ function BudgetCard({ data, extras, today, year, month, curKey, firstKey, onMont
 
   // Summary: the member's own figures only.
   const pace = current ? budgetPace({ spent: usage?.used ?? spent, budget, today }) : null;
+  const payments = useCountedRows(monthDays(key));
   const biggest = useMemo(() => {
     let best: SpendTxn | null = null;
-    for (const t of data.transactions) {
-      const d = String(t.post_date || "").slice(0, 7);
-      if (d !== key || Number(t.amount) >= 0 || (excluded ?? ["Income", "Credit Card Payments", "Transfers"]).includes(String(t.category_group))) continue;
+    for (const t of payments.rows) {
+      if (Number(t.amount) >= 0 || (excluded ?? ["Income", "Credit Card Payments", "Transfers"]).includes(String(t.category_group))) continue;
       if (!best || Number(t.amount) < Number(best.amount)) best = t;
     }
     return best;
-  }, [data.transactions, key, excluded]);
+  }, [payments.rows, excluded]);
   const summary = (() => {
     if (!usage) return null;
     const used = Math.round(usage.pct);

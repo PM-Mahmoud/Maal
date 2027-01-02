@@ -1,7 +1,8 @@
 // Client for the Session 2 – Reports endpoints in routes/api.js:
-//   GET /api/v1/reports/transactions?from&to  (date-ranged, paged server-side)
+//   GET /api/v1/transactions/rows?from&to  (the transactions of a report)
 //   GET/POST/PATCH/DELETE /api/v1/report-views  (saved report views)
 import type { Interval, RangeConfig, ReportFilters, ReportTab, ViewBy } from "../../../../../../shared/spending-reports.mjs";
+import { getTransactionRows } from "@/lib/spending-data";
 import type { SpendTxn } from "../overview/useSpendingData";
 
 export type ChartType = "net" | "split" | "flow" | "bars" | "donut";
@@ -34,12 +35,10 @@ const send = (method: string, body?: unknown): RequestInit => ({
   body: body === undefined ? undefined : JSON.stringify(body),
 });
 
-/** `allAccounts` keeps accounts with "Include in spending" off, marked account_excluded. */
+/** `allAccounts` keeps accounts with "Include in spending" off, marked account_excluded. Newest first. */
 export async function getReportTransactions(from: string, to: string, signal?: AbortSignal, allAccounts = false): Promise<{ transactions: SpendTxn[]; truncated: boolean; firstDay: string | null }> {
-  const q = new URLSearchParams({ from, to, ...(allAccounts && { scope: "all" }) });
-  const r = await fetch(`/api/v1/reports/transactions?${q}`, { credentials: "include", signal });
-  const j = await json<{ transactions?: SpendTxn[]; truncated?: boolean; first_day?: string | null }>(r, "Couldn't load transactions for this report.");
-  return { transactions: Array.isArray(j.transactions) ? j.transactions : [], truncated: !!j.truncated, firstDay: j.first_day ?? null };
+  const { rows, truncated, firstDay } = await getTransactionRows({ from, to, allAccounts }, signal);
+  return { transactions: rows, truncated, firstDay };
 }
 
 export async function listViews(): Promise<SavedView[]> {

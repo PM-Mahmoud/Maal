@@ -8,6 +8,7 @@ import {
 } from "../../../../../../shared/spending-breakdown.mjs";
 import { aud, audCents, shortDate } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
+import { monthDays, useCountedRows } from "@/lib/spending-data";
 import { saveBudget, type Budget } from "../settings/api";
 import type { SpendTxn } from "../overview/useSpendingData";
 import { openTransactionDetail } from "../transaction-detail/TransactionDetailMount";
@@ -46,11 +47,12 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
   const statsHistory = useMemo(() => categoryHistory(transactions, name, today.getFullYear(), today.getMonth(), 7, excluded), [transactions, name, today, excluded]);
   const stats = historyStats(statsHistory, curKey, firstDataKey(transactions));
   const max = Math.max(1, ...history.map((h) => h.amount));
+  const month = useCountedRows({ ...monthDays(picked), category: name });
   const list = useMemo(() => {
-    const rows = transactions.filter((t) => groupOf(t) === name && countsAsSpend(t, excluded) && txnDay(t)?.slice(0, 7) === picked);
+    const rows = month.rows.filter((t) => groupOf(t) === name && countsAsSpend(t, excluded) && txnDay(t)?.slice(0, 7) === picked);
     return rows.sort((a, b) => sort === "largest" ? Number(a.amount) - Number(b.amount)
       : sort === "oldest" ? String(txnDay(a)).localeCompare(String(txnDay(b))) : String(txnDay(b)).localeCompare(String(txnDay(a))));
-  }, [transactions, name, excluded, picked, sort]);
+  }, [month.rows, name, excluded, picked, sort]);
 
   const budget = budgets.find((b) => b.category_group === name) || null;
   const thisMonth = statsHistory[statsHistory.length - 1]?.amount ?? 0;
@@ -177,7 +179,9 @@ export function CategoryDetailDrawer({ name, transactions, excluded, budgets, cu
             </div>
             <section className="ss-card">
               <p className="bd-dlist-label">Transactions · {monthLabel(py, pm - 1)}</p>
-              {list.length === 0 ? (
+              {month.loading ? <div className="mh-skel" style={{ height: 90 }} /> : month.error ? (
+                <p className="mh-empty m-0">These transactions couldn’t load right now.</p>
+              ) : list.length === 0 ? (
                 <p className="mh-empty m-0">No {name} spending in {monthLabel(py, pm - 1)}.</p>
               ) : list.map((t) => (
                 <button key={String(t.id)} type="button" className="bd-txn" onClick={() => t.id != null && openTransactionDetail(t.id)}>

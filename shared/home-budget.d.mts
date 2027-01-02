@@ -23,4 +23,5 @@ export function homeBudgetFrom(home: {
   settings?: { excluded_groups: string[]; include_upcoming: boolean } | null;
   transactions?: unknown[] | null;
   recurring?: unknown[] | null;
+  today?: Date;
 }): { budget: HomeBudgetSummary | null; failed: boolean };

@@ -8,6 +8,10 @@ import {
 import { aud, signedCents } from "@/components/maal/home/format";
 import { usePrivacy } from "@/components/maal/home/prefs";
 import { openAdvisorPopup } from "@/components/maal/ai/api";
+import { firstDayOfMonths } from "@/lib/transactions.functions";
+import { useCountedRows } from "@/lib/spending-data";
+import { isoDay } from "../../../../../shared/spending-overview.mjs";
+import { MONTHS } from "../spending/breakdown/useBreakdownData";
 import { getAccountHistory, getAccountTransactions, type AccountTxn } from "../accounts/api";
 import { canPlan, goalMilestones, leftToGo, monthsBetween, planBounds, planForMonth, progressSeries, projectedDate, toDate, type Point } from "../../../../../shared/goals.mjs";
 import { updateGoal, type Goal, type GoalsData } from "./api";
@@ -31,27 +35,30 @@ function useGoalHistory(goal: Goal | null, data: GoalsData) {
     return () => { live = false; };
   }, [key]);
 
+  const ref = goal?.source_type === "category" ? goal.source_ref : null;
+  const tagged = useCountedRows(ref ? { from: firstDayOfMonths(MONTHS), to: isoDay(data.today), category: ref } : null);
+
   return useMemo(() => {
-    if (!goal) return { activity: [] as Activity[], history: null as Point[] | null, supported: false };
+    if (!goal) return { activity: [] as Activity[], history: null as Point[] | null, supported: false, loading: false };
     if (goal.source_type === "category") {
-      const rows = data.transactions.filter((t) => t.category_group === goal.source_ref)
+      const rows = tagged.rows.filter((t) => t.category_group === goal.source_ref)
         .map((t) => ({ id: String(t.id), date: String(t.post_date || "").slice(0, 10), amount: -Number(t.amount) || 0, title: String(t.description || "Transaction") }))
         .filter((t) => t.date)
         .sort((a, b) => a.date.localeCompare(b.date));
       let run = 0;
       const history = rows.map((r) => { run += r.amount; return { date: r.date, value: Math.max(0, run) }; });
       const activity = [...rows].reverse().map((r) => ({ id: r.id, title: r.title, date: r.date, sub: `${goal.source_ref} category`, amount: r.amount }));
-      return { activity, history: history.length ? history : null, supported: true };
+      return { activity, history: history.length ? history : null, supported: true, loading: tagged.loading };
     }
     if (key) {
       const activity = (accountTxns ?? []).map((t) => ({
         id: String(t.id), title: String(t.merchant_name || t.description || "Transaction"),
         date: String(t.post_date || "").slice(0, 10), sub: "", amount: Number(t.amount) || 0,
       })).filter((t) => t.date).sort((a, b) => b.date.localeCompare(a.date));
-      return { activity, history: accountHistory && accountHistory.length ? accountHistory : null, supported: true };
+      return { activity, history: accountHistory && accountHistory.length ? accountHistory : null, supported: true, loading: accountTxns === null };
     }
-    return { activity: [] as Activity[], history: null, supported: false };
-  }, [goal, data.transactions, key, accountTxns, accountHistory]);
+    return { activity: [] as Activity[], history: null, supported: false, loading: false };
+  }, [goal, tagged.rows, tagged.loading, key, accountTxns, accountHistory]);
 }
 
 function Insight({ goal, today, onMonthly, onEdit, onReachedArchive, onNewTarget }: { goal: Goal; today: Date; onMonthly: () => void; onEdit: () => void; onReachedArchive: () => void; onNewTarget: () => void }) {
@@ -130,7 +137,8 @@ function ForecastLink({ goal }: { goal: Goal }) {
   );
 }
 
-function ActivityList({ items, limit }: { items: Activity[]; limit: number }) {
+function ActivityList({ items, limit, loading }: { items: Activity[]; limit: number; loading: boolean }) {
+  if (loading) return <div className="mh-skel" style={{ height: 120 }} />;
   if (!items.length) return <p className="gl-muted">No transactions yet.</p>;
   return (
     <ul className="gl-activity">
@@ -228,7 +236,7 @@ export function GoalDrawer({ goal, data, onClose, onAction }: {
                 {h.supported && (
                   <section className="gl-drawer-activity">
                     <div className="gl-section-head"><h3>Recent activity</h3><Link to="/app/transactions" className="hp-link">See all in Transactions<ChevronRight aria-hidden /></Link></div>
-                    <ActivityList items={h.activity} limit={3} />
+                    <ActivityList items={h.activity} loading={h.loading} limit={3} />
                   </section>
                 )}
               </div>
@@ -373,7 +381,7 @@ export function GoalFullPage({ goal, data, onAction }: { goal: Goal; data: Goals
         {h.supported && (
           <section className="mh-card gl-pad" aria-labelledby="gl-act-h">
             <div className="gl-section-head"><h2 id="gl-act-h" className="mh-title">Recent activity</h2><Link to="/app/transactions" className="hp-link">See all<ChevronRight aria-hidden /></Link></div>
-            <ActivityList items={h.activity} limit={5} />
+            <ActivityList items={h.activity} loading={h.loading} limit={5} />
           </section>
         )}
       </PanelLayout>

@@ -4,10 +4,10 @@
 // `group` splits the results: the pages a member waits on (dashboard) and the
 // calls the app makes while a bank import runs (bank-sync).
 
-// Home reads its figures in one call (HEL-171). The rest are calls it makes
-// beside that one.
+// Home reads its figures in one call (HEL-171, HEL-470). The rest are calls it
+// makes beside that one. `today` is the browser's day; any day does here.
 export const DASHBOARD = [
-  '/api/v1/home',
+  '/api/v1/home/page?today=2027-01-02',
   '/api/v1/profile',
   '/api/v1/usage',
   '/api/v1/notifications',

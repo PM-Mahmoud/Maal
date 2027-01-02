@@ -876,6 +876,40 @@ router.get('/v1/home-insights', require('../services/home-insights').homeInsight
 
 // Everything the Home page draws, in one request (HEL-171).
 router.get('/v1/home', require('../services/home').homeHandler);
+router.get('/v1/home/page', require('../services/home').homePageHandler);
+// Spending added up by category and month, from one date on, and by day from
+// `daily` on (db/spending-totals.js).
+router.get('/v1/spending/totals', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { from, daily } = req.query;
+  const { parsePostingDate } = require('../lib/data-quality');
+  if (!parsePostingDate(from) || (daily !== undefined && !parsePostingDate(daily))) return res.status(400).json({ error: 'Choose a valid start date.' });
+  try {
+    res.json(await require('../db/spending-totals').spendingTotals(req.session.userId, { from, daily }));
+  } catch (e) {
+    console.error('/api/v1/spending/totals error:', safeError(e));
+    res.status(500).json({ error: 'Could not load your spending.' });
+  }
+});
+// Transactions as the website lists them, newest first (db/transaction-rows.js):
+//   ?from&to  at most 3 years      ?category  only these, split parts included
+//   ?latest=N only the newest N    ?scope=all with accounts left out of Spending
+router.get('/v1/transactions/rows', async (req, res) => {
+  if (!req.session.userId) return res.status(401).json({ error: 'Not authenticated' });
+  const { category, latest, scope } = req.query;
+  const range = require('../lib/report-views').validateRange(req.query.from, req.query.to);
+  if (range.error) return res.status(400).json({ error: range.error });
+  if (category !== undefined && (typeof category !== 'string' || category.length > 200)) return res.status(400).json({ error: 'Choose a valid category.' });
+  if (latest !== undefined && !/^[1-9]\d{0,3}$/.test(latest)) return res.status(400).json({ error: 'Choose how many transactions to load.' });
+  try {
+    res.type('json').send(await require('../db/transaction-rows').transactionRows(req.session.userId, {
+      ...range, category: category ?? null, latest: latest ? Number(latest) : null, all: scope === 'all',
+    }));
+  } catch (e) {
+    console.error('/api/v1/transactions/rows error:', safeError(e));
+    res.status(500).json({ error: "Couldn't load transactions" });
+  }
+});
 
 // W1.2 shadow read model. Existing asset tables remain the compatibility
 // projection until parity has been proven in production; this endpoint exposes

@@ -74,7 +74,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
                   </>
                 )}
                 <SetupCard hasAccounts={data.loading ? true : data.hasAssetOrLiabilityRows}
-                  hasBudget={!!data.budget} goals={data.loading ? null : (data.goals?.length ?? 0)} />
+                  hasBudget={!!data.budget} goals={data.loading ? null : (data.goalCount)} />
               </>
             }>
               <NetWorthCard
@@ -87,7 +87,7 @@ export function HomeDashboard({ tab = "overview" }: { tab?: HomeTab }) {
                 onRefresh={() => void data.reload()}
               />
               <div className="hp-secs">
-                <SpendingCard transactions={data.transactions} excluded={data.excluded} loading={data.loading} error={data.errors.transactions} />
+                <SpendingCard spending={data.spending} loading={data.loading} error={data.errors.spending} />
                 {!simple && <InvestmentsCard total={totals.investments} snapshots={data.snapshots} rows={data.investmentRows} loading={data.loading} />}
               </div>
               {!simple && <MarketWatchCard />}

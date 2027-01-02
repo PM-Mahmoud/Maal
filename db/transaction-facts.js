@@ -21,8 +21,11 @@ const ACCOUNT_REF_SQL = "COALESCE(pd.account_reference, ma.cash_account_referenc
 const ACCOUNT_JOINS_SQL = `LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id AND pd.user_id = $1
        LEFT JOIN transaction_manual_accounts ma ON ma.transaction_id = t.id AND ma.user_id = $1`;
 
-// Everything about a transaction that its facts depend on.
-const INPUTS_SQL = `hashtextextended(ROW(t.description, t.amount, t.post_date, ${ACCOUNT_REF_SQL})::text, 0)`;
+// What is kept of the transaction itself beside its facts, so a page that adds
+// up spending reads one table.
+const LEDGER_SQL = { day: 't.post_date', amount: 't.amount', account_key: ACCOUNT_REF_SQL, pending: "t.status IS NOT DISTINCT FROM 'pending'" };
+// Everything about a transaction that its row here depends on.
+const INPUTS_SQL = `hashtextextended(ROW(t.description, ${Object.values(LEDGER_SQL).join(', ')})::text, 0)`;
 // The other side of the move, found by its id alone. With the owner in the same
 // condition, a member whose first import the database has no statistics for yet
 // gets all their transactions read once per transaction: 4 s at 5,000.
@@ -48,6 +51,21 @@ async function lockFacts(client, userId) {
 }
 
 /**
+ * How many transactions the member has, and whether that is so many more than
+ * the database has counted that it would plan their reads for a few rows.
+ */
+async function countMember(client, userId) {
+  const { rows: [{ total, grown }] } = await client.query(
+    `SELECT total, total - coalesce((SELECT transactions FROM transaction_fact_state WHERE user_id = $1), 0)
+                     > 200 + (SELECT greatest(reltuples, 0) / 10 FROM pg_class WHERE oid = 'transactions'::regclass) AS grown
+       FROM (SELECT count(*)::int AS total FROM transactions WHERE user_id = $1) mine`,
+    [userId]
+  );
+  if (grown) await client.query('SELECT hellomaal_count_transactions()');
+  return { total, grown };
+}
+
+/**
  * Brings the member's facts up to date inside the caller's database transaction,
  * which has called lockFacts().
  *
@@ -56,6 +74,7 @@ async function lockFacts(client, userId) {
  * on are matched again, which gives the same answer as matching everything.
  */
 async function refreshFacts(client, userId) {
+  const { total, grown } = await countMember(client, userId);
   const { rows: [{ all, debts, changed, since }] } = await client.query(
     `WITH now AS (SELECT ${DEBTS_SQL} AS debts),
           changed AS (
@@ -96,17 +115,21 @@ async function refreshFacts(client, userId) {
   if (facts.length) {
     const column = (name) => facts.map((fact) => fact[name]);
     await client.query(
-      `INSERT INTO transaction_facts (user_id, transaction_id, ${COLUMNS.join(', ')})
-       SELECT $1, * FROM UNNEST($2::bigint[], $3::text[], $4::real[], $5::bigint[], $6::boolean[], $7::text[], $8::text[], $9::text[], $10::bigint[])
-       ON CONFLICT (transaction_id) DO UPDATE SET ${COLUMNS.map((name) => `${name} = EXCLUDED.${name}`).join(', ')}`,
+      `INSERT INTO transaction_facts (user_id, transaction_id, ${[...COLUMNS, ...Object.keys(LEDGER_SQL)].join(', ')})
+       SELECT $1, fact.*, ${Object.values(LEDGER_SQL).join(', ')}
+         FROM UNNEST($2::bigint[], $3::text[], $4::real[], $5::bigint[], $6::boolean[], $7::text[], $8::text[], $9::text[], $10::bigint[]) AS fact(id)
+         JOIN transactions t ON t.id = fact.id AND t.user_id = $1
+         ${ACCOUNT_JOINS_SQL}
+       ON CONFLICT (transaction_id) DO UPDATE SET ${[...COLUMNS, ...Object.keys(LEDGER_SQL)].map((name) => `${name} = EXCLUDED.${name}`).join(', ')}`,
       [userId, column('transaction_id'), ...COLUMNS.map(column)]
     );
   }
-  if (all) {
+  if (grown && facts.length) await client.query('SELECT hellomaal_count_transactions()');
+  if (all || grown) {
     await client.query(
-      `INSERT INTO transaction_fact_state (user_id, rules, debts) VALUES ($1, $2, $3)
-       ON CONFLICT (user_id) DO UPDATE SET rules = EXCLUDED.rules, debts = EXCLUDED.debts`,
-      [userId, FACT_RULES, debts]
+      `INSERT INTO transaction_fact_state (user_id, rules, debts, transactions) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET rules = EXCLUDED.rules, debts = EXCLUDED.debts, transactions = EXCLUDED.transactions`,
+      [userId, FACT_RULES, debts, total]
     );
   }
   return facts.length;
@@ -131,13 +154,12 @@ async function writeWithFacts(userId, write) {
 /** refreshFacts() in a database transaction of its own. */
 const refreshFactsNow = (userId) => writeWithFacts(userId, async () => {});
 
+// Facts go with their transaction, so as many of each means none is missing.
 // True when the facts had to be worked out first, so a read that ran beside the
 // check has to run again.
 const ensureFacts = sharedRead('transactionFacts', async (userId) => {
   const { rows: [{ ready }] } = await pool.query(
-    `SELECT NOT EXISTS (SELECT 1 FROM transactions t
-                         LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
-                        WHERE t.user_id = $1 AND f.transaction_id IS NULL)
+    `SELECT (SELECT count(*) FROM transactions t WHERE t.user_id = $1) = (SELECT count(*) FROM transaction_facts f WHERE f.user_id = $1)
         AND (EXISTS (SELECT 1 FROM transaction_fact_state s
                       WHERE s.user_id = $1 AND s.rules = $2 AND s.debts = ${DEBTS_SQL})
              OR NOT EXISTS (SELECT 1 FROM transactions WHERE user_id = $1)) AS ready`,

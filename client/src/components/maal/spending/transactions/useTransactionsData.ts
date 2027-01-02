@@ -5,7 +5,7 @@ import { accountNames } from "../../../../../../shared/transactions-list.mjs";
 import { getReportTransactions } from "../reports/api";
 
 /**
- * A row from GET /api/v1/reports/transactions (only the user's own rows; the
+ * A row from GET /api/v1/transactions/rows (only the user's own rows; the
  * server filters by user_id). Same row fields as GET /api/v1/transactions.
  */
 export type Txn = {

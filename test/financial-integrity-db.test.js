@@ -26,10 +26,12 @@ const wealthImportsMigration = require('../migrations/1755700000000_wealth_impor
 const collaborationMigration = require('../migrations/1756000000000_collaboration_extensibility');
 const householdOwnershipMigration = require('../migrations/1757430000074_household_ownership');
 const ruleConditionsMigration = require('../migrations/1756800000000_transaction_rule_conditions');
+const transactionDetailMigration = require('../migrations/1757000000000_transaction_detail');
 const manualNetWorthMigration = require('../migrations/1757400000000_manual_account_net_worth');
 const accountPreferencesMigration = require('../migrations/1757500000042_account_preferences');
 const manualAccountsMigration = require('../migrations/1757400000114_transaction_manual_accounts');
 const transactionFactsMigration = require('../migrations/1768400000000_transaction_facts');
+const transactionLedgerMigration = require('../migrations/1768500000000_transaction_ledger');
 
 async function expectPgError(fn, expectedCode) {
   let error;
@@ -85,8 +87,9 @@ async function checkBankfeedTransactionImport(pool) {
   } finally {
     pool.connect = connect;
   }
-  // Five of them keep what is stored about each one in step (db/transaction-facts.js).
-  assert(statements.length <= 15, `2,501 rows took ${statements.length} statements`);
+  // Eight of them keep what is stored about each one in step (db/transaction-facts.js):
+  // three of those only run when a member grows by more than 200 (the database counts afresh).
+  assert(statements.length <= 18, `2,501 rows took ${statements.length} statements`);
   const firstImport = await savedRows(member);
   assert.deepEqual(ids(firstImport), Array.from({ length: 2500 }, (_, index) => String(index)));
   assert.deepEqual(firstImport[0], {
@@ -221,7 +224,9 @@ async function main() {
     await manualNetWorthMigration.up(pool);
     await accountPreferencesMigration.up(pool);
     await manualAccountsMigration.up(pool);
+    await transactionDetailMigration.up(pool);
     await transactionFactsMigration.up(pool);
+    await transactionLedgerMigration.up(pool);
 
     const firstUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;
     const secondUser = (await pool.query('INSERT INTO users DEFAULT VALUES RETURNING id')).rows[0].id;

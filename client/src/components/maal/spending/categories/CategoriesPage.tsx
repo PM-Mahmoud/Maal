@@ -12,6 +12,7 @@ import { PeriodCard } from "../breakdown/PeriodCard";
 import { CashFlowCard, FrequentCard, LargestCard } from "../breakdown/SideCards";
 import { Toast, monthLabel } from "../breakdown/parts";
 import { useBreakdownData } from "../breakdown/useBreakdownData";
+import { monthDays, useCountedRows } from "@/lib/spending-data";
 import { LockedState, SpendingPage } from "../ui";
 import { CategoryCard } from "./CategoryCard";
 import { CategorySettings } from "./CategorySettings";
@@ -46,13 +47,16 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
   const [newCat, setNewCat] = useState<null | "expense" | "income">(null);
   const [toast, setToast] = useState<{ title: string; text?: string } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const common = { transactions: data.transactions, excluded, year, month, loading: data.loading, error: data.errors.transactions };
-  const locked = !data.loading && !data.errors.transactions && data.transactions.length === 0;
+  // Largest and most frequent name the payments themselves.
+  const payments = useCountedRows(search.view === "settings" ? null : monthDays(key));
+  const common = { transactions: data.totals, excluded, year, month, loading: data.loading, error: data.errors.transactions };
+  const listed = { transactions: payments.rows, loading: data.loading || payments.loading, error: payments.error };
+  const locked = !data.loading && !data.errors.transactions && !data.any;
 
   if (search.view === "settings") {
     return (
       <SpendingPage title="Category settings and rules">
-        <CategorySettings transactions={data.transactions} custom={data.custom}
+        <CategorySettings transactions={data.totals} custom={data.custom}
           ruleOpen={search.rule === 1} onRule={(open) => setSearch({ rule: open ? 1 : undefined })}
           onSettingsChanged={() => void data.reload()} />
       </SpendingPage>
@@ -65,8 +69,8 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
         <PanelLayout label="Month summary" panel={(
           <>
             <CashFlowCard {...common} />
-            <LargestCard {...common} custom={data.custom} />
-            <FrequentCard {...common} custom={data.custom} />
+            <LargestCard {...common} {...listed} custom={data.custom} />
+            <FrequentCard {...common} {...listed} custom={data.custom} />
           </>
         )}>
           <div className="sp-head">
@@ -86,7 +90,7 @@ export function CategoriesPage({ search, setSearch }: { search: CategoriesSearch
 
       {toast && <Toast title={toast.title} text={toast.text} onClose={() => setToast(null)} />}
       {search.cat && (
-        <CategoryDetailDrawer name={search.cat} transactions={data.transactions} excluded={excluded} budgets={data.budgets}
+        <CategoryDetailDrawer name={search.cat} transactions={data.totals} excluded={excluded} budgets={data.budgets}
           custom={data.custom} today={today} onClose={() => setSearch({ cat: undefined })} onBudgetChanged={() => data.reloadBudgets()}
           onCloseAutoFocus={(event) => {
             const el = trigger.current;

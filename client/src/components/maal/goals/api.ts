@@ -10,7 +10,7 @@ import { useToday } from "@/lib/use-today";
 import { getSettingsProfile } from "@/components/maal/settings/api";
 import { averageMonthlyIncome, savingsTarget } from "../../../../../shared/spending-breakdown.mjs";
 import { averageFullMonths } from "../../../../../shared/goals.mjs";
-import { monthlyCashFlow, shiftMonth, txnDay } from "../../../../../shared/spending-overview.mjs";
+import { monthlyCashFlow, shiftMonth } from "../../../../../shared/spending-overview.mjs";
 import { useBreakdownData } from "../spending/breakdown/useBreakdownData";
 
 export type Owner = "me" | "partner" | "shared";
@@ -99,8 +99,8 @@ export type OwnerNames = { me: string; partner: string | null };
 
 /**
  * Everything the Goals page and goal detail read: goals, accounts, owner
- * names, and from Spending the Budget savings target, average monthly
- * expenses and the transactions (category activity).
+ * names, and from Spending the Budget savings target and average monthly
+ * expenses.
  */
 export function useGoalsData() {
   const [goals, setGoals] = useState<Goal[] | null>(null);
@@ -134,23 +134,23 @@ export function useGoalsData() {
   const today = useToday();
   const budget = useMemo(() => {
     const overall = spending.budgets.find((b) => !b.category_group);
-    const income = averageMonthlyIncome(spending.transactions, today, 3);
+    const income = averageMonthlyIncome(spending.totals, today, 3);
     const amount = overall ? Number(overall.monthly_amount) : 0;
     const prev = shiftMonth(today.getFullYear(), today.getMonth(), 1);
-    const rows = monthlyCashFlow(spending.transactions, prev.year, prev.month, 3, spending.settings?.excluded_groups);
-    const days = spending.transactions.map(txnDay).filter((d): d is string => !!d).sort();
-    const expenses = averageFullMonths(rows, days[0] ?? null, days.at(-1) ?? null);
+    const rows = monthlyCashFlow(spending.totals, prev.year, prev.month, 3, spending.settings?.excluded_groups);
+    const firstDay = spending.totals.reduce<string | null>((a, t) => (a && a <= t.post_date! ? a : t.post_date!), null);
+    const expenses = averageFullMonths(rows, firstDay, spending.lastDay);
     return {
       set: !!overall,
       savings: overall ? savingsTarget(income, amount).savings : 0,
       expenses,
     };
-  }, [spending.budgets, spending.transactions, spending.settings, today]);
+  }, [spending.budgets, spending.totals, spending.lastDay, spending.settings, today]);
 
   return {
     goals, error, ctx, names, reload, today,
     savings: budget.savings, budgetSet: budget.set, monthlyExpenses: budget.expenses,
-    transactions: spending.transactions, categories: spending.custom, spendingLoading: spending.loading,
+    categories: spending.custom, spendingLoading: spending.loading,
     reloadCategories: spending.reloadCategories,
   };
 }

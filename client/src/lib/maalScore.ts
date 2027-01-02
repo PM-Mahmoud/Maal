@@ -1,5 +1,5 @@
 // lib/maalScore.ts
-// Types and reader for the AUTHORITATIVE Maal Score from the backend (in GET /api/v1/home),
+// Types and reader for the AUTHORITATIVE Maal Score from the backend (in GET /api/v1/home/page),
 // computed by lib/maal-score.js over the user's real merged profile — the same
 // engine the EJS dashboard uses. This replaces the client-side score reimpl in
 // lib/score.ts for anything user-facing (that duplicate should be retired).

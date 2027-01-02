@@ -16,7 +16,7 @@ test('every load-test endpoint is a registered GET route', async () => {
   assert.ok(DASHBOARD.length >= 4, 'the dashboard group should cover the main page calls');
   for (const endpoint of DASHBOARD) {
     assert.ok(endpoint.startsWith('/api/v1/'), endpoint);
-    assert.ok(api.includes(`router.get('${endpoint.replace(/^\/api/, '')}',`), `${endpoint} is not a GET route in routes/api.js`);
+    assert.ok(api.includes(`router.get('${endpoint.replace(/^\/api/, '').split('?')[0]}',`), `${endpoint} is not a GET route in routes/api.js`);
   }
   for (const endpoint of BANK_SYNC) {
     assert.ok(bankFeeds.includes(`router.get('${endpoint}',`), `${endpoint} is not a GET route in routes/bank-feeds.js`);

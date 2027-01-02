@@ -201,8 +201,10 @@ function Gauge({ pct }: { pct: number }) {
 }
 
 /** Income this month: received so far + the next expected regular income. */
-export function IncomeCard({ transactions, recurring, loading, error, today }: {
+export function IncomeCard({ transactions, latest, recurring, loading, error, today }: {
   transactions: SpendTxn[];
+  /** The newest transactions, to tell today's payments apart. */
+  latest: SpendTxn[];
   recurring: Recurring[];
   loading: boolean;
   error?: boolean;
@@ -218,9 +220,9 @@ export function IncomeCard({ transactions, recurring, loading, error, today }: {
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 45);
     const list = projectRecurring(recurring, isoDay(today), isoDay(end), ["income"]) as Array<{ date: string; merchant: string; amount: number }>;
     // Already in today: the next one is the one after.
-    const inToday = transactions.filter((t) => txnDay(t) === isoDay(today) && isIncome(t));
+    const inToday = [...latest, ...transactions].filter((t) => txnDay(t) === isoDay(today) && isIncome(t));
     return list.find((x) => x.date !== isoDay(today) || !inToday.some((t) => Math.abs(Number(t.amount) - x.amount) <= x.amount * 0.1)) || null;
-  }, [recurring, today, transactions]);
+  }, [recurring, today, latest, transactions]);
 
   return (
     <HomeCard label="Income" icon={Banknote} to="/app/spending/reports" search={{ tab: "income" }} labelId="so-income-label" className="so-income"

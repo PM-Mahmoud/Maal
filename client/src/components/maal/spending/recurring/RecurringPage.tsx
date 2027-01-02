@@ -136,14 +136,14 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
 
   return (
     <SpendingPage title="Recurring bills, subscriptions and income" className="rc">
-      {!data.loading && !data.errors.transactions && data.transactions.length === 0 && data.items.length === 0
+      {!data.loading && !data.errors.transactions && !data.any && data.items.length === 0
         && !data.bankPayments.scheduled.length && !data.bankPayments.direct_debits.length ? (
         <LockedState tab="recurring" />
       ) : (
         <>
           <CameBack items={data.items} handlers={handlers} onStillPaying={uncancel} />
-          <RecurringCard items={data.items} transactions={data.transactions} loading={data.loading} error={data.errors.recurring}
-            scheduled={data.bankPayments.scheduled} manualError={data.errors.manual} txnError={data.errors.transactions} today={today} month={month} setMonth={setMonth}
+          <RecurringCard items={data.items} repayments={data.repayments} loading={data.loading} error={data.errors.recurring}
+            scheduled={data.bankPayments.scheduled} manualError={data.errors.manual} repaymentsError={data.errors.repayments} today={today} month={month} setMonth={setMonth}
             onAdd={() => setDialog({ mode: "add" })} handlers={handlers}>
             <BankPayments data={data.bankPayments} error={data.errors.bankPayments} />
             <CancelledList items={data.cancelled} onUndo={uncancel} />
@@ -152,7 +152,7 @@ export function RecurringPage({ openAdd, onAddClosed }: { openAdd?: boolean; onA
       )}
 
       {dialog && (
-        <AddRecurringDialog state={dialog} items={data.items} transactions={data.transactions} transactionsError={data.errors.transactions}
+        <AddRecurringDialog state={dialog} items={data.items}
           today={today} onClose={closeDialog}
           onSaved={(msg, item) => {
             closeDialog();
@@ -252,15 +252,15 @@ const KIND_FILTER: Record<"all" | RecurringKind, string> = { all: "All recurring
  * wide screens the calendar has "Upcoming this month" and "Credit card bills"
  * beside it.
  */
-function RecurringCard({ items, scheduled, transactions, loading, error, manualError, txnError, today, month, setMonth, onAdd, handlers, children }: {
+function RecurringCard({ items, scheduled, repayments, loading, error, manualError, repaymentsError, today, month, setMonth, onAdd, handlers, children }: {
   items: RecurringItem[];
   /** Payments set up at the member's bank. */
   scheduled: ScheduledPayment[];
-  transactions: RecurringTxn[];
+  repayments: RecurringTxn[];
   loading: boolean;
   error?: boolean;
   manualError?: boolean;
-  txnError?: boolean;
+  repaymentsError?: boolean;
   today: Date;
   month: { year: number; month: number };
   setMonth: (m: { year: number; month: number }) => void;
@@ -326,7 +326,7 @@ function RecurringCard({ items, scheduled, transactions, loading, error, manualE
         )}
       </PanelSection>
       {occ.length > 0 && <NetRecurring net={net} />}
-      <CardBills transactions={transactions} error={txnError} today={today} />
+      <CardBills repayments={repayments} error={repaymentsError} today={today} />
     </>
   );
 
@@ -546,8 +546,8 @@ function RowMenu({ item, handlers }: { item: RecurringItem; handlers: RowHandler
 }
 
 /** Credit card repayments found in your transactions (what was paid, never a guessed balance). */
-function CardBills({ transactions, error, today }: { transactions: RecurringTxn[]; error?: boolean; today: Date }) {
-  const cards = useMemo(() => creditCardPayments(transactions, today), [transactions, today]);
+function CardBills({ repayments, error, today }: { repayments: RecurringTxn[]; error?: boolean; today: Date }) {
+  const cards = useMemo(() => creditCardPayments(repayments, today), [repayments, today]);
   return (
     <PanelSection id="recurring.cards" title="Credit card bills" short="Cards" icon={CreditCard} open>
       {error ? <p className="sp-muted sp-small rc-panel-empty">Credit card repayments couldn’t load right now.</p> : cards.length === 0 ? (

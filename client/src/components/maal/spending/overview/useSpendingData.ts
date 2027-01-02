@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { listTransactions } from "@/lib/transactions.functions";
+import { firstDayOfMonths } from "@/lib/transactions.functions";
+import { getSpendingTotals, getTransactionRows, transactionsEdited } from "@/lib/spending-data";
+import { isoDay } from "../../../../../../shared/spending-overview.mjs";
 import { getBudgets, getSpendingSettings, type Budget, type SpendingSettings } from "../settings/api";
 
 export type SpendTxn = {
@@ -34,33 +36,47 @@ export async function listRecurring(): Promise<Recurring[]> {
 }
 
 export type SpendingData = {
-  transactions: SpendTxn[];
+  /** Spending added up by category and day (@/lib/spending-data). */
+  totals: SpendTxn[];
+  /** The newest transactions themselves, hidden ones too. */
+  latest: SpendTxn[];
+  any: boolean;
   settings: SpendingSettings | null;
   budgets: Budget[];
   recurring: Recurring[];
   loading: boolean;
   /** Sections that failed to load (never silently shown as $0). */
-  errors: { transactions?: boolean; settings?: boolean; budgets?: boolean; recurring?: boolean };
+  errors: { transactions?: boolean; latest?: boolean; settings?: boolean; budgets?: boolean; recurring?: boolean };
 };
 
-/** Everything the Spending overview reads, all from existing endpoints. */
+const MONTHS = 12;
+/** The chart can compare with three months ago, and a usual month is drawn by day. */
+const DAILY_MONTHS = 4;
+/** More than are listed: Income looks among them for today's. */
+const LATEST = 20;
+
+/** Everything the Spending overview reads. */
 export function useSpendingData() {
   const [data, setData] = useState<SpendingData>({
-    transactions: [], settings: null, budgets: [], recurring: [], loading: true, errors: {},
+    totals: [], latest: [], any: false, settings: null, budgets: [], recurring: [], loading: true, errors: {},
   });
 
   const load = useCallback(async () => {
-    const [txn, set, bud, rec] = await Promise.allSettled([
-      listTransactions({ months: 12 }), getSpendingSettings(), getBudgets(), listRecurring(),
+    const [txn, newest, set, bud, rec] = await Promise.allSettled([
+      getSpendingTotals({ months: MONTHS, daily: DAILY_MONTHS }),
+      getTransactionRows({ from: firstDayOfMonths(MONTHS), to: isoDay(new Date()), latest: LATEST }), getSpendingSettings(), getBudgets(), listRecurring(),
     ]);
     setData({
-      transactions: txn.status === "fulfilled" ? (txn.value as SpendTxn[]) : [],
+      totals: txn.status === "fulfilled" ? txn.value.rows : [],
+      latest: newest.status === "fulfilled" ? newest.value.rows : [],
+      any: txn.status === "fulfilled" && txn.value.any,
       settings: set.status === "fulfilled" ? set.value : null,
       budgets: bud.status === "fulfilled" ? bud.value.budgets : [],
       recurring: rec.status === "fulfilled" ? rec.value : [],
       loading: false,
       errors: {
         transactions: txn.status === "rejected",
+        latest: newest.status === "rejected",
         settings: set.status === "rejected",
         budgets: bud.status === "rejected",
         recurring: rec.status === "rejected",
@@ -69,5 +85,6 @@ export function useSpendingData() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
-  return { ...data, reload: load };
+  const reload = useCallback(() => { transactionsEdited(); return load(); }, [load]);
+  return { ...data, reload };
 }

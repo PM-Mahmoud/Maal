@@ -14,13 +14,6 @@ export function firstDayOfMonths(months: number): string {
   const first = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
   return `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}-01`;
 }
-/** Every transaction in this month and the `months - 1` before it. */
-export async function listTransactions({ months }: { months: number }): Promise<unknown[]> {
-  const r = await fetch(`/api/v1/transactions?from=${firstDayOfMonths(months)}`, { credentials: 'include' });
-  if (!r.ok) throw await readError(r, "Couldn't load transactions");
-  const j = await r.json().catch(() => null);
-  return Array.isArray(j) ? j : [];
-}
 /** Change the date or amount of a transaction the member entered. */
 export async function updateOwnTransaction(id: string | number, patch: { amount?: number; post_date?: string }): Promise<void> {
   const r = await fetch(`/api/v1/transactions/${encodeURIComponent(String(id))}`, { method: 'PATCH', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });

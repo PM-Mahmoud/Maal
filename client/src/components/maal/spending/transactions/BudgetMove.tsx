@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { listTransactions } from "@/lib/transactions.functions";
+import { getTransactionRows, monthDays } from "@/lib/spending-data";
 import { aud } from "@/components/maal/home/format";
 import { usePlayOnce } from "@/components/maal/motion/usePlayOnce";
 import { easeOut } from "../../../../../../shared/motion.mjs";
-import { budgetMove, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
+import { budgetMove, isoDay, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
 import { effectiveTransactions } from "../../../../../../shared/transaction-splits.mjs";
 import { listRecurring, type SpendTxn } from "../overview/useSpendingData";
 import { getBudgets, getSpendingSettings } from "../settings/api";
@@ -19,10 +19,10 @@ export function BudgetMove({ id }: { id: string }) {
   const [move, setMove] = useState<Move | null>(null);
   useEffect(() => {
     let live = true;
-    Promise.all([listTransactions({ months: 1 }), getSpendingSettings(), getBudgets(), listRecurring()]).then(([rows, settings, b, recurring]) => {
+    Promise.all([getTransactionRows(monthDays(isoDay(new Date()).slice(0, 7))), getSpendingSettings(), getBudgets(), listRecurring()]).then(([{ rows }, settings, b, recurring]) => {
       const today = new Date();
       const upcoming = settings.include_upcoming ? upcomingThisMonth(recurring, today) : 0;
-      if (live) setMove(budgetMove(effectiveTransactions(rows as SpendTxn[]), b.budgets, id, today, settings.excluded_groups, upcoming));
+      if (live) setMove(budgetMove(effectiveTransactions(rows), b.budgets, id, today, settings.excluded_groups, upcoming));
     }).catch(() => { /* the transaction is saved either way */ });
     return () => { live = false; };
   }, [id]);

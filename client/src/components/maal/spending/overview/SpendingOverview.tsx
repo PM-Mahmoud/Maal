@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useToday } from "@/lib/use-today";
 import { PanelLayout } from "@/components/maal/app/SidePanel";
-import { groupOf, monthSpend, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
-import { effectiveTransactions } from "../../../../../../shared/transaction-splits.mjs";
+import { groupOf, isoDay, monthSpend, upcomingThisMonth } from "../../../../../../shared/spending-overview.mjs";
+import { monthDays, useCountedRows } from "@/lib/spending-data";
 import { TransactionDetailMount } from "../transaction-detail/TransactionDetailMount";
 import { LockedState, SpendingPage } from "../ui";
 import { SpendThisMonthCard } from "./SpendThisMonthCard";
@@ -35,16 +35,14 @@ export function SpendingOverview() {
     return data.budgets.reduce((a, b) => a + (Number(b.monthly_amount) || 0), 0);
   }, [data.budgets]);
   const upcoming = useMemo(() => upcomingThisMonth(data.recurring, today), [data.recurring, today]);
-  // Totals ignore hidden transactions and count split parts by their own
-  // category (Transaction detail, HEL-100/101). The latest list keeps raw rows.
-  const counted = useMemo(() => effectiveTransactions(data.transactions), [data.transactions]);
   // A category open on the map lists its transactions under it.
   const [pick, setPick] = useState<MapPick>(NO_PICK);
-  const picked = useMemo(() => (pick.groups.length === 0 ? null
-    : (monthSpend(counted, today.getFullYear(), today.getMonth(), excluded) as typeof counted)
+  const month = useCountedRows(pick.groups.length ? monthDays(isoDay(today).slice(0, 7)) : null);
+  const picked = useMemo(() => (pick.groups.length === 0 || month.loading ? null
+    : (monthSpend(month.rows, today.getFullYear(), today.getMonth(), excluded) as typeof month.rows)
       .filter((t) => pick.groups.includes(groupOf(t)) && (!pick.subs || pick.subs.includes(t.category || null)))),
-  [counted, today, excluded, pick]);
-  const locked = !data.loading && !data.errors.transactions && data.transactions.length === 0;
+  [month.rows, month.loading, today, excluded, pick]);
+  const locked = !data.loading && !data.errors.transactions && !data.any;
 
   return (
     <SpendingPage title="Spending overview" className="so">
@@ -52,18 +50,18 @@ export function SpendingOverview() {
         <>
           <PanelLayout className="so-page" label="Latest, income and upcoming" panel={
             <>
-              <LatestTransactionsCard transactions={data.transactions} excluded={excluded}
-                loading={data.loading} error={data.errors.transactions} />
-              <IncomeCard transactions={counted} recurring={data.recurring}
+              <LatestTransactionsCard transactions={data.latest} excluded={excluded}
+                loading={data.loading} error={data.errors.latest} />
+              <IncomeCard transactions={data.totals} latest={data.latest} recurring={data.recurring}
                 loading={data.loading} error={data.errors.transactions} today={today} />
               <UpcomingCard recurring={data.recurring} loading={data.loading} error={data.errors.recurring} today={today} />
             </>
           }>
-            <SpendThisMonthCard transactions={counted} excluded={excluded} budget={budgetTotal}
+            <SpendThisMonthCard transactions={data.totals} excluded={excluded} budget={budgetTotal}
               loading={data.loading} error={data.errors.transactions} today={today} />
-            <ReportsCard transactions={counted} excluded={excluded}
+            <ReportsCard transactions={data.totals} excluded={excluded}
               loading={data.loading} error={data.errors.transactions} today={today} />
-            <CategoryBreakdownCard transactions={counted} excluded={excluded} budgets={data.budgets}
+            <CategoryBreakdownCard transactions={data.totals} excluded={excluded} budgets={data.budgets}
               upcoming={upcoming} includeUpcoming={includeUpcoming} loading={data.loading}
               error={data.errors.transactions} budgetError={data.errors.budgets} today={today}
               pick={pick} onPick={setPick}>

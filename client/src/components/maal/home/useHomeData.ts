@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { handleUnauthenticated, supabase } from "@/integrations/api";
-import type { Profile } from "@/lib/profile";
 import type { Snapshot } from "@/lib/snapshots";
-import { firstDayOfMonths } from "@/lib/transactions.functions";
 import { toMaalScore, type MaalScore } from "@/lib/maalScore";
-import { homeBudgetFrom, type HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
-import type { Budget, SpendingSettings } from "../spending/settings/api";
-import type { Recurring } from "../spending/overview/useSpendingData";
+import type { HomeBudgetSummary } from "../../../../../shared/home-budget.mjs";
+import type { HomeSpending as SpendingFigures } from "../../../../../shared/home-spending.mjs";
+import { unpackHistory, type PackedHistory } from "../../../../../shared/net-worth-history.mjs";
+import { isoDay } from "../../../../../shared/spending-overview.mjs";
 import { buildHomeAccounts, type HomeAccount, type TypedAmounts } from "../../../../../shared/home-accounts.mjs";
 import { ACCOUNTS_CHANGED_EVENT } from "../accounts/api";
 
@@ -20,16 +19,8 @@ export type HomeGoal = {
   created_at?: string | null;
 };
 
-export type Txn = {
-  id?: string | number;
-  description?: string;
-  merchant?: string;
-  amount?: number | string;
-  post_date?: string;
-  category?: string;
-  category_label?: string;
-  group?: string;
-};
+/** The member's spending, and whether there is anything to add up. */
+export type HomeSpending = SpendingFigures & { any: boolean };
 
 export type HomeEstimates = {
   cashRunwayMonths: number | null;
@@ -46,20 +37,20 @@ export type HomeData = {
   accounts: HomeAccount[];
   /** Accounts the member left out of net worth (Accounts tab). */
   hiddenAccounts: HomeAccount[];
+  /** The newest three. */
   goals: HomeGoal[] | null;
+  goalCount: number;
   hasAssetOrLiabilityRows: boolean;
   investmentRows: Array<Record<string, any>>;
   snapshots: Snapshot[];
-  transactions: Txn[];
-  /** Categories the member doesn't count as spending; undefined uses the defaults. */
-  excluded: string[] | undefined;
+  spending: HomeSpending | null;
   score: MaalScore | null;
   estimates: HomeEstimates | null;
   budget: HomeBudgetSummary | null;
   /** Who they share with, or an invite waiting for them (HEL-406). */
   family: HomeFamily | null;
   /** Sections that failed to load (never silently shown as $0). */
-  errors: { goals?: boolean; accounts?: boolean; history?: boolean; transactions?: boolean; score?: boolean; estimates?: boolean; budget?: boolean };
+  errors: { goals?: boolean; accounts?: boolean; history?: boolean; spending?: boolean; score?: boolean; estimates?: boolean; budget?: boolean };
   loading: boolean;
   refreshedAt: Date | null;
 };
@@ -129,22 +120,18 @@ function toHomeAccounts(rows: Rows, typed: TypedAmounts | null) {
   };
 }
 
-/** GET /api/v1/home (services/home.js). A section that failed is null and named in `errors`. */
+/** GET /api/v1/home/page (services/home.js). A section that failed is null and named in `errors`. */
 type HomeResponse = {
-  profile: Profile | null;
+  name: string | null;
   accounts: Record<(typeof TABLES)[number][0], Row[]> | null;
   equity: Row[] | null;
   typed: TypedAmounts | null;
-  snapshots: Snapshot[] | null;
-  performance: Snapshot["investmentPerformance"] | null;
-  cash: { forecast: Snapshot["cashForecast"]; risks: Snapshot["cashRisks"] } | null;
-  transactions: Txn[] | null;
+  history: PackedHistory | null;
+  spending: HomeSpending | null;
   score: Record<string, unknown> | null;
   estimates: HomeEstimates | null;
-  budgets: { budgets: Budget[]; total: number } | null;
-  settings: SpendingSettings | null;
-  goals: HomeGoal[] | null;
-  recurring: Recurring[] | null;
+  budget: HomeBudgetSummary | null;
+  goals: { count: number; newest: HomeGoal[] } | null;
   family: HomeFamily | null;
   errors: string[];
 };
@@ -152,7 +139,7 @@ type HomeResponse = {
 /** Null when Home can't be read at all; every section then shows as failed. */
 async function fetchHome(): Promise<Partial<HomeResponse> | null> {
   try {
-    const response = await fetch(`/api/v1/home?from=${firstDayOfMonths(12)}`, { credentials: "include" });
+    const response = await fetch(`/api/v1/home/page?today=${isoDay(new Date())}`, { credentials: "include" });
     if (response.status === 401) handleUnauthenticated();
     return response.ok ? await response.json() as HomeResponse : null;
   } catch {
@@ -160,22 +147,10 @@ async function fetchHome(): Promise<Partial<HomeResponse> | null> {
   }
 }
 
-/** The history with the extras its latest day carries. */
-function withLatestExtras(home: Partial<HomeResponse>): Snapshot[] {
-  const snapshots = home.snapshots ?? [];
-  const latest = snapshots.at(-1);
-  if (!latest) return snapshots;
-  return [...snapshots.slice(0, -1), {
-    ...latest,
-    ...(home.performance && { investmentPerformance: home.performance }),
-    ...(home.cash && { cashForecast: home.cash.forecast, cashRisks: home.cash.risks }),
-  }];
-}
-
 /** Everything the Home page reads, from one request. */
 export function useHomeData() {
   const [data, setData] = useState<HomeData>({
-    name: "", accounts: [], hiddenAccounts: [], goals: null, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], transactions: [], excluded: undefined, score: null, estimates: null, budget: null, family: null,
+    name: "", accounts: [], hiddenAccounts: [], goals: null, goalCount: 0, hasAssetOrLiabilityRows: false, investmentRows: [], snapshots: [], spending: null, score: null, estimates: null, budget: null, family: null,
     errors: {}, loading: true, refreshedAt: null,
   });
 
@@ -186,30 +161,28 @@ export function useHomeData() {
     const email = user.data.user?.email ?? "";
     const acc = home.accounts
       ? toHomeAccounts({ ...home.accounts, other: [...home.accounts.other, ...(home.equity ?? [])] }, home.typed ?? null) : null;
-    const transactions = home.transactions ?? [];
-    const { budget, failed: budgetFailed } = homeBudgetFrom(home);
     setData({
-      name: home.profile?.display_name || (email ? email.split("@")[0] : ""),
+      name: home.name || (email ? email.split("@")[0] : ""),
       accounts: acc?.accounts ?? [],
       hiddenAccounts: acc?.hiddenAccounts ?? [],
-      goals: home.goals ?? [],
+      goals: home.goals?.newest ?? [],
+      goalCount: home.goals?.count ?? 0,
       hasAssetOrLiabilityRows: acc?.hasAssetOrLiabilityRows ?? false,
       investmentRows: acc?.investmentRows ?? [],
-      snapshots: withLatestExtras(home),
-      transactions,
-      excluded: home.settings?.excluded_groups,
-      budget,
+      snapshots: unpackHistory(home.history),
+      spending: home.spending ?? null,
+      budget: home.budget ?? null,
       score: home.score ? toMaalScore(home.score) : null,
       estimates: home.estimates ?? null,
       family: home.family ?? null,
       errors: {
         goals: !home.goals,
         accounts: !acc || !home.typed,
-        history: !home.snapshots,
-        transactions: !home.transactions,
+        history: !home.history,
+        spending: !home.spending,
         score: !home.score,
         estimates: !home.estimates,
-        budget: budgetFailed,
+        budget: !response || home.errors?.includes("budget"),
       },
       loading: false,
       refreshedAt: new Date(),
