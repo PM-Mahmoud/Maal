@@ -27,8 +27,9 @@ const memoryWatchdog = require('./lib/memory-watchdog').createWatchdog();
 app.use(memoryWatchdog.middleware);
 app.use(require('./lib/origin-lock').createOriginLock());
 const port = process.env.PORT || 3000;
-const queryMetrics = require('./db/query-metrics');
-if (queryMetrics.enabled) app.use('/api', queryMetrics.beginRequest);
+// Server-Timing on a signed-in member's API answers.
+const { beginRequest } = require('./db/query-metrics');
+app.use((req, res, next) => (req.path.startsWith('/api/') ? beginRequest(req, res, next) : next()));
 
 // ─── Security headers (Helmet + nonce-based CSP + CSRF guard) ───────
 // See lib/security-headers.js for what each piece does and why.

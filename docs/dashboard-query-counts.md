@@ -2,6 +2,11 @@
 
 (codex), 24 November 2026.
 
+A signed-in member's API answers carry a `Server-Timing` header: the time the
+server took, how much of it was spent waiting for the database, and how many
+statements and separate waits that was. Browsers show it in their Network panel.
+`npm run perf` measures whole pages ([scripts/perf](../scripts/perf/README.md)).
+
 Set `MAAL_QUERY_METRICS=1` on a development server. The summary at the end of
 each API response shows statement count, peak simultaneous statements, summed
 query time, and request time. It records the static Express route pattern
@@ -47,5 +52,6 @@ sample member and include the two session statements of each request.
 | `/v1/score` | 18 → 17 |
 | `/v1/home-insights` | 13 → 12 |
 
-`MAAL_QUERY_METRICS=1` misses statements that wait for a free connection, so it
-undercounts a page that fills the pool: it showed 157 for the old Home, not 203.
+Until 3 January 2027 the count missed statements that waited for a free
+connection: it showed 157 for the old Home, not 203. They now count under the
+request that sent them.

@@ -5,8 +5,8 @@ const { databaseSsl } = require('./ssl');
 const { safeError } = require('../lib/safe-log');
 
 if (!global.__maalPool) {
-  global.__maalPool = new Pool({
-    ...(queryMetrics.enabled ? { Client: queryMetrics.instrumentClient(Client) } : {}),
+  global.__maalPool = new (queryMetrics.instrumentPool(Pool))({
+    Client: queryMetrics.instrumentClient(Client),
     connectionString: process.env.DATABASE_URL,
     ssl: databaseSsl(process.env.DATABASE_URL),
     // Single shared pool for the whole app (db/auth.js reuses this too).
