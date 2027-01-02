@@ -11,7 +11,8 @@
 
 /**
  * A query for the rows of `source` whose merchant has a group that could be
- * regular, oldest first. `source` is a query giving id, post_date, status,
+ * regular; the caller adds the ORDER BY, which settles payments of one day.
+ * `source` is a query giving id, post_date, status,
  * merchant_key, account_reference and two more columns: `moved` (true for a
  * move that is not a bill) and `paid`, the amount the member sees (null when
  * hidden). Every row of such a merchant comes back, as the two kinds and the
@@ -33,7 +34,7 @@ function recurringCandidatesSql(source) {
                AND max(last) - min(first) >= 3.3 * (sum(payments) - 1))
            OR bool_or(payments >= 3 AND most - least <= 0.36 * total / payments
                        AND last - first >= 3.3 * (payments - 1)))
-     SELECT source.* FROM source JOIN regular USING (merchant_key) ORDER BY post_date, id`;
+     SELECT source.* FROM source JOIN regular USING (merchant_key)`;
 }
 
 module.exports = { recurringCandidatesSql };

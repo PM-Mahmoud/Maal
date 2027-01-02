@@ -23,6 +23,11 @@ const ACCOUNT_JOINS_SQL = `LEFT JOIN transaction_provider_details pd ON pd.trans
 
 // Everything about a transaction that its facts depend on.
 const INPUTS_SQL = `hashtextextended(ROW(t.description, t.amount, t.post_date, ${ACCOUNT_REF_SQL})::text, 0)`;
+// The other side of the move, found by its id alone. With the owner in the same
+// condition, a member whose first import the database has no statistics for yet
+// gets all their transactions read once per transaction: 4 s at 5,000.
+const PAIR_JOIN_SQL = `LEFT JOIN LATERAL (SELECT other.id, other.post_date, other.user_id FROM transactions other
+                                            WHERE other.id = f.pair_id OFFSET 0) pair ON pair.user_id = $1`;
 // Money paid onto one of these is a repayment.
 const DEBTS_SQL = `(SELECT md5(coalesce(string_agg(ROW(account_reference, kind, label)::text, ',' ORDER BY id), ''))
                       FROM debts WHERE user_id = $1 AND account_reference IS NOT NULL)`;
@@ -58,7 +63,7 @@ async function refreshFacts(client, userId) {
               FROM transactions t
               ${ACCOUNT_JOINS_SQL}
               LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
-              LEFT JOIN transactions pair ON pair.id = f.pair_id AND pair.user_id = $1
+              ${PAIR_JOIN_SQL}
              WHERE t.user_id = $1
                AND (f.inputs IS DISTINCT FROM ${INPUTS_SQL} OR (f.pair_id IS NOT NULL AND pair.id IS NULL)))
      SELECT now.debts,
@@ -80,7 +85,7 @@ async function refreshFacts(client, userId) {
        ${ACCOUNT_JOINS_SQL}
        LEFT JOIN debts debt ON debt.user_id = $1 AND debt.account_reference = pd.account_reference
        LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = $1
-       LEFT JOIN transactions pair ON pair.id = f.pair_id AND pair.user_id = $1
+       ${PAIR_JOIN_SQL}
       WHERE t.user_id = $1
         AND (t.post_date >= $2::date - ${LOOK_BACK_DAYS}
              OR (t.post_date IS NULL AND ($3 OR f.inputs IS DISTINCT FROM ${INPUTS_SQL})))`,

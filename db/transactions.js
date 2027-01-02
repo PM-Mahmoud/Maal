@@ -153,7 +153,7 @@ async function getRecurringCandidates(userId) {
       WHERE t.user_id = $1 ${spendingExclusionSql(ACCOUNT_REF_SQL)}
       ORDER BY t.post_date DESC NULLS LAST, t.id DESC
       LIMIT 2000`
-  );
+  ) + ' ORDER BY source.post_date DESC NULLS LAST, source.id DESC';
   const { rows } = await facts.withFacts(userId, () => pool.query(sql, [userId]));
   return rows.map(({ moved, paid, ...row }) => row);
 }

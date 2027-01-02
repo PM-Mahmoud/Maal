@@ -18,7 +18,7 @@ const lanes = new AsyncLocalStorage();
 
 /** Runs fn with a lane of its own, or in the lane already open. */
 function withReadLane(fn) {
-  return lanes.getStore() ? fn() : lanes.run({ client: null, waiting: 0 }, fn);
+  return lanes.getStore() ? fn() : lanes.run({ open: null }, fn);
 }
 
 // A named statement is planned once per connection, not on every read: for most
@@ -50,22 +50,25 @@ const take = async (pool) => (await pool.connect()).on('error', onLost);
 const giveBack = (client, error) => client.off('error', onLost).release(error);
 
 async function laneQuery(pool, lane, text, values) {
-  lane.waiting += 1;
-  lane.client ??= take(pool);
-  const taking = lane.client;
-  let broken;
+  // A broken connection leaves the lane while slower reads are still on it, so
+  // each connection counts its own.
+  const open = lane.open ??= { client: take(pool), waiting: 0, broken: undefined };
+  open.waiting += 1;
   try {
-    return await run(await taking, text, values);
+    return await run(await open.client, text, values);
   } catch (error) {
     // The database's answer to a statement ("division by zero") says nothing about
     // the connection. Anything else does, and so do its own goodbyes (57P, 08).
-    if (!/^(?!57P|08)[0-9A-Z]{5}$/.test(error.code || '')) broken = error;
+    if (!/^(?!57P|08)[0-9A-Z]{5}$/.test(error.code || '')) {
+      open.broken = error;
+      if (lane.open === open) lane.open = null;
+    }
     throw error;
   } finally {
-    lane.waiting -= 1;
-    if (lane.client === taking && (broken || !lane.waiting)) {
-      lane.client = null;
-      taking.then((client) => giveBack(client, broken), () => {});
+    open.waiting -= 1;
+    if (!open.waiting) {
+      if (lane.open === open) lane.open = null;
+      open.client.then((client) => giveBack(client, open.broken), () => {});
     }
   }
 }

@@ -168,8 +168,7 @@ test('money in and out leaves out accounts taken out of spending, and still sees
 test('the bills found among the candidates are the bills found among every payment', async () => {
   const { loadForecastInputs } = require('../db/cashflow-forecast');
   const { getEffectivePayments } = require('../db/transaction-detail');
-  const shape = (items) => items.map((item) => ({ ...item, lastDate: String(item.lastDate) }))
-    .sort((a, b) => a.merchant_key.localeCompare(b.merchant_key) || a.averageAmount - b.averageAmount);
+  const shape = (items) => items.map((item) => ({ ...item, lastDate: String(item.lastDate) }));
   let found = 0;
   for (let seed = 1; seed <= 12; seed += 1) {
     const random = numbers(seed * 101);
@@ -183,7 +182,8 @@ test('the bills found among the candidates are the bills found among every payme
       const accounts = [['everyday'], ['everyday', 'saver'], ['everyday', null]][random(3)];
       const name = `${String.fromCharCode(97 + (merchant % 26)).repeat(4)}${'xyz'[random(3)].repeat(3)} shop`;
       for (let at = random(gap), n = 0; n < 2 + random(14) && at < 900; n += 1, at += Math.max(1, gap + random(5) - 2)) {
-        rows.push({ description: name, amount: (base * (1 + (spread * random(100)) / 100)).toFixed(2), status: random(25) ? 'posted' : 'pending',
+        // Now and then two on one day, under other names: the newest entry names the bill.
+        for (let twice = random(4) ? 1 : 2; twice; twice -= 1) rows.push({ description: `${name} ${['', 'pty ltd', '1234', 'SHOP'][random(4)]}`.trim(), amount: (base * (1 + (spread * random(100)) / 100)).toFixed(2), status: random(25) ? 'posted' : 'pending',
           post_date: new Date(today - at * 86400000).toISOString().slice(0, 10), account: accounts[random(accounts.length)] });
       }
     }
@@ -210,7 +210,7 @@ test('the bills found among the candidates are the bills found among every payme
          FROM transactions t JOIN transaction_facts f ON f.transaction_id = t.id
          LEFT JOIN transaction_provider_details pd ON pd.transaction_id = t.id
          LEFT JOIN transaction_meta m ON m.transaction_id = t.id
-        WHERE t.user_id = $1 ORDER BY t.post_date, t.id`, [userId]);
+        WHERE t.user_id = $1 ORDER BY t.post_date DESC, t.id DESC`, [userId]);
     const now = new Date();
     const expected = detectRecurringTransactions(await getEffectivePayments(every), { now });
     const candidates = await transactions.getRecurringCandidates(userId);
@@ -218,11 +218,40 @@ test('the bills found among the candidates are the bills found among every payme
     assert.ok(candidates.length < every.length);
     found += expected.length;
 
-    const lately = every.filter((row) => today - new Date(row.post_date) <= 400 * 86400000).map(({ relationship_type: _, loan_repayment: __, ...row }) => row);
+    const lately = [...every].reverse().filter((row) => today - new Date(row.post_date) <= 400 * 86400000).map(({ relationship_type: _, loan_repayment: __, ...row }) => row);
     const inputs = await loadForecastInputs(userId);
     assert.deepEqual(shape(detectRecurringTransactions(inputs.transactions, { now })), shape(detectRecurringTransactions(lately, { now })));
   }
   assert.ok(found > 30, `only ${found} bills in the fixture`);
+});
+
+test('a large first import costs the next change no more than reading it once', async () => {
+  const userId = await member();
+  await facts.writeWithFacts(userId, (client) => add(client, userId, numbers(23), 4000, 900));
+  const client = await pool.connect();
+  const plans = [];
+  const query = client.query;
+  try {
+    await client.query('BEGIN');
+    await facts.lockFacts(client, userId);
+    await add(client, userId, numbers(29), 1, 5);
+    client.query = async (text, values) => {
+      if (/^\s*(WITH|SELECT)/.test(text)) {
+        const { rows } = await query.call(client, `EXPLAIN (ANALYZE, FORMAT JSON) ${text}`, values);
+        plans.push(rows[0]['QUERY PLAN'][0].Plan);
+      }
+      return query.call(client, text, values);
+    };
+    await facts.refreshFacts(client, userId);
+  } finally {
+    client.query = query;
+    await query.call(client, 'ROLLBACK');
+    client.release();
+  }
+  const touched = (plan) => (plan['Actual Rows'] + (plan['Rows Removed by Filter'] || 0) + (plan['Rows Removed by Join Filter'] || 0)) * plan['Actual Loops']
+    + (plan.Plans || []).reduce((sum, part) => sum + touched(part), 0);
+  assert.equal(plans.length, 2);
+  for (const plan of plans) assert.ok(touched(plan) < 200000, `${touched(plan)} rows touched`);
 });
 
 // The sample member's two sizes: as seeded, and after years of use.

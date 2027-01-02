@@ -14,7 +14,7 @@ async function loadForecastInputs(userId) {
       LEFT JOIN transaction_categories c ON c.transaction_id = t.id AND c.user_id = t.user_id
       LEFT JOIN transaction_facts f ON f.transaction_id = t.id AND f.user_id = t.user_id
       WHERE t.user_id = $1 AND t.post_date >= CURRENT_DATE - 400
-        AND NOT (t.amount > 0 AND ${onDebtSql('d.account_reference')})`), [userId])),
+        AND NOT (t.amount > 0 AND ${onDebtSql('d.account_reference')})`) + ' ORDER BY source.post_date, source.id', [userId])),
   ]);
   return { accounts: accounts.rows, transactions: transactions.rows };
 }

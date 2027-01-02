@@ -39,6 +39,21 @@ test('a lost connection fails the reads on it, and the next ones get a new one',
   assert.equal((await withReadLane(() => pool.query(connection, [7]))).rows[0].n, 7);
 });
 
+test('a broken connection goes back once its slower reads are done', async () => {
+  const unsendable = {};
+  unsendable.self = unsendable;
+  for (let i = 0; i < 12; i += 1) {
+    await withReadLane(async () => {
+      const slow = pool.query('SELECT pg_sleep($1::float8)', [0.05]);
+      await assert.rejects(pool.query('SELECT $1::json', [unsendable]));
+      assert.equal((await pool.query(connection, [i])).rows[0].n, i);
+      await slow.catch(() => {});
+    });
+  }
+  assert.equal(pool.idleCount, pool.totalCount);
+  assert.equal((await withReadLane(() => pool.query(connection, [7]))).rows[0].n, 7);
+});
+
 test('a write in its own database transaction does not join the lane', async () => {
   await withReadLane(async () => {
     const client = await pool.connect();
