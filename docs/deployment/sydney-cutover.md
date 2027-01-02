@@ -17,7 +17,7 @@ compiles the React app and route manifest. Allow the platform to supply
 `PORT`, aligned with the spec's internal port. The representative radar
 and drift schedules require comparison with the active scheduler. App
 Platform schedules have a 15-minute minimum. Copy any active backup
-verification and backup marker schedules from render.yaml before the old
+verification and backup marker schedules (outlined in `.do/app.yaml`) before the old
 host is retired, or leave those specific jobs with their current operator
 and record that ownership.
 [App specification](https://docs.digitalocean.com/products/app-platform/reference/app-spec/)

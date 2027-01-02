@@ -1,5 +1,5 @@
 # DigitalOcean App Platform spec — HelloMaal in Sydney (next to Neon ap-southeast-2).
-# Replaces render.yaml. See docs/migration-digitalocean.md for the full runbook.
+# The shape of the live app. See docs/migration-digitalocean.md for the full runbook.
 #
 # Validate before use:   doctl apps spec validate .do/app.yaml
 # Create the app:        doctl apps create --spec .do/app.yaml
@@ -21,7 +21,7 @@ region: syd
 # Shared by every component (web, worker, jobs). Values are set in the dashboard.
 envs:
   - { key: NODE_ENV, value: production, scope: RUN_AND_BUILD_TIME }
-  # Auth, billing and email links. Compare with Render before using it.
+  # Auth, billing and email links. The dashboard holds the live value.
   - { key: BASE_URL, value: "https://app.hellomaal.com", scope: RUN_TIME }
   # Which hostname serves what (lib/host-split.js). Needs ORIGIN_SECRET on.
   - { key: APP_HOST, value: app.hellomaal.com, scope: RUN_TIME }
@@ -89,11 +89,11 @@ envs:
   - { key: OPERATIONAL_ALERT_WEBHOOK_URL, type: SECRET, scope: RUN_TIME }
   # Error monitoring (docs/monitoring-sentry.md). Unset = off.
   - { key: SENTRY_DSN, type: SECRET, scope: RUN_TIME }
-  # Render's list is the source, not this file: copy every name set there, such as
+  # DigitalOcean's dashboard is the source, not this file. It also holds
   # WAITLIST_GATE, FEEDBACK_EMAIL, LOGO_DEV_PUBLISHABLE_KEY, APP_SIGN_IN and
   # ANTHROPIC_CHEAP_MODEL, and BANKFEED_REDIRECT_BASE_URL (the bank's return
-  # address; unset falls back to BASE_URL). Leave out names Render doesn't set, and
-  # MIGRATION_DATABASE_URL and DB_APP_ROLE, which go on the migrate job only.
+  # address; unset falls back to BASE_URL). MIGRATION_DATABASE_URL and DB_APP_ROLE
+  # go on the migrate job only.
 
 services:
   - name: web

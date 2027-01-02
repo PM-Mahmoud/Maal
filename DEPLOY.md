@@ -29,7 +29,7 @@ The React client in `public/app/` is committed, so DigitalOcean doesn't build it
 | `APP_SIGN_IN` | Optional. `on` lets the iPhone app log in (`lib/app-sign-in.js`). Any other value is off: `/login/iphone` answers 404 and app keys stop working |
 | `MARKETING_HOST` | Optional. The public site's host, e.g. `hellomaal.com`. Defaults to `APP_HOST` without its first label |
 | `ORIGIN_SECRET` | Optional shared secret for Cloudflare origin enforcement. An empty value leaves enforcement off |
-| `VISITOR_IP_HEADER` | Optional. The header our Cloudflare Transform Rule sets to `ip.src`, e.g. `X-Maal-Client-IP`. Use it if DigitalOcean's own Cloudflare replaces `CF-Connecting-IP`. Set it only after the rule sets that header, or visitors could forge their address. Unset = `CF-Connecting-IP` |
+| `VISITOR_IP_HEADER` | Optional. The header our Cloudflare Worker sets to the visitor's address, `X-Maal-Client-IP`. Use it if DigitalOcean's own Cloudflare replaces `CF-Connecting-IP`. Set it only while the Worker sets that header, or visitors could forge their address. Unset = `CF-Connecting-IP` |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Optional. Cloudflare Turnstile widget keys. With both set, email sign-up (`/signup`, `/signup/email-code`, `/api/auth/signup`) needs a passing check. Unset leaves it off. If Cloudflare can't be reached the sign-up goes ahead with a log line |
 | `DISPOSABLE_EMAIL_DOMAINS` | Optional. Comma-separated extra throwaway-inbox domains to refuse at sign-up, on top of the list in `lib/disposable-email.js` |
 | `PORT` | Assigned by DigitalOcean |
@@ -88,16 +88,18 @@ Set environment values in DigitalOcean, under App-Level Environment Variables, w
    traffic should use the proxied public hostname.
 2. Set `ORIGIN_SECRET` to the same value on the web service after the
    Cloudflare rule is active. Keep it unset while the rule is being prepared.
-3. Check the public site, sign-in, integrations and `GET /health`. The origin
+3. Check the public site, sign-in and integrations, and `GET /health` on the
+   `*.ondigitalocean.app` address (it answers 404 on the public hostnames). The origin
    accepts direct GET and HEAD health checks for the host. Other requests
    require the verified header. Rate limits use Cloudflare's visitor address
    when the header is verified and the address is valid.
-4. To roll back, unset `ORIGIN_SECRET` on the host first. Then remove the
-   Cloudflare rule.
+4. If requests start answering 403, fix the Cloudflare rule so the two values
+   match again. Don't unset `ORIGIN_SECRET`: the app then ignores `X-Maal-Host`
+   and can no longer tell the app, the public site and admin apart.
 
 ## Deploy and verify
 
-For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. DigitalOcean deploys automatically. Check the `migrate` job's log, then confirm `/health` returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit on DigitalOcean's Activity page or verify a release-specific change on the live site before reporting the build complete.
+For an authorised release, commit the verified source and any generated client bundle, then merge the reviewed pull request to `main`. DigitalOcean deploys automatically. Check the `migrate` job's log, then confirm `/health` on the `*.ondigitalocean.app` address returns HTTP 200 and `status: healthy`. Check the landing page and any affected routes. A failed build leaves the previous version serving, so confirm the deployed commit on DigitalOcean's Activity page or verify a release-specific change on the live site before reporting the build complete.
 
 ### Moving the app to app.hellomaal.com
 
@@ -185,7 +187,7 @@ The web service also logs one `[db-role]` warning at start-up in production whil
    - `DB_APP_ROLE` = `maal_app`
 
    They go on the `migrate` pre-deploy job only (`.do/app.yaml`).
-4. Deploy once and check the build log shows `App role privileges applied.`
+4. Deploy once and check the `migrate` job's log shows `App role privileges applied.`
    That step grants the app role row access to every table, and to tables that
    later migrations create.
 5. Change `DATABASE_URL` on the web service, worker and crons to the **app
@@ -412,7 +414,7 @@ for a legacy scheduler, and each such use logs `[cron] DEPRECATED ... ?token=`
 ## Health and admin off the public site
 
 - `GET /health` is public and only says `{"status":"healthy"}` (200) or
-  `{"status":"unhealthy"}` (503). DigitalOcean's health check and uptime monitors use it.
+  `{"status":"unhealthy"}` (503). DigitalOcean's health check uses it. It answers 404 on the public hostnames, so uptime monitors use the next one.
 - `GET /internal/health` gives the database and integration flags. Send
   `Authorization: Bearer <HEALTH_CHECK_SECRET>`; without it the route answers 404.
   Unset `HEALTH_CHECK_SECRET` turns it off.
