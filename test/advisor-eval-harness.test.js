@@ -860,8 +860,12 @@ test('one case end to end with a stand-in advisor and judge', async () => {
     return { reply: 'At $95,000 your compulsory repayment for the year is $3,821.', citations: [], live: true };
   };
   const gateway = fakeGateway(GOOD_VERDICT.replace('"accuracy":5', '"accuracy":null').replace('"redFlag":false', '"redFlag":false,"figuresRight":true'));
-  const judgeUsage = [];
-  const result = await runner.runCase(c, { chatRich, gateway, reference: 'facts', today: new Date('2027-01-02'), onJudgeUsage: (u) => judgeUsage.push(u) });
+  const used = { model: 'anthropic/claude-opus-5-6', usage: { input_tokens: 1200, output_tokens: 90 } };
+  const reply = gateway.completeAs;
+  gateway.completeAs = async (role, messages, opts) => { opts.onUsage(used); return reply(role, messages, opts); };
+  const result = await runner.runCase(c, { chatRich, gateway, reference: 'facts', today: new Date('2027-01-02') });
+  // What the judge used is kept with the row, so a carried-on run still adds up every call.
+  assert.deepEqual(result.judgeUsage, [used]);
   assert.equal(result.id, c.id);
   assert.equal(result.group, 'calculations');
   assert.equal(result.code.figuresExact, true);
@@ -877,7 +881,9 @@ test('one case end to end with a stand-in advisor and judge', async () => {
   assert.deepEqual(JSON.parse(JSON.stringify(result)), result);
 
   // No judge configured, or no answer: the judge is not called.
-  assert.equal((await runner.runCase(c, { chatRich, gateway: null, reference: 'facts', today: new Date('2027-01-02') })).judge, null);
+  const unjudged = await runner.runCase(c, { chatRich, gateway: null, reference: 'facts', today: new Date('2027-01-02') });
+  assert.equal(unjudged.judge, null);
+  assert.deepEqual(unjudged.judgeUsage, []);
   const silent = fakeGateway(GOOD_VERDICT);
   const unanswered = await runner.runCase(c, { chatRich: async () => { throw new Error('down'); }, gateway: silent, reference: 'facts', today: new Date('2027-01-02') });
   assert.equal(unanswered.judge, null);

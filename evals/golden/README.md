@@ -61,11 +61,11 @@ Results go outside the repo. `run.js` and `compare.js` list their options at the
 
 | Trigger | What runs | Judge |
 |---|---|---|
-| A push to `main` that touches the advisor, its rules, the gateway or `evals/` | The 40-case spread | Off: code checks only |
-| Every night at 1 am Perth time | The whole set, but only if one of those files changed in the last day, or it is Monday morning | On |
+| A push to `main` that touches the advisor, its rules, the gateway or the test set | The 40-case spread | Off: code checks only |
+| Every night, soon after 1 am Perth time | The whole set, but only if one of those files changed in the last day, or it is Monday morning | On |
 | **Run workflow** in the Actions tab | The whole set or the 40 cases, under the label you give | On |
 
-The run's page shows the report. The results file, the summary and, for a whole-set run, the sheet for marking 30 answers are in the run's `eval-harness-<label>` artifact for 90 days. To compare two runs, download both artifacts into one folder and run `compare.js` on them. It never runs for a pull request, because the job holds a model key.
+The run's page shows the report. The results file, the summary and, for a whole-set run, the sheet for marking 30 answers are in the run's `eval-harness-<label>` artifact for 90 days. To compare two runs, download both artifacts into one folder and run `compare.js` on them. A run goes red when a case gets no answer (after one more try) or raises a red flag. It never runs for a pull request, because the job holds a model key.
 
 ## How an answer is marked
 

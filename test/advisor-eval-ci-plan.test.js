@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { WATCHED, WEEKLY_UTC_DAY, plan, changedLately, main } = require('../evals/harness/ci-plan');
+const { WATCHED, WEEKLY_UTC_DAY, WINDOW, plan, changedLately, main } = require('../evals/harness/ci-plan');
 const { parseArgs } = require('../evals/harness/run');
 
 const WORKFLOW = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'eval-harness.yml'), 'utf8');
@@ -62,7 +62,8 @@ test('a run started by hand takes the person\'s selection and label, with the ju
 });
 
 test('a label or selection that could carry shell text is refused', () => {
-  for (const label of ['a b', 'x; rm -rf .', '$(id)', '../up', 'a'.repeat(61), '--no-judge x']) {
+  // A label that starts with a dash would be read by run.js as a flag: --no-judge turns the judge off.
+  for (const label of ['a b', 'x; rm -rf .', '$(id)', '../up', 'a'.repeat(61), '--no-judge', '-x', '.hidden', 'a\nrun=true']) {
     assert.throws(() => plan({ ...base, event: 'workflow_dispatch', selection: 'full', label }), /label/);
   }
   assert.throws(() => plan({ ...base, event: 'workflow_dispatch', selection: 'full --only x', label: 'ok' }), /selection/);
@@ -89,13 +90,55 @@ test('changedLately asks git about the watched paths only, and reads an empty an
   assert.strictEqual(changedLately(git('abc123\n')), true);
   assert.strictEqual(changedLately(git('\n')), false);
   const args = calls[0];
-  assert.deepStrictEqual(args.slice(0, 4), ['git', 'log', '-1', '--since=25 hours ago']);
+  // --first-parent: a merged pull request counts from its merge, not from its own commits' dates.
+  assert.deepStrictEqual(args.slice(0, 5), ['git', 'log', '-1', '--first-parent', '--since=' + WINDOW]);
+  assert.match(WINDOW, /^(2[5-9]|3[0-6]) hours ago$/, 'longer than a day, so a late timer misses nothing');
   assert.deepStrictEqual(args.slice(args.indexOf('--') + 1), WATCHED.map((p) => ':(glob)' + p));
 });
 
 test('changedLately runs against this repository\'s history', () => {
   // The answer depends on the day; this proves git accepts the path patterns.
+  // A copy of the code without its history (a tarball) has nothing to ask.
+  if (!fs.existsSync(path.join(__dirname, '..', '.git'))) return;
   assert.strictEqual(typeof changedLately(execFileSync), 'boolean');
+});
+
+test('only the nightly timer with a key asks git what changed', () => {
+  const quiet = () => { const realLog = console.log; const realError = console.error; console.log = () => {}; console.error = () => {}; return () => { console.log = realLog; console.error = realError; }; };
+  const restore = quiet();
+  try {
+    let asked = 0;
+    const git = () => { asked += 1; return 'abc123\n'; };
+    const night = new Date('2027-01-06T17:17:00Z'); // a Wednesday
+    main({ GITHUB_EVENT_NAME: 'push', HAS_EVAL_KEY: 'true', GITHUB_SHA: 'abc' }, night, git);
+    main({ GITHUB_EVENT_NAME: 'workflow_dispatch', HAS_EVAL_KEY: 'true', GITHUB_RUN_NUMBER: '7' }, night, git);
+    main({ GITHUB_EVENT_NAME: 'schedule', HAS_EVAL_KEY: 'false' }, night, git);
+    assert.strictEqual(asked, 0);
+    main({ GITHUB_EVENT_NAME: 'schedule', HAS_EVAL_KEY: 'true' }, night, git);
+    assert.strictEqual(asked, 1);
+  } finally {
+    restore();
+  }
+});
+
+test('the nightly timer runs after a change and rests on a quiet night', () => {
+  const lines = [];
+  const realLog = console.log;
+  const realError = console.error;
+  console.log = (text) => lines.push(text);
+  console.error = () => {};
+  try {
+    const night = new Date('2027-01-06T17:17:00Z');
+    main({ GITHUB_EVENT_NAME: 'schedule', HAS_EVAL_KEY: 'true' }, night, () => 'abc123\n');
+    main({ GITHUB_EVENT_NAME: 'schedule', HAS_EVAL_KEY: 'true' }, night, () => '');
+    main({ GITHUB_EVENT_NAME: 'schedule', HAS_EVAL_KEY: 'true' }, new Date('2027-01-03T17:17:00Z'), () => ''); // a Sunday in UTC
+  } finally {
+    console.log = realLog;
+    console.error = realError;
+  }
+  assert.strictEqual(lines[0], 'run=true\nselection=full\nlabel=nightly-2027-01-06\nargs=');
+  assert.strictEqual(lines[1], 'run=false\nselection=\nlabel=\nargs=');
+  assert.strictEqual(lines[2], 'run=true\nselection=full\nlabel=nightly-2027-01-03\nargs=');
 });
 
 test('main prints the outputs the workflow reads', () => {
@@ -131,13 +174,34 @@ test('the workflow never runs for a pull request, and reads the key only from th
   assert.match(code, /permissions:\n {2}contents: read\n/);
   assert.match(code, /persist-credentials: false/);
   // Inputs reach the shell through ci-plan.js only: an expression may sit in a
-  // step's settings, never in the text of a command.
-  for (const line of code.split('\n').filter((l) => l.includes('${{'))) {
-    const key = (line.match(/^\s*(?:- )?([\w-]+):/) || [])[1];
-    assert.ok(key && key !== 'run', 'an expression inside a command: ' + line.trim());
+  // step's settings, never in the text of a command (a `run:` line or block).
+  let blockIndent = -1;
+  for (const line of code.split('\n')) {
+    const indent = line.search(/\S/);
+    if (blockIndent > -1 && indent > blockIndent) { assert.doesNotMatch(line, /\$\{\{/, 'an expression inside a command: ' + line.trim()); continue; }
+    blockIndent = -1;
+    const run = line.match(/^(\s*(?:- )?)run:(.*)$/);
+    if (!run) continue;
+    assert.doesNotMatch(run[2], /\$\{\{/, 'an expression inside a command: ' + line.trim());
+    if (/^\s*[|>]/.test(run[2])) blockIndent = run[1].length;
   }
   assert.match(code, /ANTHROPIC_EVAL_API_KEY: \$\{\{ secrets\.ANTHROPIC_EVAL_API_KEY \}\}/);
   assert.doesNotMatch(code, /AZURE_|sk-ant-/);
+});
+
+test('the workflow really runs the set, on the models it names, at a quiet minute', () => {
+  // Without --yes run.js prints its plan and exits 0: a green run that asked nothing.
+  assert.match(WORKFLOW, /run\.js --out "\$RUNNER_TEMP\/eval-harness" --label "\$LABEL" \$RUN_ARGS --yes/);
+  assert.match(WORKFLOW, /RUN_ARGS: \$\{\{ steps\.plan\.outputs\.args \}\}/);
+  assert.match(WORKFLOW, /LABEL: \$\{\{ steps\.plan\.outputs\.label \}\}/);
+  assert.match(WORKFLOW, /ANTHROPIC_MODEL: claude-haiku-5-5\n/);
+  assert.match(WORKFLOW, /ANTHROPIC_REASONER_MODEL: claude-haiku-5-5\n/);
+  assert.match(WORKFLOW, /ANTHROPIC_API_KEY: \$\{\{ secrets\.ANTHROPIC_EVAL_API_KEY \}\}/);
+  const cron = WORKFLOW.match(/cron: '(\d+) (\d+) \* \* \*'/);
+  assert.ok(cron, 'one run a night');
+  assert.notStrictEqual(cron[1], '0', 'off the hour, when GitHub starts timers latest');
+  // A push must not drop a waiting nightly run: each trigger queues apart.
+  assert.match(WORKFLOW, /group: eval-harness-\$\{\{ github\.event_name \}\}/);
 });
 
 test('the workflow keeps results out of the repository', () => {

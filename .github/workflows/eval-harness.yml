@@ -5,7 +5,7 @@ name: Advisor eval harness
 # decides what each trigger runs:
 #   - a push to main that touches the paths below: 40 cases, code checks only;
 #   - every night: the whole set with the Opus judge, skipped on a night when
-#     none of those paths changed, except once a week;
+#     none of those paths changed, except once a week (Monday morning);
 #   - "Run workflow": the whole set or the 40 cases, with the judge.
 # Never on pull requests: this job gets a model key and runs code from the
 # checkout. Without the ANTHROPIC_EVAL_API_KEY secret it does nothing.
@@ -17,7 +17,7 @@ name: Advisor eval harness
 
 on:
   schedule:
-    - cron: '0 17 * * *' # 1 am in Perth, 4 am in Sydney
+    - cron: '17 17 * * *' # after 1 am in Perth; off the hour, when timers start latest
   push:
     branches: [main]
     # The same list as WATCHED in evals/harness/ci-plan.js (a test compares them).
@@ -33,8 +33,12 @@ on:
       - 'lib/tax.js'
       - 'lib/pii.js'
       - 'shared/au-constants.json'
-      - 'content/knowledge/**'
-      - 'evals/**'
+      - 'scripts/compare-advisor.js'
+      - 'evals/cases.json'
+      - 'evals/eval-lib.js'
+      - 'evals/benchmark/**'
+      - 'evals/golden/**'
+      - 'evals/harness/**'
       - '.github/workflows/eval-harness.yml'
   workflow_dispatch:
     inputs:
@@ -51,9 +55,10 @@ on:
 permissions:
   contents: read
 
-# One run at a time: two would share the key's rate limit and both slow down.
+# One run at a time for each trigger. GitHub keeps only the newest waiting run
+# of a group, so one shared group would let a push drop a waiting nightly run.
 concurrency:
-  group: eval-harness
+  group: eval-harness-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -89,13 +94,27 @@ jobs:
           # live app's, so a run can't use up or pause the app's Claude budget.
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_EVAL_API_KEY }}
           ANTHROPIC_EVAL_API_KEY: ${{ secrets.ANTHROPIC_EVAL_API_KEY }}
-          # The model under test: what the live app runs (DEPLOY.md).
+          # The model under test. The live app writes and fact-checks on Claude
+          # Haiku 5.5; these two names are set on its host, not in the repo, so
+          # change them here when they change there.
           ANTHROPIC_MODEL: claude-haiku-5-5
           ANTHROPIC_REASONER_MODEL: claude-haiku-5-5
           LABEL: ${{ steps.plan.outputs.label }}
           RUN_ARGS: ${{ steps.plan.outputs.args }}
         # RUN_ARGS is unquoted on purpose: ci-plan.js writes it as separate flags.
-        run: node evals/harness/run.js --out "$RUNNER_TEMP/eval-harness" --label "$LABEL" $RUN_ARGS --yes
+        # Exit 1 means a case got no answer or raised a red flag. One more pass
+        # asks only the cases with no answer or no mark (run.js carries on from
+        # the results file), so one timed-out call does not fail the night.
+        run: |
+          harness() { node evals/harness/run.js --out "$RUNNER_TEMP/eval-harness" --label "$LABEL" $RUN_ARGS --yes; }
+          code=0
+          harness || code=$?
+          if [ "$code" = 1 ]; then
+            echo "Asking again for the cases that got no answer or no mark."
+            code=0
+            harness || code=$?
+          fi
+          exit "$code"
       - name: Write the sheet for marking 30 answers by hand
         if: always() && steps.plan.outputs.run == 'true' && steps.plan.outputs.selection == 'full'
         env:

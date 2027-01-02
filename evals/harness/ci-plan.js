@@ -10,7 +10,7 @@
 //                                         or it is the weekly night
 //   "Run workflow" in the Actions tab     what the person picked
 //
-// A judged run of the whole set is the dear one (about 2.2 million judge input
+// A judged run of the whole set is the dear one (over 2 million judge input
 // tokens), which is why a quiet night is skipped and a push is not judged.
 // Covered by test/advisor-eval-ci-plan.test.js.
 
@@ -30,16 +30,23 @@ const WATCHED = [
   'lib/tax.js',
   'lib/pii.js',
   'shared/au-constants.json',
-  'content/knowledge/**',
-  'evals/**',
+  'scripts/compare-advisor.js',
+  'evals/cases.json',
+  'evals/eval-lib.js',
+  'evals/benchmark/**',
+  'evals/golden/**',
+  'evals/harness/**',
   '.github/workflows/eval-harness.yml',
 ];
 
-// The timer fires at 17:00 UTC, which is 1 am in Perth and 4 am in Sydney the
-// next day. Sunday in UTC is therefore Monday morning in Australia.
+// The timer fires at 17:17 UTC, which is after 1 am in Perth the next day (and
+// after 3 am or 4 am in Sydney). Sunday in UTC is therefore Monday morning in
+// Australia.
 const WEEKLY_UTC_DAY = 0;
 const SELECTIONS = ['full', 'pr'];
-const LABEL = /^[\w.-]{1,60}$/; // the same rule as run.js --label
+// run.js --label's rule, and it must not start like a flag: run.js would read
+// a label of --no-judge as the flag.
+const LABEL = /^[A-Za-z0-9][\w.-]{0,59}$/;
 
 /**
  * What to run. `input`: { event, selection, label, hasKey, utcDay (0 is
@@ -51,7 +58,7 @@ function plan(input) {
   // A fork, or a repository whose key was taken away, has nothing to run with.
   if (!hasKey) return { run: false, why: 'the ANTHROPIC_EVAL_API_KEY secret is not set' };
   const ready = (selection, judge, label, why) => {
-    if (!LABEL.test(label)) throw new Error('eval harness: a label may use letters, numbers, dot, dash and underscore, up to 60');
+    if (!LABEL.test(label)) throw new Error('eval harness: a label starts with a letter or number and may use letters, numbers, dot, dash and underscore, up to 60');
     const args = [selection === 'pr' ? '--subset pr' : '', judge ? '' : '--no-judge'].filter(Boolean).join(' ');
     return { run: true, why, selection, judge, label, args };
   };
@@ -69,13 +76,22 @@ function plan(input) {
   throw new Error('eval harness: no plan for the event "' + event + '"');
 }
 
-/** True when a commit in the last 25 hours touched a watched file. Needs the history (fetch-depth: 0). */
+// The timer can start late, so the window is longer than a day. A change in
+// the overlap is run on two nights, which costs a run and loses nothing.
+const WINDOW = '27 hours ago';
+
+/**
+ * True when a commit reached main inside WINDOW and touched a watched file.
+ * --first-parent: a pull request merged with a merge commit counts from when
+ * it was merged, not from when its own commits were written. Needs the
+ * history (fetch-depth: 0).
+ */
 function changedLately(git = execFileSync) {
-  const out = git('git', ['log', '-1', '--since=25 hours ago', '--format=%H', '--', ...WATCHED.map((p) => ':(glob)' + p)], { encoding: 'utf8' });
+  const out = git('git', ['log', '-1', '--first-parent', '--since=' + WINDOW, '--format=%H', '--', ...WATCHED.map((p) => ':(glob)' + p)], { encoding: 'utf8' });
   return out.trim().length > 0;
 }
 
-function main(env = process.env, now = new Date()) {
+function main(env = process.env, now = new Date(), git = execFileSync) {
   const event = env.GITHUB_EVENT_NAME;
   const result = plan({
     event,
@@ -83,7 +99,7 @@ function main(env = process.env, now = new Date()) {
     label: env.INPUT_LABEL,
     hasKey: env.HAS_EVAL_KEY === 'true',
     utcDay: now.getUTCDay(),
-    changedLately: event === 'schedule' && env.HAS_EVAL_KEY === 'true' ? changedLately() : false,
+    changedLately: event === 'schedule' && env.HAS_EVAL_KEY === 'true' ? changedLately(git) : false,
     sha: env.GITHUB_SHA,
     runNumber: env.GITHUB_RUN_NUMBER,
     date: now.toISOString().slice(0, 10),
@@ -98,4 +114,4 @@ if (require.main === module) {
   try { process.exitCode = main(); } catch (e) { console.error((e && e.message) || e); process.exitCode = 2; }
 }
 
-module.exports = { WATCHED, WEEKLY_UTC_DAY, plan, changedLately, main };
+module.exports = { WATCHED, WEEKLY_UTC_DAY, WINDOW, plan, changedLately, main };
