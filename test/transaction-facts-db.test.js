@@ -254,6 +254,26 @@ test('a large first import costs the next change no more than reading it once', 
   for (const plan of plans) assert.ok(touched(plan) < 200000, `${touched(plan)} rows touched`);
 });
 
+test('the database counts again after every large import, and not otherwise', async () => {
+  const userId = await member();
+  let counts = 0;
+  const change = (write) => facts.writeWithFacts(userId, async (client) => {
+    delete client.query; // the last run's count, on the same pooled connection
+    const query = client.query;
+    client.query = function counting(text, ...rest) {
+      if (/hellomaal_count_transactions/.test(text)) counts += 1;
+      return query.call(client, text, ...rest);
+    };
+    await write(client);
+  });
+  const during = async (write) => { counts = 0; await change(write); return counts; };
+  assert.equal(await during((client) => add(client, userId, numbers(31), 100, 300)), 0, 'a few rows');
+  assert.equal(await during((client) => add(client, userId, numbers(37), 1000, 300)), 2, 'a first import: before and after its facts');
+  assert.equal(await during(async () => {}), 0, 'no change');
+  assert.equal(await during((client) => client.query('DELETE FROM transactions WHERE user_id = $1', [userId])), 0, 'a bank removed');
+  assert.equal(await during((client) => add(client, userId, numbers(41), 1000, 300)), 2, 'the same bank connected again');
+});
+
 // The sample member's two sizes: as seeded, and after years of use.
 for (const count of [86, 5160]) {
   test(`what the pages show is the same to the cent with ${count} transactions`, async () => {
